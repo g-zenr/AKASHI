@@ -50,7 +50,11 @@ rate-limits password sign-ins per IP. Tests that need a fresh sign-in
 - `journeys.spec.ts` — one create-and-reload journey per screen F01–F20,
   plus the sign-in form journey.
 - `e2e.spec.ts` — master-plan scenarios E2E-01, 02, 03, 04, 05, 07, 08,
-  09 (export/import part), 10, 13, plus the expected-fail BD-01 regression
-  test (see `docs/execution/BACKEND_DEFECTS.md`).
+  09 (export/import part), 10, 13, plus the BD-01 regression test
+  (dashboard buckets contain only tasks; see `docs/execution/BACKEND_DEFECTS.md`).
+- `gaps.spec.ts` — E2E-06 access boundary, E2E-11 resilience, E2E-12 release
+  checks, and the 320px viewport journey.
 - `axe.spec.ts` — axe checks and horizontal-overflow checks on every route.
+- `setup.spec.ts` — the per-browser `*-setup` projects: sign in once and save
+  the `auth-*.json` storage state the other projects reuse.
 - `screenshots.spec.ts` — seeded screenshots to `docs/screenshots/`.

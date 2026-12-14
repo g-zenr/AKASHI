@@ -42,6 +42,10 @@ Browser E2E (`tests/e2e/`): `npm ci`, `npm run install-browsers`, `npm test`, `n
 ## Documentation
 
 - [docs/README.md](docs/README.md) — documentation index
+- [LICENSE](LICENSE) — MIT
+- [SECURITY.md](SECURITY.md) — supported version and private vulnerability reporting
+- [CONTRIBUTING.md](CONTRIBUTING.md) — setup, checks, branch/commit expectations
+- [DESIGN.md](DESIGN.md) — design standard for every screen
 - [docs/product-spec.md](docs/product-spec.md) — F01–F20 scope and status
 - [docs/architecture.md](docs/architecture.md) — build contract (code must match it)
 - [docs/data-model.md](docs/data-model.md) — ERD and data dictionary from the migrations

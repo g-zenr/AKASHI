@@ -44,11 +44,16 @@ npm run preview     # serve dist/ locally (same /api + /auth proxy)
   links/backlinks, revisions + restore; version conflicts preserve the local draft in
   `localStorage` and offer keep-mine/use-server), Projects (linked tasks/notes, progress =
   completed ÷ total linked tasks), Search, Settings (profile, theme, locale, workspace
-  timezone, workspace create/switch/default, cache clear, sign-out), Trash (restore/purge).
-- **Type registry** (`src/views/registry.ts`): `task`, `note`, `project`, `inbox` entries
-  drive the shared list/form/detail components. Later modules (calendar, journal, graph,
-  bookmarks, documents, decisions, habits, goals, learning, expenses, analytics) are added
-  as a registry entry + lazy route — they have no nav entries or placeholder pages yet.
+  timezone, workspace create/switch/default, cache clear, sign-out), Trash (restore/purge),
+  plus dedicated screens for Calendar, Journal, Bookmarks, Documents, Graph, Decisions,
+  Habits, Goals, Expenses, Learning, Analytics and Activity — every destination is a lazy
+  route in `src/App.tsx` with a sidebar nav entry in `src/shell/AppShell.tsx`, all backed
+  by the real API contract.
+- **Type registry** (`src/views/registry.ts`): entries for all 15 item types (`task`,
+  `note`, `project`, `inbox`, `event`, `journal`, `bookmark`, `document`, `decision`,
+  `habit`, `goal`, `milestone`, `expense`, `learning`, `session`) drive the shared
+  list/form/detail components. Calendar, graph and analytics have dedicated screens
+  instead of the generic list/detail view.
 - **API client** (`src/api/client.ts`): typed per the contract, `Idempotency-Key` on
   mutations, `version` on PATCH/DELETE, structured `ApiError` with `version_conflict`
   current-item support. Response normalizers tolerate wrapped envelopes, but the plain
@@ -64,11 +69,14 @@ npm run preview     # serve dist/ locally (same /api + /auth proxy)
   Control on the dev machine; the app itself bundles with Rolldown.
 - **Tests** (`src/__tests__`): capture, task completion + board keyboard move, note
   autosave conflict preservation, login via a mocked `@supabase/auth-js`, shell navigation
-  + command palette, and axe checks — all against an in-memory fetch mock
-  (`src/test/mockApi.ts`) implementing the contract (version conflicts, convert
-  idempotency, recurrence on complete, soft-delete/restore/purge, links, revisions).
+  + command palette, documents, decisions, graph, calendar, journal, bookmarks, habits,
+  goals, expenses, learning, analytics and settings suites, domain-lib unit tests
+  (money, dates, URLs, CSV, habit streaks), offline UI + offline engine tests, and axe
+  checks — all against an in-memory fetch mock (`src/test/mockApi.ts`) implementing the
+  contract (version conflicts, convert idempotency, recurrence on complete,
+  soft-delete/restore/purge, links, revisions).
 
 ## Bundle
 
 Route-level code splitting keeps Tiptap (notes editor) out of the initial route.
-See the build report for measured gzip sizes of the initial chunk.
+Measured initial-bundle sizes are recorded in [`docs/performance.md`](../docs/performance.md) (PERF-09).

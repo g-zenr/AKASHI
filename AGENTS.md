@@ -1,6 +1,6 @@
 # Rules for agents building Akashi
 
-Read `docs/architecture.md` first (the build contract), then the sections of `docs/execution/MASTER_PLAN.md` your task names. The plan is the requirement; the architecture says how.
+Read `docs/architecture.md` first (the build contract), and `DESIGN.md` before any UI change, then the sections of `docs/execution/MASTER_PLAN.md` your task names. The plan is the requirement; the architecture says how.
 
 - Edit only the directories your task owns. Other agents work in parallel.
 - Do not commit, push, deploy, create accounts, or spend money. The orchestrator commits.
