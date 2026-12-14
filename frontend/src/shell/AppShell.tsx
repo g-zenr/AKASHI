@@ -267,9 +267,9 @@ export function AppShell({ children }: { children?: ReactNode }) {
       {/* Mobile top bar */}
       <header className="sticky top-0 z-40 flex items-center justify-between gap-2 border-b border-zinc-200 bg-white/95 px-3 py-2 backdrop-blur md:hidden dark:border-zinc-800 dark:bg-zinc-950/95">
         <Link to="/today" aria-label="Akashi home"><BrandLockup compact /></Link>
-        <div className="flex items-center gap-1.5">
+        <div className="flex min-w-0 items-center gap-1.5">
           <select
-            className="max-w-36 rounded-md border border-zinc-300 bg-white px-2 py-1.5 text-sm dark:border-zinc-700 dark:bg-zinc-900"
+            className="min-w-0 max-w-28 rounded-md border border-zinc-300 bg-white px-2 py-1.5 text-sm dark:border-zinc-700 dark:bg-zinc-900"
             value={workspaceId ?? ''}
             onChange={(e) => setWorkspaceId(e.target.value)}
             aria-label="Active workspace"

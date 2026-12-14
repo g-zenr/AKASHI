@@ -13,6 +13,14 @@ body {
   @apply bg-zinc-50 font-sans text-zinc-900 antialiased dark:bg-zinc-950 dark:text-zinc-100;
 }
 
+/* Titles, tags and URLs are arbitrary user text: wrap them inside their
+   container instead of letting the longest word widen the page. Grid items
+   need a zero automatic minimum width for the same reason. Tables keep
+   their min-content sizing so their scroll regions still scroll. */
+body { overflow-wrap: anywhere; }
+.grid > * { min-width: 0; }
+table { overflow-wrap: normal; }
+
 :focus-visible {
   outline: 2px solid #d97706;
   outline-offset: 2px;
