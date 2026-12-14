@@ -61,7 +61,7 @@ export default function Inbox() {
   const { workspaceId, workspace } = useWorkspace();
   const tz = workspace?.timezone ?? 'Asia/Manila';
   const invalidate = useInvalidateItems();
-  const itemsQuery = useItems(workspaceId, 'inbox', { limit: 100 });
+  const itemsQuery = useItems(workspaceId, 'inbox', { limit: 100, status: 'captured' });
   const [showForm, setShowForm] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [converted, setConverted] = useState<Item | null>(null);
@@ -111,9 +111,9 @@ export default function Inbox() {
       if (!workspaceId) throw new Error('No workspace selected');
       return api.deleteItem(workspaceId, 'inbox', item.id, item.version);
     },
-    onSuccess: (_r, item) => {
-      setLastDeleted(item);
-      setMessage(`Deleted “${item.title || 'item'}”.`);
+    onSuccess: (deleted) => {
+      setLastDeleted(deleted);
+      setMessage(`Deleted “${deleted.title || 'item'}”.`);
       if (workspaceId) invalidate(workspaceId, 'inbox');
     },
     onError: (e) => setMessage(errorMessage(e)),
@@ -122,7 +122,7 @@ export default function Inbox() {
   const restoreMut = useMutation({
     mutationFn: (item: Item) => {
       if (!workspaceId) throw new Error('No workspace selected');
-      return api.restoreItem(workspaceId, 'inbox', item.id, item.version + 1);
+      return api.restoreItem(workspaceId, 'inbox', item.id, item.version);
     },
     onSuccess: () => {
       setLastDeleted(null);
@@ -162,7 +162,7 @@ export default function Inbox() {
         <section aria-label="Capture to inbox" className={`${cardCls} mb-4 max-w-[640px] p-4`}>
           <ItemForm
             defaultStatus="captured"
-            statuses={['captured', 'processed']}
+            statuses={['captured']}
             submitLabel="Capture to inbox"
             isPending={createMut.isPending}
             onSubmit={(v) => createMut.mutate(v)}

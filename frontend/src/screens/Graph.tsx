@@ -52,10 +52,10 @@ export default function Graph() {
   const typeLabel = (t: string) => typeRegistry[t]?.singular ?? t;
 
   const options = useMemo(() => {
-    const seen = new Map<string, { id: string; title: string; type: string }>();
+    const seen = new Map<string, { id: string; title: string; type: string; parentId?: string | null }>();
     for (const n of nodes) seen.set(n.id, n);
     for (const item of [...(tasksQ.data?.items ?? []), ...(notesQ.data?.items ?? []), ...(projectsQ.data?.items ?? [])]) {
-      if (!seen.has(item.id)) seen.set(item.id, { id: item.id, title: item.title || '(untitled)', type: item.type });
+      if (!seen.has(item.id)) seen.set(item.id, { id: item.id, title: item.title || '(untitled)', type: item.type, parentId: item.parentId });
     }
     return Array.from(seen.values()).sort((a, b) => a.title.localeCompare(b.title));
   }, [nodes, tasksQ.data, notesQ.data, projectsQ.data]);
@@ -187,7 +187,7 @@ export default function Graph() {
                       <button type="button" className={`${btnGhost} px-2 py-1 text-xs`} onClick={() => expand(n.id)} aria-label={`Expand neighborhood around ${n.title}`}>
                         Expand
                       </button>
-                      <button type="button" className={`${btnGhost} px-2 py-1 text-xs`} onClick={() => navigate(routeForItem(n.type, n.id))} aria-label={`Open ${n.title}`}>
+                      <button type="button" className={`${btnGhost} px-2 py-1 text-xs`} onClick={() => navigate(routeForItem(n.type, n.id, n.parentId))} aria-label={`Open ${n.title}`}>
                         Open
                       </button>
                     </span>

@@ -14,6 +14,8 @@ import {
   Home,
   Inbox as InboxIcon,
   LogOut,
+  Monitor,
+  Moon,
   MoreHorizontal,
   Network,
   Plus,
@@ -21,6 +23,7 @@ import {
   Repeat,
   Scale,
   Search,
+  Sun,
   Settings as SettingsIcon,
   Target,
   Trash2,
@@ -37,6 +40,8 @@ import { BrandLockup, LogoMark } from '../components/Brand';
 import { ConfirmDialog, Dialog } from '../components/Dialog';
 import { btnGhost, inputCls } from '../components/ui';
 import { useOffline } from '../offline/OfflineContext';
+import { api } from '../api/client';
+import { useTheme, type ThemePref } from '../theme/ThemeContext';
 import { useWorkspace } from '../workspace/WorkspaceContext';
 import { CaptureDialog } from './CaptureDialog';
 import { CommandPalette } from './CommandPalette';
@@ -101,6 +106,7 @@ function isTypingTarget(t: EventTarget | null): boolean {
 export function AppShell({ children }: { children?: ReactNode }) {
   const { workspaces, workspaceId, setWorkspaceId, error: wsError } = useWorkspace();
   const { user, signOutUser } = useAuth();
+  const { pref: themePref, setPref: setThemePref } = useTheme();
   const offline = useOffline();
   const [confirmSignOut, setConfirmSignOut] = useState(false);
   const unsyncedCount = offline.pending + offline.failed + offline.conflicts;
@@ -179,6 +185,18 @@ export function AppShell({ children }: { children?: ReactNode }) {
   }, [openCapture, openPalette, paletteOpen, captureOpen, moreOpen]);
 
   const inboxCount = dash.data?.inboxCount ?? 0;
+
+  const applyTheme = useCallback(
+    (t: ThemePref) => {
+      setThemePref(t);
+      void api.patchMe({ theme: t }).catch(() => undefined);
+    },
+    [setThemePref],
+  );
+  const cycleTheme = useCallback(() => {
+    applyTheme(themePref === 'dark' ? 'light' : themePref === 'light' ? 'system' : 'dark');
+  }, [applyTheme, themePref]);
+  const ThemeIcon = themePref === 'dark' ? Moon : themePref === 'light' ? Sun : Monitor;
 
   const navLinkCls = ({ isActive }: { isActive: boolean }) =>
     `flex h-8 items-center gap-2 rounded-md px-2 text-sm font-medium ${
@@ -275,6 +293,36 @@ export function AppShell({ children }: { children?: ReactNode }) {
           ))}
         </nav>
         <div className="shrink-0 space-y-1 pt-1">
+          {!collapsed ? (
+            <fieldset>
+              <legend className="sr-only">Theme</legend>
+              <div className="flex rounded-md border border-zinc-300 dark:border-zinc-700" role="group" aria-label="Theme">
+                {(['dark', 'light', 'system'] as ThemePref[]).map((t) => (
+                  <button
+                    key={t}
+                    type="button"
+                    aria-pressed={themePref === t}
+                    aria-label={`Theme: ${t}`}
+                    className={`flex flex-1 items-center justify-center gap-1 px-2 py-1.5 text-xs font-medium capitalize ${themePref === t ? 'bg-amber-700 text-white' : 'text-zinc-700 hover:bg-zinc-100 dark:text-zinc-300 dark:hover:bg-zinc-800'}`}
+                    onClick={() => applyTheme(t)}
+                  >
+                    {t === 'dark' ? <Moon className="h-3.5 w-3.5" aria-hidden /> : t === 'light' ? <Sun className="h-3.5 w-3.5" aria-hidden /> : <Monitor className="h-3.5 w-3.5" aria-hidden />}
+                    {t === 'dark' ? 'Dark' : t === 'light' ? 'Light' : 'System'}
+                  </button>
+                ))}
+              </div>
+            </fieldset>
+          ) : (
+            <button
+              type="button"
+              onClick={cycleTheme}
+              aria-label={`Theme: ${themePref}. Change theme`}
+              title={`Theme: ${themePref}`}
+              className="flex h-9 w-full items-center justify-center rounded-md text-zinc-600 hover:bg-zinc-100 dark:text-zinc-300 dark:hover:bg-zinc-800"
+            >
+              <ThemeIcon className="h-4 w-4" aria-hidden />
+            </button>
+          )}
           <button type="button" onClick={() => openCapture('inbox')} className="flex h-9 w-full items-center justify-center gap-2 rounded-md bg-amber-700 px-3 text-sm font-medium text-white hover:bg-amber-800" aria-label="Quick capture">
             <Plus className="h-5 w-5" aria-hidden />
             <span className={collapsed ? 'sr-only' : ''}>Capture</span>
@@ -306,6 +354,9 @@ export function AppShell({ children }: { children?: ReactNode }) {
               <option key={w.id} value={w.id}>{w.name}</option>
             ))}
           </select>
+          <button type="button" onClick={cycleTheme} aria-label={`Theme: ${themePref}. Change theme`} title={`Theme: ${themePref}`} className="rounded-md p-2 text-zinc-600 hover:bg-zinc-100 dark:text-zinc-300 dark:hover:bg-zinc-800">
+            <ThemeIcon className="h-5 w-5" aria-hidden />
+          </button>
           <button type="button" onClick={openPalette} aria-label="Open command palette" className="rounded-md p-2 text-zinc-600 hover:bg-zinc-100 dark:text-zinc-300 dark:hover:bg-zinc-800">
             <Search className="h-5 w-5" aria-hidden />
           </button>

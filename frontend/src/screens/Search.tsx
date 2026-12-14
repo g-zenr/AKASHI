@@ -7,7 +7,7 @@ import { EmptyState, ErrorState, ListDetail, NoWorkspaceState, PageHeader, Toolb
 import { badgeCls, inputCls, listCls } from '../components/ui';
 import { errorMessage } from '../lib/format';
 import { useWorkspace } from '../workspace/WorkspaceContext';
-import { routeForItem } from '../views/registry';
+import { routeForItemObject, typeRegistry } from '../views/registry';
 
 /** The server wraps matched terms in <b>…</b>; show the text without raw HTML. */
 export function plainExcerpt(excerpt: string): string {
@@ -61,10 +61,9 @@ export default function Search() {
         <ToolbarField grow label="Type" htmlFor="search-type">
           <select id="search-type" className={inputCls} value={type} onChange={(e) => setType(e.target.value)}>
             <option value="">All types</option>
-            <option value="task">Tasks</option>
-            <option value="note">Notes</option>
-            <option value="project">Projects</option>
-            <option value="inbox">Inbox</option>
+            {Object.values(typeRegistry).map((t) => (
+              <option key={t.type} value={t.type}>{t.label}</option>
+            ))}
           </select>
         </ToolbarField>
         <ToolbarField grow label="Tag" htmlFor="search-tag">
@@ -88,7 +87,7 @@ export default function Search() {
         <ul className={`${listCls} h-full divide-y divide-zinc-200 overflow-y-auto dark:divide-zinc-800`} aria-label="Search results">
           {results.map((r) => (
             <li key={r.item.id} className="px-3 py-2">
-              <button type="button" className="block w-full text-left" onClick={() => navigate(routeForItem(r.item.type, r.item.id))}>
+              <button type="button" className="block w-full text-left" onClick={() => navigate(routeForItemObject(r.item))}>
                 <span className="flex items-center gap-2">
                   <span className="min-w-0 flex-1 truncate text-sm font-medium text-zinc-900 dark:text-zinc-50">{r.item.title || '(untitled)'}</span>
                   <span className={`${badgeCls} shrink-0`}>{r.item.type || 'item'}</span>

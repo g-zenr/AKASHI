@@ -53,3 +53,39 @@ test('axe: every authenticated route has no violations', async ({ authed, page }
   }
   expect(failures, failures.join('\n')).toEqual([]);
 });
+
+test('axe: every authenticated route in light mode has no violations', async ({ authed, page }) => {
+  test.setTimeout(300_000);
+  await page.evaluate(() => localStorage.setItem('akashi-theme', 'light'));
+  const failures: string[] = [];
+  for (const route of ROUTES) {
+    await page.goto(route.path);
+    await expect(page.getByRole('heading', { name: route.heading, exact: true }).first()).toBeVisible({ timeout: 20_000 });
+    await page.waitForTimeout(900);
+    try {
+      await expectNoAxeViolations(page, `${route.path} (light)`);
+      await expectNoHorizontalOverflow(page, `${route.path} (light)`);
+    } catch (e) {
+      failures.push(`${route.path} (light): ${String(e).slice(0, 600)}`);
+    }
+  }
+  expect(failures, failures.join('\n')).toEqual([]);
+});
+
+test('axe: every authenticated route at 320px has no violations or overflow', async ({ authed, page }) => {
+  test.setTimeout(300_000);
+  await page.setViewportSize({ width: 320, height: 700 });
+  const failures: string[] = [];
+  for (const route of ROUTES) {
+    await page.goto(route.path);
+    await expect(page.getByRole('heading', { name: route.heading, exact: true }).first()).toBeVisible({ timeout: 20_000 });
+    await page.waitForTimeout(900);
+    try {
+      await expectNoAxeViolations(page, `${route.path} @320px`);
+      await expectNoHorizontalOverflow(page, `${route.path} @320px`);
+    } catch (e) {
+      failures.push(`${route.path} @320px: ${String(e).slice(0, 600)}`);
+    }
+  }
+  expect(failures, failures.join('\n')).toEqual([]);
+});

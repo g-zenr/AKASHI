@@ -46,7 +46,7 @@ export const typeRegistry: Record<string, TypeView> = {
     icon: CheckSquare,
     route: '/tasks',
     defaultStatus: 'todo',
-    statuses: ['todo', 'in_progress', 'done', 'cancelled'],
+    statuses: ['backlog', 'todo', 'in_progress', 'in_review', 'done', 'cancelled'],
     inNav: true,
   },
   note: {
@@ -218,7 +218,18 @@ export function viewForType(type: string): TypeView | undefined {
   return typeRegistry[type];
 }
 
-export function routeForItem(type: string, id: string): string {
+export function routeForItem(type: string, id: string, parentId?: string | null): string {
   const v = viewForType(type);
-  return v ? `${v.route}?open=${encodeURIComponent(id)}` : '/search';
+  if (!v) return '/search';
+  // Milestones are edited from their goal and sessions from their learning
+  // item, so opening those sub-items means opening the parent there.
+  if ((type === 'milestone' || type === 'session') && parentId) {
+    return `${v.route}?open=${encodeURIComponent(parentId)}`;
+  }
+  return `${v.route}?open=${encodeURIComponent(id)}`;
+}
+
+/** Route for a full item (uses parentId for milestones/sessions). */
+export function routeForItemObject(item: { type: string; id: string; parentId?: string | null }): string {
+  return routeForItem(item.type, item.id, item.parentId);
 }

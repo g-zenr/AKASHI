@@ -15,17 +15,20 @@ import (
 )
 
 type calendarEntry struct {
-	ItemID     string  `json:"itemId"`
-	Type       string  `json:"type"`
-	Title      string  `json:"title"`
-	StartAt    *string `json:"startAt,omitempty"`
-	EndAt      *string `json:"endAt,omitempty"`
-	StartDate  *string `json:"startDate,omitempty"`
-	EndDate    *string `json:"endDate,omitempty"`
-	AllDay     bool    `json:"allDay"`
-	Recurring  bool    `json:"recurring"`
-	Occurrence string  `json:"occurrence"`
-	Status     *string `json:"status,omitempty"`
+	ItemID      string  `json:"itemId"`
+	Type        string  `json:"type"`
+	Title       string  `json:"title"`
+	StartAt     *string `json:"startAt,omitempty"`
+	EndAt       *string `json:"endAt,omitempty"`
+	StartDate   *string `json:"startDate,omitempty"`
+	EndDate     *string `json:"endDate,omitempty"`
+	AllDay      bool    `json:"allDay"`
+	Recurring   bool    `json:"recurring"`
+	Occurrence  string  `json:"occurrence"`
+	Status      *string `json:"status,omitempty"`
+	ProjectID   *string `json:"projectId,omitempty"`
+	ProjectName *string `json:"projectName,omitempty"`
+	ParentID    *string `json:"parentId,omitempty"`
 
 	sortKey string
 }
@@ -157,13 +160,14 @@ func (s *Server) handleCalendar(w http.ResponseWriter, r *http.Request) {
 
 	rows, err := tx.Query(r.Context(), `
 		SELECT `+itemColumnsForAlias()+` FROM items i
-		WHERE i.workspace_id=$1 AND i.type IN ('event','task')
+		WHERE i.workspace_id=$1 AND i.type IN ('event','task','journal','goal','milestone','decision','session','expense','project')
 		  AND i.deleted_at IS NULL AND i.archived_at IS NULL
 		  AND (i.data->'recurrence'->>'rrule' IS NOT NULL
 		    OR (i.start_date >= $2::date AND i.start_date <= $3::date)
 		    OR (i.due_date >= $2::date AND i.due_date <= $3::date)
 		    OR (i.start_date <= $3::date AND COALESCE(i.due_date, i.start_date) >= $2::date)
 		    OR (i.start_date < $2::date AND (i.data->>'endDate') >= $2::text AND (i.data->>'endDate') <= $3::text)
+		    OR (i.data->>'reviewDate' >= $2::text AND i.data->>'reviewDate' <= $3::text)
 		    OR (i.start_at < $5::timestamptz AND COALESCE(i.end_at, i.start_at) >= $4::timestamptz))
 		ORDER BY i.created_at, i.id`, wsID, fromS, toS, fromTimeWS.UTC(), toEndWS.UTC())
 	if err != nil {
@@ -185,6 +189,67 @@ func (s *Server) handleCalendar(w http.ResponseWriter, r *http.Request) {
 		s.writeHandlerError(w, r, err)
 		return
 	}
+	// Resolve project names/ids for entries: direct project_id, plus
+	// sessions via their learning parent and milestones via goal/project parent.
+	projTitles := map[string]string{}
+	goalProject := map[string]string{}
+	learningProject := map[string]string{}
+	prows, perr := tx.Query(r.Context(), `
+		SELECT id::text, type, title, COALESCE(project_id::text,'')
+		FROM items WHERE workspace_id=$1 AND deleted_at IS NULL
+		  AND type IN ('project','goal','learning')`, wsID)
+	if perr == nil {
+		for prows.Next() {
+			var pid, ptype, ptitle, pproj string
+			if err := prows.Scan(&pid, &ptype, &ptitle, &pproj); err != nil {
+				continue
+			}
+			if ptype == "project" {
+				projTitles[pid] = ptitle
+			} else if ptype == "goal" && pproj != "" {
+				goalProject[pid] = pproj
+			} else if ptype == "learning" && pproj != "" {
+				learningProject[pid] = pproj
+			}
+		}
+		prows.Close()
+	}
+	resolveProject := func(it *store.Item) (string, string) {
+		if it.Type == "project" {
+			return it.ID, it.Title
+		}
+		if it.ProjectID != nil && *it.ProjectID != "" {
+			return *it.ProjectID, projTitles[*it.ProjectID]
+		}
+		if it.ParentID != nil {
+			switch it.Type {
+			case "session":
+				if pid, ok := learningProject[*it.ParentID]; ok {
+					return pid, projTitles[pid]
+				}
+			case "milestone":
+				if title, ok := projTitles[*it.ParentID]; ok {
+					return *it.ParentID, title
+				}
+				if pid, ok := goalProject[*it.ParentID]; ok {
+					return pid, projTitles[pid]
+				}
+			}
+		}
+		return "", ""
+	}
+	enrich := func(e *calendarEntry, it *store.Item) {
+		if it.ParentID != nil && *it.ParentID != "" {
+			e.ParentID = it.ParentID
+		}
+		if pid, pname := resolveProject(it); pid != "" {
+			e.ProjectID = &pid
+			if pname != "" {
+				e.ProjectName = &pname
+			}
+		}
+	}
+
 	entries := []calendarEntry{}
 	for _, it := range items {
 		// Bound total expansion work/response size: per-item RRULE
@@ -192,10 +257,21 @@ func (s *Server) handleCalendar(w http.ResponseWriter, r *http.Request) {
 		if len(entries) >= 10000 {
 			break
 		}
-		if it.Type == "event" {
-			entries = append(entries, calendarEventEntries(it, ws.Timezone, fromS, toS)...)
-		} else {
+		switch it.Type {
+		case "event":
+			for _, e := range calendarEventEntries(it, ws.Timezone, fromS, toS) {
+				ee := e
+				enrich(&ee, it)
+				entries = append(entries, ee)
+			}
+		case "task":
 			if e, ok := calendarTaskEntry(it, wsLoc, fromTimeWS, toEndWS); ok {
+				enrich(&e, it)
+				entries = append(entries, e)
+			}
+		default:
+			if e, ok := calendarGenericEntry(it, wsLoc, fromTimeWS, toEndWS); ok {
+				enrich(&e, it)
 				entries = append(entries, e)
 			}
 		}
@@ -451,6 +527,80 @@ func calendarTaskEntry(it *store.Item, wsLoc *time.Location, fromTime, toEnd tim
 	}
 	return calendarEntry{
 		ItemID: it.ID, Type: "task", Title: it.Title,
+		StartDate: strPtrVal(startDate), EndDate: strPtrVal(endDate),
+		AllDay: true, Recurring: false, Occurrence: startDate, Status: &status,
+		sortKey: startDate + "T00:00:00Z",
+	}, true
+}
+
+// calendarGenericEntry maps other dated types (journal, goal, milestone,
+// decision review date, session, expense, project span) to one entry.
+func calendarGenericEntry(it *store.Item, wsLoc *time.Location, fromTime, toEnd time.Time) (calendarEntry, bool) {
+	status := it.Status
+	fromS := fromTime.Format("2006-01-02")
+	toS := toEnd.AddDate(0, 0, -1).Format("2006-01-02")
+	hasDate := func(s *string) bool { return s != nil && *s != "" }
+
+	// Timed items without any date column (e.g. a session with start_at).
+	if !hasDate(it.StartDate) && !hasDate(it.DueDate) && it.Type != "decision" && it.StartAt != nil {
+		start := *it.StartAt
+		endFilter := start
+		if it.EndAt != nil {
+			endFilter = *it.EndAt
+		}
+		if !start.Before(toEnd) || endFilter.Before(fromTime) {
+			return calendarEntry{}, false
+		}
+		occ := start.In(wsLoc).Format("2006-01-02")
+		e := calendarEntry{
+			ItemID: it.ID, Type: it.Type, Title: it.Title,
+			StartAt: strPtrVal(fmtInstant(start)), AllDay: false, Recurring: false,
+			Occurrence: occ, Status: &status, sortKey: fmtInstant(start),
+		}
+		if it.EndAt != nil {
+			e.EndAt = strPtrVal(fmtInstant(*it.EndAt))
+		}
+		return e, true
+	}
+
+	var startDate, endDate string
+	if it.Type == "decision" {
+		review := itemDataString(it, "reviewDate")
+		if review == "" {
+			return calendarEntry{}, false
+		}
+		if _, err := registry.ParseDate(review); err != nil {
+			return calendarEntry{}, false
+		}
+		startDate, endDate = review, review
+	} else if it.Type == "project" {
+		switch {
+		case hasDate(it.StartDate) && hasDate(it.DueDate) && *it.StartDate <= *it.DueDate:
+			startDate, endDate = *it.StartDate, *it.DueDate
+		case hasDate(it.StartDate):
+			startDate, endDate = *it.StartDate, *it.StartDate
+		case hasDate(it.DueDate):
+			startDate, endDate = *it.DueDate, *it.DueDate
+		default:
+			return calendarEntry{}, false
+		}
+	} else {
+		switch {
+		case hasDate(it.StartDate) && hasDate(it.DueDate) && *it.StartDate <= *it.DueDate:
+			startDate, endDate = *it.StartDate, *it.DueDate
+		case hasDate(it.StartDate):
+			startDate, endDate = *it.StartDate, *it.StartDate
+		case hasDate(it.DueDate):
+			startDate, endDate = *it.DueDate, *it.DueDate
+		default:
+			return calendarEntry{}, false
+		}
+	}
+	if startDate > toS || endDate < fromS {
+		return calendarEntry{}, false
+	}
+	return calendarEntry{
+		ItemID: it.ID, Type: it.Type, Title: it.Title,
 		StartDate: strPtrVal(startDate), EndDate: strPtrVal(endDate),
 		AllDay: true, Recurring: false, Occurrence: startDate, Status: &status,
 		sortKey: startDate + "T00:00:00Z",

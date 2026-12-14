@@ -1,6 +1,6 @@
 import { useMutation } from '@tanstack/react-query';
 import { useState, type FormEvent } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { api } from '../api/client';
 import { useInvalidateItems, useItems } from '../api/hooks';
 import type { Item } from '../api/types';
@@ -11,6 +11,7 @@ import { downloadBlob } from '../lib/csv';
 import { errorMessage, formatDateTime } from '../lib/format';
 import { useSelectedId } from '../lib/useSelectedId';
 import { useWorkspace } from '../workspace/WorkspaceContext';
+import { routeForItemObject } from '../views/registry';
 
 export const MAX_DOCUMENT_BYTES = 25 * 1024 * 1024;
 export const DOCUMENT_EXTENSIONS = ['.pdf', '.txt', '.md', '.csv', '.png', '.jpg', '.jpeg', '.gif', '.webp'];
@@ -35,6 +36,7 @@ export default function Documents() {
   const { workspaceId, workspace } = useWorkspace();
   const tz = workspace?.timezone ?? 'Asia/Manila';
   const [params] = useSearchParams();
+  const navigate = useNavigate();
   const invalidate = useInvalidateItems();
   const [message, setMessage] = useState<string | null>(null);
   const [undoItem, setUndoItem] = useState<Item | null>(null);
@@ -336,7 +338,7 @@ export default function Documents() {
                 />
               ) : null}
               {workspaceId ? (
-                <LinkManager wsId={workspaceId} itemId={selected.id} targets={targets} heading="Links" onOpenItem={() => undefined} />
+                <LinkManager wsId={workspaceId} itemId={selected.id} targets={targets} heading="Links" onOpenItem={(i) => navigate(routeForItemObject(i))} />
               ) : null}
             </section>
           ) : null}

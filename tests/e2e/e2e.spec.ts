@@ -10,6 +10,8 @@ async function section(page: Page, label: string) {
 // Below 1024px the detail pane replaces the list (DESIGN.md); go back to the
 // list before using list-row controls. No-op on wider viewports.
 async function backToList(page: Page) {
+  const close = page.getByRole('button', { name: 'Close details' }).first();
+  if (await close.isVisible().catch(() => false)) await close.click();
   const back = page.getByRole('button', { name: /^Back to / }).first();
   if (await back.isVisible().catch(() => false)) await back.click();
 }
@@ -316,6 +318,7 @@ test('E2E-07 calendar recurrence, occurrence exception and recurring task', asyn
   // Recurring task completion creates the next occurrence.
   const taskTitle = uniq('Water plants');
   await createTask(page, taskTitle, { dueDate: today, recurrence: 'weekly' });
+  await page.getByLabel(new RegExp(`${taskTitle}\\. To do\\.`)).click();
   const detail = await section(page, 'Task details');
   await detail.getByRole('button', { name: 'Complete task' }).click();
   await expect(detail.getByRole('button', { name: 'Reopen task' })).toBeVisible();

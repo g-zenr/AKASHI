@@ -9,7 +9,7 @@ import { listCls, sectionHeadingCls } from '../components/ui';
 import { isDone, todayInTz } from '../lib/format';
 import { submitItemMutation } from '../offline/client';
 import { useWorkspace } from '../workspace/WorkspaceContext';
-import { routeForItem } from '../views/registry';
+import { routeForItem, routeForItemObject } from '../views/registry';
 import { errorMessage } from '../lib/format';
 
 export default function Today() {
@@ -22,7 +22,7 @@ export default function Today() {
   const [undoItem, setUndoItem] = useState<Item | null>(null);
   const dash = useDashboard(workspaceId);
   const navigate = useNavigate();
-  const openItem = (i: Item) => navigate(routeForItem(i.type || 'task', i.id));
+  const openItem = (i: Item) => navigate(routeForItemObject(i));
 
   const toggleMut = useMutation({
     mutationFn: async (item: Item) => {

@@ -4,6 +4,7 @@ import { useAuth } from '../auth/AuthContext';
 import { Dialog } from '../components/Dialog';
 import { inputCls } from '../components/ui';
 import { useTheme } from '../theme/ThemeContext';
+import { api } from '../api/client';
 
 interface Action {
   id: string;
@@ -62,7 +63,9 @@ export function CommandPalette({
         id: 'theme',
         label: `Theme: ${pref} — switch theme`,
         run: () => {
-          setPref(pref === 'dark' ? 'light' : pref === 'light' ? 'system' : 'dark');
+          const next = pref === 'dark' ? 'light' : pref === 'light' ? 'system' : 'dark';
+          setPref(next);
+          void api.patchMe({ theme: next }).catch(() => undefined);
           onClose();
         },
       },

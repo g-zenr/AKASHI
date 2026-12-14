@@ -65,10 +65,12 @@ export function isDone(status: string | null): boolean {
   return Boolean(status && DONE_STATUSES.includes(status.toLowerCase()));
 }
 
-export function taskBucket(status: string | null): 'todo' | 'in_progress' | 'done' | 'cancelled' {
+export function taskBucket(status: string | null): 'backlog' | 'todo' | 'in_progress' | 'in_review' | 'done' | 'cancelled' {
   if (isDone(status)) return 'done';
   const s = (status ?? '').toLowerCase();
   if (s === 'cancelled') return 'cancelled';
+  if (s === 'backlog') return 'backlog';
+  if (s === 'in_review') return 'in_review';
   if (s.includes('progress') || s.includes('doing') || s.includes('active')) return 'in_progress';
   return 'todo';
 }

@@ -8,7 +8,7 @@ import { btnGhost, btnPrimary, inputCls, labelCls } from '../components/ui';
 import { errorMessage, todayInTz } from '../lib/format';
 import { submitItemMutation } from '../offline/client';
 import { useWorkspace } from '../workspace/WorkspaceContext';
-import { capturableTypes, routeForItem, viewForType } from '../views/registry';
+import { capturableTypes, routeForItemObject, viewForType } from '../views/registry';
 
 export function CaptureDialog({
   open,
@@ -113,7 +113,7 @@ export function CaptureDialog({
               className={btnPrimary}
               onClick={() => {
                 onClose();
-                navigate(routeForItem(created.type, created.id));
+                navigate(routeForItemObject(created));
               }}
             >
               Open item

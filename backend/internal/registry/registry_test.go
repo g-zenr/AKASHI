@@ -33,6 +33,28 @@ func TestAllFifteenTypes(t *testing.T) {
 
 func raw(s string) json.RawMessage { return json.RawMessage(s) }
 
+func TestTaskBoardStatuses(t *testing.T) {
+	d := Types["task"]
+	want := []string{"backlog", "todo", "in_progress", "in_review", "done", "cancelled"}
+	if len(d.Statuses) != len(want) {
+		t.Fatalf("task statuses = %v, want %v", d.Statuses, want)
+	}
+	for i, s := range want {
+		if d.Statuses[i] != s || !d.ValidStatus(s) {
+			t.Fatalf("task status[%d] = %q (valid=%v), want %q", i, d.Statuses[i], d.ValidStatus(s), s)
+		}
+	}
+	if d.Default != "todo" {
+		t.Fatalf("new tasks must start in todo, got %q", d.Default)
+	}
+	if d.IsCompletedStatus("backlog") || d.IsCompletedStatus("in_review") {
+		t.Fatal("backlog/in_review must not count as completed")
+	}
+	if !d.IsCompletedStatus("done") {
+		t.Fatal("done must count as completed")
+	}
+}
+
 func TestValidateDataTaskRecurrence(t *testing.T) {
 	good := map[string]json.RawMessage{"recurrence": raw(`{"rrule":"FREQ=WEEKLY;INTERVAL=1","timezone":"Asia/Manila"}`)}
 	if f := ValidateData("task", good); len(f) != 0 {

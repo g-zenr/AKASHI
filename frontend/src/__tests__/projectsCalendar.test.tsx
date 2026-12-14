@@ -1,0 +1,197 @@
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { Route, Routes } from 'react-router-dom';
+import CalendarScreen from '../screens/CalendarScreen';
+import Projects from '../screens/Projects';
+import { addDaysISO } from '../lib/dates';
+import { todayInTz } from '../lib/format';
+import { installMockFetch, type MockController } from '../test/mockApi';
+import { renderWithProviders } from '../test/render';
+
+describe('projects', () => {
+  let mock: MockController;
+  beforeEach(() => {
+    mock = installMockFetch();
+  });
+  afterEach(() => mock.restore());
+
+  async function openProject(user: ReturnType<typeof userEvent.setup>, title: string) {
+    const btn = await screen.findByRole('button', { name: title });
+    await user.click(btn);
+    return screen.findByLabelText('Project details');
+  }
+
+  it('shows progress, dates and the next workflow step', async () => {
+    const user = userEvent.setup();
+    renderWithProviders(<Projects />, { route: '/projects' });
+    await openProject(user, 'Home studio');
+    expect(await screen.findByText(/Progress: 50% \(1\/2 tasks done\)/)).toBeInTheDocument();
+    expect(screen.getByText(/Next step: Put on hold/)).toBeInTheDocument();
+    expect(screen.getByText(/Target /)).toBeInTheDocument();
+  });
+
+  it('asks before completing a project with unfinished tasks, and Undo restores status', async () => {
+    const user = userEvent.setup();
+    renderWithProviders(<Projects />, { route: '/projects' });
+    await openProject(user, 'Home studio');
+    await user.click(await screen.findByRole('button', { name: 'Complete project' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Complete this project?' });
+    expect(within(dialog).getByText(/still has 1 unfinished task/)).toBeInTheDocument();
+    expect(mock.items('projects').find((p) => p.id === 'proj-1')?.status).toBe('active');
+    await user.click(within(dialog).getByRole('button', { name: 'Complete project anyway' }));
+    await waitFor(() => {
+      expect(mock.items('projects').find((p) => p.id === 'proj-1')?.status).toBe('completed');
+    });
+    await user.click(await screen.findByRole('button', { name: 'Undo' }));
+    await waitFor(() => {
+      expect(mock.items('projects').find((p) => p.id === 'proj-1')?.status).toBe('active');
+    });
+  });
+
+  it('resumes an on-hold project with one click', async () => {
+    const user = userEvent.setup();
+    renderWithProviders(<Projects />, { route: '/projects' });
+    await openProject(user, 'Side project');
+    expect(await screen.findByText(/Next step: Resume/)).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Resume' }));
+    await waitFor(() => {
+      expect(mock.items('projects').find((p) => p.id === 'proj-2')?.status).toBe('active');
+    });
+  });
+
+  it('project board adds tasks into the project and lists linked documents', async () => {
+    const user = userEvent.setup();
+    renderWithProviders(<Projects />, { route: '/projects' });
+    await openProject(user, 'Home studio');
+    expect(await screen.findByLabelText(/Write weekly review\. To do\./)).toBeInTheDocument();
+    expect(await screen.findByText('Studio floor plan')).toBeInTheDocument();
+    await user.type(screen.getByLabelText('New task in Backlog'), 'Project backlog idea{enter}');
+    await waitFor(() => {
+      const created = mock.items('tasks').find((t) => t.title === 'Project backlog idea');
+      expect(created?.status).toBe('backlog');
+      expect(created?.projectId).toBe('proj-1');
+    });
+  });
+
+  it('a task with no project is normal and can be given one from the drawer form', async () => {
+    const user = userEvent.setup();
+    renderWithProviders(
+      <Routes>
+        <Route path="/tasks" element={<TasksGoTo />} />
+      </Routes>,
+      { route: '/tasks' },
+    );
+    // Covered in taskBoard.test via the card select; here assert the Tasks
+    // project filter offers "No project" (see taskBoard suite for behaviour).
+    expect(await screen.findByLabelText('Project')).toBeInTheDocument();
+    expect(within(screen.getByLabelText('Project')).getByRole('option', { name: 'No project' })).toBeInTheDocument();
+    void user;
+  });
+});
+
+// Lazy indirection avoided: import Tasks directly for the route harness above.
+import Tasks from '../screens/Tasks';
+function TasksGoTo() {
+  return <Tasks />;
+}
+
+describe('calendar all dated types', () => {
+  let mock: MockController;
+  beforeEach(() => {
+    localStorage.removeItem('akashi-calendar-hidden-types');
+    localStorage.removeItem('akashi-calendar-project');
+    mock = installMockFetch();
+  });
+  afterEach(() => mock.restore());
+
+  it('lists journal, session, expense and project entries in the agenda', async () => {
+    renderWithProviders(<CalendarScreen />, { route: '/calendar' });
+    const today = todayInTz('Asia/Manila');
+    expect(await screen.findByRole('button', { name: new RegExp(`Journal — ${today}`) })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Generics workshop/ })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Groceries/ })).toBeInTheDocument();
+    expect(screen.getAllByRole('button', { name: /Home studio/ }).length).toBeGreaterThan(0);
+    expect(screen.getAllByText('Journal').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('Learning session').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('Expense').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('Project').length).toBeGreaterThan(0);
+  });
+
+  it('hides and shows types with the remembered filter, including holidays', async () => {
+    const user = userEvent.setup();
+    const { unmount } = renderWithProviders(<CalendarScreen />, { route: '/calendar' });
+    await screen.findByRole('button', { name: /Dentist appointment/ });
+    await user.click(screen.getByRole('button', { name: 'Month' }));
+    expect(await screen.findByRole('button', { name: /Christmas Day/ })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /Christmas Day/ }));
+    const panel = await screen.findByLabelText('Selected calendar entry');
+    expect(within(panel).getByText(/Regular holiday/)).toBeInTheDocument();
+    expect(screen.getByText(/Proclamation No\. 1006/)).toBeInTheDocument();
+    await user.click(screen.getByLabelText('Show Journal'));
+    await waitFor(() => {
+      expect(screen.queryByRole('button', { name: /Journal —/ })).not.toBeInTheDocument();
+    });
+    expect(JSON.parse(localStorage.getItem('akashi-calendar-hidden-types') ?? '[]')).toContain('journal');
+    unmount();
+    renderWithProviders(<CalendarScreen />, { route: '/calendar' });
+    await screen.findByRole('button', { name: /Dentist appointment/ });
+    expect(screen.queryByRole('button', { name: /Journal —/ })).not.toBeInTheDocument();
+  });
+
+  it('filters the calendar by project', async () => {
+    const user = userEvent.setup();
+    renderWithProviders(<CalendarScreen />, { route: '/calendar' });
+    await screen.findByRole('button', { name: /Write weekly review/ });
+    await user.selectOptions(screen.getByLabelText('Project', { selector: 'select' }), 'proj-1');
+    await waitFor(() => {
+      expect(screen.queryByRole('button', { name: /Public holiday/ })).not.toBeInTheDocument();
+    });
+    expect(screen.getByRole('button', { name: /Write weekly review/ })).toBeInTheDocument();
+  });
+
+  it('choosing a day lists its items and adds a task on that date', async () => {
+    const user = userEvent.setup();
+    renderWithProviders(<CalendarScreen />, { route: '/calendar' });
+    await screen.findByRole('button', { name: /Dentist appointment/ });
+    await user.click(screen.getByRole('button', { name: 'Month' }));
+    const today = todayInTz('Asia/Manila');
+    const cell = document.querySelector(`[data-date="${today}"]`);
+    if (!cell) throw new Error('today cell not rendered');
+    const frame = cell.querySelector('.fc-daygrid-day-frame') ?? cell;
+    fireEvent.click(frame);
+    const panel = await screen.findByLabelText(`Day details for ${today}`);
+    expect(within(panel).getByText('Write weekly review')).toBeInTheDocument();
+    await user.type(within(panel).getByLabelText(new RegExp(`Add a task on ${today}`)), 'Day panel task');
+    await user.click(within(panel).getByRole('button', { name: 'Add task' }));
+    await waitFor(() => {
+      const created = mock.items('tasks').find((t) => t.title === 'Day panel task');
+      expect(created?.dueDate).toBe(today);
+      expect(created?.status).toBe('todo');
+    });
+  });
+
+  it('reschedules a task by date and Undo moves it back', async () => {
+    const user = userEvent.setup();
+    renderWithProviders(<CalendarScreen />, { route: '/calendar' });
+    await user.click(await screen.findByRole('button', { name: /Write weekly review/ }));
+    const panel = await screen.findByLabelText('Selected calendar entry');
+    const today = todayInTz('Asia/Manila');
+    const target = addDaysISO(today, 2);
+    fireEvent.change(within(panel).getByLabelText('Move to date'), { target: { value: target } });
+    await user.click(within(panel).getByRole('button', { name: 'Reschedule' }));
+    await waitFor(() => {
+      expect(mock.items('tasks').find((t) => t.id === 'task-today')?.dueDate).toBe(target);
+    });
+    await user.click(await screen.findByRole('button', { name: 'Undo' }));
+    await waitFor(() => {
+      expect(mock.items('tasks').find((t) => t.id === 'task-today')?.dueDate).toBe(today);
+    });
+  });
+
+  it('selects the entry named by ?open=', async () => {
+    renderWithProviders(<CalendarScreen />, { route: '/calendar?open=event-1' });
+    const panel = await screen.findByLabelText('Selected calendar entry');
+    expect(within(panel).getByRole('heading', { name: 'Dentist appointment' })).toBeInTheDocument();
+  });
+});

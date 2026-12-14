@@ -19,10 +19,11 @@ import (
 )
 
 type graphNode struct {
-	ID     string `json:"id"`
-	Type   string `json:"type"`
-	Title  string `json:"title"`
-	Status string `json:"status"`
+	ID       string  `json:"id"`
+	Type     string  `json:"type"`
+	Title    string  `json:"title"`
+	Status   string  `json:"status"`
+	ParentID *string `json:"parentId,omitempty"`
 }
 
 type graphEdge struct {
@@ -90,8 +91,8 @@ func (s *Server) handleGraph(w http.ResponseWriter, r *http.Request) {
 	loadNode := func(id string) (*graphNode, error) {
 		var n graphNode
 		err := tx.QueryRow(r.Context(),
-			`SELECT id::text, type, title, status FROM items WHERE workspace_id=$1 AND id=$2 AND deleted_at IS NULL`,
-			wsID, id).Scan(&n.ID, &n.Type, &n.Title, &n.Status)
+			`SELECT id::text, type, title, status, parent_id::text FROM items WHERE workspace_id=$1 AND id=$2 AND deleted_at IS NULL`,
+			wsID, id).Scan(&n.ID, &n.Type, &n.Title, &n.Status, &n.ParentID)
 		if err != nil {
 			return nil, err
 		}
@@ -154,7 +155,7 @@ func (s *Server) handleGraph(w http.ResponseWriter, r *http.Request) {
 				loaded := map[string]*graphNode{}
 				if len(todo) > 0 {
 					nrows, err := tx.Query(r.Context(), `
-						SELECT id::text, type, title, status FROM items
+						SELECT id::text, type, title, status, parent_id::text FROM items
 						WHERE workspace_id=$1 AND id = ANY($2::uuid[]) AND deleted_at IS NULL`, wsID, todo)
 					if err != nil {
 						httpx.WriteError(w, r, err)
@@ -162,7 +163,7 @@ func (s *Server) handleGraph(w http.ResponseWriter, r *http.Request) {
 					}
 					for nrows.Next() {
 						var n graphNode
-						if err := nrows.Scan(&n.ID, &n.Type, &n.Title, &n.Status); err != nil {
+						if err := nrows.Scan(&n.ID, &n.Type, &n.Title, &n.Status, &n.ParentID); err != nil {
 							nrows.Close()
 							httpx.WriteError(w, r, err)
 							return
@@ -200,7 +201,7 @@ func (s *Server) handleGraph(w http.ResponseWriter, r *http.Request) {
 		}
 	} else {
 		rows, err := tx.Query(r.Context(), `
-			SELECT id::text, type, title, status FROM items
+			SELECT id::text, type, title, status, parent_id::text FROM items
 			WHERE workspace_id=$1 AND deleted_at IS NULL AND ($2='' OR type=$2)
 			ORDER BY updated_at DESC, id LIMIT $3`, wsID, typeFilter, maxNodes+1)
 		if err != nil {
@@ -209,7 +210,7 @@ func (s *Server) handleGraph(w http.ResponseWriter, r *http.Request) {
 		}
 		for rows.Next() {
 			var n graphNode
-			if err := rows.Scan(&n.ID, &n.Type, &n.Title, &n.Status); err != nil {
+			if err := rows.Scan(&n.ID, &n.Type, &n.Title, &n.Status, &n.ParentID); err != nil {
 				rows.Close()
 				httpx.WriteError(w, r, err)
 				return
@@ -579,7 +580,8 @@ func (s *Server) handleActivity(w http.ResponseWriter, r *http.Request) {
 	args = append(args, limit+1)
 	query := `SELECT a.id::text, a.workspace_id::text, a.actor_id::text, a.action, a.item_id::text, a.item_type, a.at, a.at::text AS at_text,
 	  COALESCE(i.title,'') AS title,
-	  ((i.id IS NULL AND a.item_id IS NOT NULL) OR i.deleted_at IS NOT NULL) AS deleted_flag
+	  ((i.id IS NULL AND a.item_id IS NOT NULL) OR i.deleted_at IS NOT NULL) AS deleted_flag,
+	  i.parent_id::text AS parent_id
 		FROM activity a LEFT JOIN items i ON i.workspace_id=a.workspace_id AND i.id=a.item_id
 		WHERE ` + strings.Join(where, " AND ") + ` ORDER BY a.at DESC, a.id DESC LIMIT $` + strconv.Itoa(len(args))
 	rows, err := tx.Query(r.Context(), query, args...)
@@ -592,7 +594,7 @@ func (s *Server) handleActivity(w http.ResponseWriter, r *http.Request) {
 	for rows.Next() {
 		var a activityRow
 		var atText string
-		if err := rows.Scan(&a.ID, &a.WorkspaceID, &a.ActorID, &a.Action, &a.ItemID, &a.ItemType, &a.At, &atText, &a.Title, &a.Deleted); err != nil {
+		if err := rows.Scan(&a.ID, &a.WorkspaceID, &a.ActorID, &a.Action, &a.ItemID, &a.ItemType, &a.At, &atText, &a.Title, &a.Deleted, &a.ParentID); err != nil {
 			httpx.WriteError(w, r, err)
 			return
 		}
@@ -623,6 +625,7 @@ type activityRow struct {
 	ItemType    *string `json:"itemType"`
 	Title       string  `json:"title"`
 	Deleted     bool    `json:"deleted"`
+	ParentID    *string `json:"parentId,omitempty"`
 	At          any     `json:"at"`
 	atText      string
 }

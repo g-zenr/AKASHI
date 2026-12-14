@@ -26,6 +26,7 @@ const ROUTES: { path: string; heading: string }[] = [
   { path: '/learning', heading: 'Learning' },
   { path: '/analytics', heading: 'Analytics' },
   { path: '/settings', heading: 'Settings' },
+  { path: '/settings/offline', heading: 'Offline' },
   { path: '/trash', heading: 'Trash' },
 ];
 
@@ -81,6 +82,16 @@ test('seed screenshots workspace and capture every main screen', async ({ authed
     await page.waitForTimeout(1000);
     await page.screenshot({ path: join(shotsDir, `${slug(route.path)}-${profile}.png`) });
   }
+  // Light-theme screenshot of every screen (both profiles).
+  await page.evaluate(() => localStorage.setItem('akashi-theme', 'light'));
+  for (const route of ROUTES) {
+    await page.goto(route.path);
+    await expect(page.getByRole('heading', { name: route.heading, exact: true }).first()).toBeVisible({ timeout: 20_000 });
+    await page.waitForTimeout(1000);
+    await page.screenshot({ path: join(shotsDir, `${slug(route.path)}-light-${profile}.png`) });
+  }
+  await page.evaluate(() => localStorage.setItem('akashi-theme', 'dark'));
+
   if (profile === 'desktop') {
     const extra = ROUTES.filter((r) => ['/today', '/tasks', '/expenses'].includes(r.path));
     await page.setViewportSize({ width: 1024, height: 768 });

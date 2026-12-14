@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-14T15:04:32.127Z",
+  "generatedAt": "2026-12-14T23:04:37.048Z",
   "hardware": {
     "os": "win32 (Windows 11 host, Git Bash)",
     "cpu": "13th Gen Intel(R) Core(TM) i5-13450HX",
@@ -16,74 +16,74 @@
   "indexHtmlRefs": [
     "icon.svg",
     "theme-init.js",
-    "assets/index-B53w00HB.js",
-    "assets/index-Nqi5k-6S.css",
+    "assets/index-B8FE_EiF.js",
+    "assets/index-BYEKpXZC.css",
     "manifest.webmanifest"
   ],
   "initialJsFiles": [
     "theme-init.js",
-    "assets/index-B53w00HB.js",
-    "assets/Today-VKT8YN8R.js"
+    "assets/index-B8FE_EiF.js",
+    "assets/Today-CiURAgoi.js"
   ],
   "cssFiles": [
-    "assets/index-Nqi5k-6S.css"
+    "assets/index-BYEKpXZC.css"
   ],
   "files": {
     "theme-init.js": {
-      "raw": 302,
-      "gzip9": 201,
-      "brotli11": 160
+      "raw": 298,
+      "gzip9": 199,
+      "brotli11": 155
     },
-    "assets/index-B53w00HB.js": {
-      "raw": 587353,
-      "gzip9": 171993,
-      "brotli11": 147676
+    "assets/index-B8FE_EiF.js": {
+      "raw": 594622,
+      "gzip9": 173895,
+      "brotli11": 149434
     },
-    "assets/Today-VKT8YN8R.js": {
-      "raw": 5599,
-      "gzip9": 1662,
-      "brotli11": 1486
+    "assets/Today-CiURAgoi.js": {
+      "raw": 4705,
+      "gzip9": 1852,
+      "brotli11": 1648
     },
-    "assets/index-Nqi5k-6S.css": {
-      "raw": 31376,
-      "gzip9": 6599,
-      "brotli11": 5676
+    "assets/index-BYEKpXZC.css": {
+      "raw": 35855,
+      "gzip9": 7613,
+      "brotli11": 6540
     }
   },
   "totals": {
     "initialJs": {
-      "raw": 593254,
-      "gzip9": 173856,
-      "brotli11": 149322
+      "raw": 599625,
+      "gzip9": 175946,
+      "brotli11": 151237
     },
     "css": {
-      "raw": 31376,
-      "gzip9": 6599,
-      "brotli11": 5676
+      "raw": 35855,
+      "gzip9": 7613,
+      "brotli11": 6540
     },
-    "criticalJsCssGzip9": 180455,
-    "criticalJsCssBrotli11": 154998
+    "criticalJsCssGzip9": 183559,
+    "criticalJsCssBrotli11": 157777
   },
   "budgets": {
     "PERF-09 initial JS gzip <= 250 KiB": {
-      "actualKiB": 169.8,
+      "actualKiB": 171.8,
       "pass": true
     },
     "PERF-09 critical JS+CSS gzip <= 350 KiB": {
-      "actualKiB": 176.2,
+      "actualKiB": 179.3,
       "pass": true
     },
     "PERF-09 editor/graph/calendar lazy": {
       "lazyChunks": {
         "editor": [
-          "NoteEditor-Cz7O86XU.js"
+          "NoteEditor-BuB5RTJ4.js"
         ],
         "graph": [
           "cytoscape.esm-DARv3Vna.js",
-          "GraphCanvas-Bih_rVxh.js"
+          "GraphCanvas-RqKpJP95.js"
         ],
         "calendar": [
-          "CalendarScreen-rekKklb0.js"
+          "CalendarScreen-vJISPQ7G.js"
         ]
       },
       "pass": true

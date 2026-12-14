@@ -1124,3 +1124,119 @@ func keysOf(m map[string][]byte) []string {
 	sort.Strings(out)
 	return out
 }
+
+func TestTaskBoardAndCalendarDatedTypesIntegration(t *testing.T) {
+	ws := makeWorkspace(t, ownerToken, "Board WS")
+	wsID := ws["id"].(string)
+	proj := createItem(t, ownerToken, wsID, "projects", map[string]any{
+		"title": "Board Project", "status": "active",
+		"startDate": "2026-05-01", "dueDate": "2026-05-20",
+	})
+	backlog := createItem(t, ownerToken, wsID, "tasks", map[string]any{
+		"title": "Backlog task", "status": "backlog", "position": 1024.0, "projectId": proj["id"],
+	})
+	review := createItem(t, ownerToken, wsID, "tasks", map[string]any{
+		"title": "Review task", "status": "in_review", "position": 1024.0,
+	})
+	todo := createItem(t, ownerToken, wsID, "tasks", map[string]any{
+		"title": "Todo task", "status": "todo", "dueDate": "2026-05-10", "projectId": proj["id"],
+	})
+	if backlog["status"] != "backlog" || review["status"] != "in_review" {
+		t.Fatalf("board statuses not persisted: backlog=%v review=%v", backlog["status"], review["status"])
+	}
+	// Status filter accepts the new statuses, comma-separated.
+	items := listItems(t, ownerToken, wsID, "tasks", "status=backlog,in_review")
+	if len(items) != 2 {
+		t.Fatalf("status filter backlog,in_review = %d items", len(items))
+	}
+	// PATCH into done stamps completion; PATCH back out clears it.
+	r := request(t, "PATCH", fmt.Sprintf("/api/v1/workspaces/%s/tasks/%s", wsID, todo["id"]), ownerToken,
+		map[string]any{"version": 1, "status": "done", "position": 512.0}, nil)
+	if r.status != 200 {
+		t.Fatalf("patch to done: %d %s", r.status, r.body)
+	}
+	doneBody := r.json(t)
+	if doneBody["status"] != "done" || doneBody["completedAt"] == nil || doneBody["position"].(float64) != 512 {
+		t.Fatalf("patch to done body = %v", doneBody)
+	}
+	r = request(t, "PATCH", fmt.Sprintf("/api/v1/workspaces/%s/tasks/%s", wsID, todo["id"]), ownerToken,
+		map[string]any{"version": 2, "status": "backlog", "position": 100.0}, nil)
+	if r.status != 200 || r.json(t)["completedAt"] != nil {
+		t.Fatalf("patch out of done: %d %s", r.status, r.body)
+	}
+	// Offline replay of a board move through sync/mutations.
+	r = request(t, "POST", "/api/v1/workspaces/"+wsID+"/sync/mutations", ownerToken, map[string]any{
+		"mutations": []any{map[string]any{
+			"mutationId": store.NewUUID(), "op": "update", "type": "task", "id": review["id"],
+			"baseVersion": 1, "patch": map[string]any{"status": "done", "position": 2048.0},
+		}},
+	}, nil)
+	if r.status != 200 {
+		t.Fatalf("sync move: %d %s", r.status, r.body)
+	}
+	entry := r.json(t)["results"].([]any)[0].(map[string]any)
+	if entry["status"] != "applied" {
+		t.Fatalf("sync move result = %v", entry)
+	}
+	// Every dated type shows on the calendar with project/parent context.
+	goal := createItem(t, ownerToken, wsID, "goals", map[string]any{"title": "Board Goal", "dueDate": "2026-05-11", "projectId": proj["id"]})
+	createItem(t, ownerToken, wsID, "journal", map[string]any{"title": "Board Journal", "startDate": "2026-05-10"})
+	ms := createItem(t, ownerToken, wsID, "milestones", map[string]any{"title": "Board Milestone", "parentId": goal["id"], "dueDate": "2026-05-12"})
+	createItem(t, ownerToken, wsID, "decisions", map[string]any{
+		"title": "Board Decision", "data": map[string]any{
+			"alternatives": []string{"A"}, "rationale": "because", "outcome": "A", "reviewDate": "2026-05-13",
+		},
+	})
+	learn := createItem(t, ownerToken, wsID, "learning", map[string]any{"title": "Board Learning", "projectId": proj["id"]})
+	sess := createItem(t, ownerToken, wsID, "sessions", map[string]any{"title": "Board Session", "parentId": learn["id"], "startDate": "2026-05-14", "data": map[string]any{"minutes": 30}})
+	createItem(t, ownerToken, wsID, "expenses", map[string]any{
+		"title": "Board Expense", "startDate": "2026-05-15", "amountMinor": 100, "currency": "PHP",
+		"data": map[string]any{"kind": "expense", "category": "Misc"},
+	})
+	entries := calendarEntries(t, request(t, "GET",
+		"/api/v1/workspaces/"+wsID+"/calendar?from=2026-05-01&to=2026-05-31", ownerToken, nil, nil))
+	byType := map[string]map[string]any{}
+	for _, e := range entries {
+		byType[e["type"].(string)] = e
+	}
+	for _, want := range []string{"task", "journal", "goal", "milestone", "decision", "session", "expense", "project"} {
+		if _, ok := byType[want]; !ok {
+			t.Fatalf("calendar missing type %s (have %v)", want, byType)
+		}
+	}
+	if byType["project"]["startDate"] != "2026-05-01" || byType["project"]["endDate"] != "2026-05-20" {
+		t.Fatalf("project span entry = %v", byType["project"])
+	}
+	if byType["task"]["projectName"] != "Board Project" {
+		t.Fatalf("task projectName = %v (entry %v)", byType["task"]["projectName"], byType["task"])
+	}
+	if byType["milestone"]["parentId"] != goal["id"] {
+		t.Fatalf("milestone parentId = %v want goal %v", byType["milestone"]["parentId"], goal["id"])
+	}
+	if byType["session"]["parentId"] != learn["id"] || byType["session"]["projectId"] != proj["id"] {
+		t.Fatalf("session entry = %v want parent %v project %v", byType["session"], learn["id"], proj["id"])
+	}
+	_ = ms
+	_ = sess
+	// Export/import round-trip keeps backlog status and position.
+	r = request(t, "POST", "/api/v1/workspaces/"+wsID+"/exports", ownerToken, map[string]any{}, nil)
+	if r.status != 200 {
+		t.Fatalf("export: %d %s", r.status, r.body[:min(200, len(r.body))])
+	}
+	dstWS := makeWorkspace(t, ownerToken, "Board Import Target")
+	dstID := dstWS["id"].(string)
+	r = multipartRequest(t, "POST", "/api/v1/workspaces/"+dstID+"/imports", ownerToken, nil, nil, "file", "export.zip", append([]byte{}, r.body...))
+	if r.status != 200 {
+		t.Fatalf("import: %d %s", r.status, r.body)
+	}
+	found := listItems(t, ownerToken, dstID, "tasks", "status=backlog")
+	okRound := false
+	for _, it := range found {
+		if it["title"] == "Backlog task" {
+			okRound = true
+		}
+	}
+	if !okRound {
+		t.Fatalf("imported backlog task not found under status=backlog: %v", found)
+	}
+}

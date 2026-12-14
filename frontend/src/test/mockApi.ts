@@ -39,7 +39,7 @@ const COLLECTION_TYPE: Record<string, string> = {
 
 /** Mirrors backend/internal/registry statuses; invalid statuses are 422. */
 const VALID_STATUSES: Record<string, string[]> = {
-  task: ['todo', 'in_progress', 'done', 'cancelled'],
+  task: ['backlog', 'todo', 'in_progress', 'in_review', 'done', 'cancelled'],
   note: ['draft', 'active'],
   project: ['planning', 'active', 'on_hold', 'completed', 'cancelled'],
   inbox: ['captured', 'processed'],
@@ -168,10 +168,10 @@ export function installMockFetch(): MockController {
 
   const store: Record<string, Item[]> = {
     tasks: [
-      makeItem({ id: 'task-overdue', type: 'task', title: 'Pay electricity bill', status: 'todo', priority: 3, dueDate: yesterday, tags: ['bills'] }),
-      makeItem({ id: 'task-today', type: 'task', title: 'Write weekly review', status: 'todo', priority: 2, dueDate: today, projectId: 'proj-1', tags: ['work'] }),
-      makeItem({ id: 'task-upcoming', type: 'task', title: 'Book flights', status: 'in_progress', priority: 1, dueDate: tomorrow }),
-      makeItem({ id: 'task-done', type: 'task', title: 'Submit timesheet', status: 'done', priority: 1, dueDate: today, projectId: 'proj-1', completedAt: '2026-12-14T08:00:00.000Z' }),
+      makeItem({ id: 'task-overdue', type: 'task', title: 'Pay electricity bill', status: 'todo', priority: 3, dueDate: yesterday, tags: ['bills'], position: 1024 }),
+      makeItem({ id: 'task-today', type: 'task', title: 'Write weekly review', status: 'todo', priority: 2, dueDate: today, projectId: 'proj-1', tags: ['work'], position: 2048 }),
+      makeItem({ id: 'task-upcoming', type: 'task', title: 'Book flights', status: 'in_progress', priority: 1, dueDate: tomorrow, position: 1024 }),
+      makeItem({ id: 'task-done', type: 'task', title: 'Submit timesheet', status: 'done', priority: 1, dueDate: today, projectId: 'proj-1', completedAt: '2026-12-14T08:00:00.000Z', position: 1024 }),
       makeItem({
         id: 'task-recurring',
         type: 'task',
@@ -346,6 +346,7 @@ export function installMockFetch(): MockController {
     { id: 'link-3', workspaceId: 'ws-1', sourceId: 'decision-1', targetId: 'proj-1', relation: 'related', label: null, createdAt: '2026-12-14T09:00:00.000Z' },
     { id: 'link-4', workspaceId: 'ws-1', sourceId: 'bookmark-1', targetId: 'proj-1', relation: 'references', label: null, createdAt: '2026-12-14T09:00:00.000Z' },
     { id: 'link-5', workspaceId: 'ws-1', sourceId: 'goal-1', targetId: 'proj-1', relation: 'related', label: null, createdAt: '2026-12-14T09:00:00.000Z' },
+    { id: 'link-6', workspaceId: 'ws-1', sourceId: 'task-upcoming', targetId: 'task-today', relation: 'depends_on', label: null, createdAt: '2026-12-14T09:00:00.000Z' },
   ];
   const activities: Record<string, unknown>[] = [
     { id: 'act-1', action: 'created', itemId: 'task-today', itemType: 'task', title: 'Write weekly review', at: '2026-12-14T09:00:00.000Z', deleted: false },
@@ -622,8 +623,49 @@ export function installMockFetch(): MockController {
         entries.push({
           itemId: t.id, type: 'task', title: t.title, startDate: t.dueDate, endDate: t.dueDate,
           allDay: true, recurring: false, occurrence: t.dueDate, status: t.status,
+          projectId: t.projectId,
+          projectName: t.projectId ? store.projects.find((x) => x.id === t.projectId)?.title ?? null : null,
+          parentId: t.parentId,
         });
       }
+      const projectTitle = (pid: string | null) => (pid ? store.projects.find((x) => x.id === pid)?.title ?? null : null);
+      const generic = (
+        coll: string, type: string,
+        dates: (i: Item) => { start: string; end: string } | null,
+      ) => {
+        for (const i of store[coll].filter((x) => !x.deletedAt)) {
+          const d = dates(i);
+          if (!d || d.end < from || d.start > to) continue;
+          let projectId = i.projectId;
+          if (type === 'session' && i.parentId) projectId = store.learning.find((x) => x.id === i.parentId)?.projectId ?? projectId;
+          if (type === 'milestone' && i.parentId) {
+            projectId = store.projects.some((x) => x.id === i.parentId)
+              ? i.parentId
+              : store.goals.find((x) => x.id === i.parentId)?.projectId ?? projectId;
+          }
+          entries.push({
+            itemId: i.id, type, title: i.title,
+            startDate: d.start, endDate: d.end, allDay: true, recurring: false,
+            occurrence: d.start, status: i.status,
+            projectId, projectName: projectTitle(projectId), parentId: i.parentId,
+          });
+        }
+      };
+      generic('journal', 'journal', (i) => (i.startDate ? { start: i.startDate, end: i.startDate } : null));
+      generic('goals', 'goal', (i) => (i.dueDate ? { start: i.dueDate, end: i.dueDate } : i.startDate ? { start: i.startDate, end: i.startDate } : null));
+      generic('milestones', 'milestone', (i) => (i.dueDate ? { start: i.dueDate, end: i.dueDate } : null));
+      generic('decisions', 'decision', (i) => {
+        const rd = i.data.reviewDate;
+        return typeof rd === 'string' && rd ? { start: rd, end: rd } : null;
+      });
+      generic('sessions', 'session', (i) => (i.startDate ? { start: i.startDate, end: i.startDate } : null));
+      generic('expenses', 'expense', (i) => (i.startDate ? { start: i.startDate, end: i.startDate } : i.dueDate ? { start: i.dueDate, end: i.dueDate } : null));
+      generic('projects', 'project', (i) => {
+        if (i.startDate && i.dueDate) return { start: i.startDate, end: i.dueDate };
+        if (i.startDate) return { start: i.startDate, end: i.startDate };
+        if (i.dueDate) return { start: i.dueDate, end: i.dueDate };
+        return null;
+      });
       entries.sort((a, b) => String(a.startAt ?? a.startDate ?? '').localeCompare(String(b.startAt ?? b.startDate ?? '')));
       return jsonResponse(200, { entries });
     }
@@ -841,7 +883,8 @@ export function installMockFetch(): MockController {
         const status = q.get('status');
         if (status) items = items.filter((i) => i.status === status);
         const projectId = q.get('projectId');
-        if (projectId) items = items.filter((i) => i.projectId === projectId);
+        if (projectId === 'null') items = items.filter((i) => !i.projectId);
+        else if (projectId) items = items.filter((i) => i.projectId === projectId);
         const parentId = q.get('parentId');
         if (parentId) items = items.filter((i) => i.parentId === parentId);
         const tag = q.get('tag');
@@ -923,6 +966,7 @@ export function installMockFetch(): MockController {
           dueDate: typeof body?.dueDate === 'string' ? body.dueDate : null,
           amountMinor: typeof body?.amountMinor === 'number' ? body.amountMinor : null,
           currency: typeof body?.currency === 'string' ? body.currency : null,
+          position: typeof body?.position === 'number' ? body.position : null,
           pinned: body?.pinned === true,
           tags: Array.isArray(body?.tags) ? (body.tags as string[]) : [],
           createdAt: new Date().toISOString(),
@@ -955,9 +999,29 @@ export function installMockFetch(): MockController {
         });
       }
       if (collection === 'notes') snapshotRevision(item);
-      for (const key of ['title', 'body', 'status', 'priority', 'projectId', 'parentId', 'startDate', 'dueDate', 'startAt', 'endAt', 'amountMinor', 'currency', 'pinned', 'tags', 'data', 'archivedAt'] as const) {
+      const prevStatus = item.status;
+      for (const key of ['title', 'body', 'status', 'priority', 'projectId', 'parentId', 'startDate', 'dueDate', 'startAt', 'endAt', 'amountMinor', 'currency', 'pinned', 'tags', 'data', 'archivedAt', 'position'] as const) {
         if (body && key in body) {
           (item as unknown as Record<string, unknown>)[key] = body[key];
+        }
+      }
+      if (item.type === 'task' && typeof body?.status === 'string') {
+        const nowDone = body.status === 'done';
+        const prevDone = prevStatus === 'done';
+        if (nowDone && !prevDone) {
+          item.completedAt = new Date().toISOString();
+          if (item.data.recurrence) {
+            const spawn = makeItem({
+              id: `item-${counter++}`, type: 'task', title: item.title, body: item.body,
+              data: item.data, status: 'todo', priority: item.priority, projectId: item.projectId,
+              tags: [...item.tags], dueDate: advanceDue(item.dueDate, item.data),
+              createdAt: new Date().toISOString(), updatedAt: new Date().toISOString(),
+            });
+            item.data = { ...item.data, recurrenceSpawnedFor: spawn.id };
+            collItems.unshift(spawn);
+          }
+        } else if (!nowDone && prevDone) {
+          item.completedAt = null;
         }
       }
       item.version += 1;

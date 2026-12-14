@@ -42,7 +42,14 @@ export function applyPatchToItem(item: Item, patch: ItemInput, versionBump = tru
   const out: Item = { ...clone(item), data: { ...(item.data ?? {}) } };
   if (patch.title !== undefined) out.title = patch.title;
   if (patch.body !== undefined) out.body = patch.body;
-  if (patch.status !== undefined) out.status = patch.status;
+  if (patch.status !== undefined) {
+    out.status = patch.status;
+    // Mirror the server: entering a done status stamps completion,
+    // leaving it clears the stamp (board moves PATCH status directly).
+    const doneNow = patch.status !== null && ['done', 'completed', 'complete', 'closed', 'achieved'].includes(patch.status.toLowerCase());
+    if (doneNow && !out.completedAt) out.completedAt = new Date().toISOString();
+    if (patch.status && !doneNow) out.completedAt = null;
+  }
   if (patch.priority !== undefined) out.priority = patch.priority;
   if (patch.projectId !== undefined) out.projectId = patch.projectId;
   if (patch.parentId !== undefined) out.parentId = patch.parentId;

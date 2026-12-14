@@ -94,6 +94,8 @@ describe('offline UI', () => {
     expect(counts.pending).toBeGreaterThan(0);
     expect((await getCachedItems(db, WS)).some((i) => i.title === 'Offline-created task')).toBe(true);
 
+    // Board view does not auto-open the drawer on create; open the card.
+    await user.click(await screen.findByLabelText(/Offline-created task\. To do\./));
     const titleInput = screen.getByLabelText('Title');
     await user.clear(titleInput);
     await user.type(titleInput, 'Offline-edited task');

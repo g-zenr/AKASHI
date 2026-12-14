@@ -24,7 +24,10 @@ describe('tasks', () => {
     expect(checkbox).not.toBeChecked();
     await user.click(checkbox);
 
-    await waitFor(() => expect(checkbox).toBeChecked());
+    // The card moves to the Done column, so its DOM node is replaced.
+    await waitFor(() =>
+      expect(screen.getByRole('checkbox', { name: /Reopen Write weekly review/ })).toBeChecked(),
+    );
     expect(mock.calls.some((c) => c.method === 'POST' && c.path.endsWith('/tasks/task-today/complete'))).toBe(true);
     const stored = mock.items('tasks').find((t) => t.id === 'task-today');
     expect(stored?.status).toBe('done');

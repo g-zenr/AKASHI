@@ -17,6 +17,15 @@ const TYPE_COLORS: Record<string, string> = {
   inbox: '#a16207',
 };
 
+/** Short label for a graph node: long titles are cut to one line so
+ * neighbouring labels cannot grow into each other. The full title stays
+ * in the accessible list beside the graph. */
+export function graphNodeLabel(title: string): string {
+  const t = title.trim();
+  if (t.length <= 32) return t;
+  return `${t.slice(0, 31).trimEnd()}\u2026`;
+}
+
 export default function GraphCanvas({
   data,
   selectedId,
@@ -43,7 +52,7 @@ export default function GraphCanvas({
         if (cancelled || !containerRef.current) return;
         const elements = [
           ...data.nodes.map((n) => ({
-            data: { id: n.id, label: n.title, kind: n.type },
+            data: { id: n.id, label: graphNodeLabel(n.title), kind: n.type },
           })),
           ...data.edges
             .filter((e) => data.nodes.some((n) => n.id === e.source) && data.nodes.some((n) => n.id === e.target))
@@ -60,7 +69,7 @@ export default function GraphCanvas({
                 'background-color': (node: { data: (k: string) => string }) => TYPE_COLORS[node.data('kind')] ?? '#71717a',
                 color: '#18181b',
                 'font-size': 11,
-                'text-max-width': 100 as never,
+                'text-max-width': 90 as never,
                 'text-wrap': 'ellipsis',
                 'text-valign': 'bottom',
                 'text-outline-color': '#ffffff',
@@ -84,7 +93,7 @@ export default function GraphCanvas({
               },
             },
           ],
-          layout: { name: 'cose', animate: false, padding: 64, nodeRepulsion: 20000, idealEdgeLength: 180, nodeOverlap: 40 },
+          layout: { name: 'cose', animate: false, padding: 96, nodeRepulsion: 32000, idealEdgeLength: 210, nodeOverlap: 90 },
         });
         cy = instance as typeof cyRef.current;
         cyRef.current = cy;

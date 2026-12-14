@@ -94,7 +94,7 @@ export default function ActivityScreen() {
                 <span className="flex shrink-0 items-center gap-2">
                   {a.deleted ? <span className={badgeCls}>Deleted target</span> : null}
                   {!a.deleted && a.itemId ? (
-                    <Link to={routeForItem(a.itemType, a.itemId)} className={`${btnGhost} px-2 py-1 text-xs`}>
+                    <Link to={routeForItem(a.itemType, a.itemId, a.parentId)} className={`${btnGhost} px-2 py-1 text-xs`}>
                       Open
                     </Link>
                   ) : null}

@@ -1,6 +1,6 @@
 import { useMutation } from '@tanstack/react-query';
 import { useId, useMemo, useState, type FormEvent } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { api } from '../api/client';
 import { useInvalidateItems, useItems, useUpdateCachedItem } from '../api/hooks';
 import type { Item } from '../api/types';
@@ -13,6 +13,7 @@ import { isValidISODate } from '../lib/dates';
 import { errorMessage, formatDate, todayInTz } from '../lib/format';
 import { useSelectedId } from '../lib/useSelectedId';
 import { useWorkspace } from '../workspace/WorkspaceContext';
+import { routeForItemObject } from '../views/registry';
 
 const TEMPLATES: Record<string, string> = {
   none: '',
@@ -132,6 +133,7 @@ export default function Journal() {
   const tz = workspace?.timezone ?? 'Asia/Manila';
   const today = todayInTz(tz);
   const [params] = useSearchParams();
+  const navigate = useNavigate();
   const invalidate = useInvalidateItems();
   const updateCached = useUpdateCachedItem();
   const [showForm, setShowForm] = useState(false);
@@ -320,7 +322,7 @@ export default function Journal() {
                   itemId={selected.id}
                   targets={targets}
                   heading="Linked tasks & notes"
-                  onOpenItem={(i) => setSelectedId(i.id)}
+                  onOpenItem={(i) => navigate(routeForItemObject(i))}
                 />
               ) : null}
             </section>

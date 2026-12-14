@@ -312,6 +312,11 @@ export interface CalendarEntry {
   recurring: boolean;
   occurrence: string;
   status: string | null;
+  projectId: string | null;
+  projectName: string | null;
+  parentId: string | null;
+  /** Frontend-only label for shipped Philippine holidays. */
+  holidayKind?: string | null;
 }
 
 export function normalizeCalendar(raw: unknown): CalendarEntry[] {
@@ -332,6 +337,10 @@ export function normalizeCalendar(raw: unknown): CalendarEntry[] {
       recurring: rec.recurring === true,
       occurrence: typeof rec.occurrence === 'string' ? rec.occurrence : '',
       status: strOrNull(rec.status),
+      projectId: strOrNull(rec.projectId),
+      projectName: strOrNull(rec.projectName),
+      parentId: strOrNull(rec.parentId),
+      holidayKind: strOrNull(rec.holidayKind),
     };
   });
 }
@@ -340,6 +349,7 @@ export interface GraphNode {
   id: string;
   type: string;
   title: string;
+  parentId: string | null;
 }
 
 export interface GraphEdge {
@@ -366,6 +376,7 @@ export function normalizeGraph(raw: unknown): GraphData {
         id: String(rec.id ?? ''),
         type: typeof rec.type === 'string' ? rec.type : '',
         title: typeof rec.title === 'string' ? rec.title : '(untitled)',
+        parentId: typeof rec.parentId === 'string' && rec.parentId !== '' ? rec.parentId : null,
       };
     }),
     edges: edgeArr.map((x) => {
@@ -466,6 +477,7 @@ export interface ActivityEntry {
   title: string;
   at: string | null;
   deleted: boolean;
+  parentId: string | null;
 }
 
 export function normalizeActivity(raw: unknown): { items: ActivityEntry[]; nextCursor: string | null } {
@@ -482,6 +494,7 @@ export function normalizeActivity(raw: unknown): { items: ActivityEntry[]; nextC
         title: typeof rec.title === 'string' ? rec.title : '',
         at: typeof rec.at === 'string' && rec.at !== '' ? rec.at : null,
         deleted: rec.deleted === true,
+        parentId: typeof rec.parentId === 'string' && rec.parentId !== '' ? rec.parentId : null,
       };
     }),
     nextCursor: typeof r.nextCursor === 'string' ? r.nextCursor : null,

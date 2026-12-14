@@ -161,7 +161,7 @@ components:
       type: string
       enum: [task, note, project, inbox, event, journal, bookmark, document, decision, habit, goal, milestone, expense, learning, session]
       description: >
-        Status sets: task todo|in_progress|done|cancelled; note draft|active;
+        Status sets: task backlog|todo|in_progress|in_review|done|cancelled; note draft|active;
         project planning|active|on_hold|completed|cancelled; inbox captured|processed;
         event scheduled|completed|cancelled; journal draft|published;
         bookmark unread|reading|saved; document uploading|ready|failed;
@@ -268,7 +268,7 @@ components:
       required: [itemId, type, title, allDay, recurring, occurrence]
       properties:
         itemId: { type: string, format: uuid }
-        type: { type: string, enum: [event, task] }
+        type: { type: string, enum: [event, task, journal, goal, milestone, decision, session, expense, project] }
         title: { type: string }
         startAt: { type: string, format: date-time }
         endAt: { type: string, format: date-time }
@@ -278,6 +278,9 @@ components:
         recurring: { type: boolean }
         occurrence: { type: string, format: date, description: Local occurrence date (event timezone) used as the exdate/override key. }
         status: { type: string }
+        projectId: { type: string, format: uuid, description: Resolved owning project (direct, or via goal/learning parent), when any. }
+        projectName: { type: string, description: Title of projectId, when resolved. }
+        parentId: { type: string, format: uuid, description: Parent item (goal for milestones, learning item for sessions), when any. }
     ImportResult:
       type: object
       required: [imported, skipped, errors]
@@ -926,9 +929,14 @@ paths:
   /api/v1/workspaces/{ws}/calendar:
     parameters: [{ $ref: '#/components/parameters/WorkspaceId' }]
     get:
-      summary: Calendar entries (events with recurrence expanded in their IANA timezone, plus dated tasks)
+      summary: Calendar entries (events with recurrence expanded in their IANA timezone, plus every dated type)
       description: >
-        Range at most 366 days. Recurrence exceptions live on the event:
+        Range at most 366 days. Includes events, tasks (start/due dates), journal entries,
+        goals, milestones, decision review dates, learning sessions, expenses and projects
+        (start-to-due span, or a single marker when only one date is set), each with its
+        resolved projectId/projectName and parentId where applicable.
+        Philippine holidays are not returned here; the client ships them.
+        Recurrence exceptions live on the event:
         data.recurrence = {rrule, timezone?, exdates:[YYYY-MM-DD],
         overrides:{YYYY-MM-DD:{title?,startAt?,endAt?,startDate?,endDate?}}}.
         Occurrences keep wall-clock time across DST transitions.

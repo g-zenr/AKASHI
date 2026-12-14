@@ -32,7 +32,7 @@ func def(typ, collection, defStatus string, revisions bool, statuses ...string) 
 }
 
 func init() {
-	def("task", "tasks", "todo", false, "todo", "in_progress", "done", "cancelled")
+	def("task", "tasks", "todo", false, "backlog", "todo", "in_progress", "in_review", "done", "cancelled")
 	def("note", "notes", "active", true, "draft", "active")
 	def("project", "projects", "planning", false, "planning", "active", "on_hold", "completed", "cancelled")
 	def("inbox", "inbox", "captured", false, "captured", "processed")

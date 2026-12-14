@@ -1,6 +1,6 @@
 import { useMutation } from '@tanstack/react-query';
 import { useId, useMemo, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { api } from '../api/client';
 import { useInvalidateItems, useItems, useUpdateCachedItem } from '../api/hooks';
 import type { Item, ItemInput } from '../api/types';
@@ -13,6 +13,7 @@ import { errorMessage } from '../lib/format';
 import { isSafeUrl, normalizeUrlForDuplicate, urlHost, validateSafeUrl } from '../lib/urls';
 import { useSelectedId } from '../lib/useSelectedId';
 import { useWorkspace } from '../workspace/WorkspaceContext';
+import { routeForItemObject } from '../views/registry';
 
 function BookmarkFields({
   initialUrl,
@@ -42,6 +43,7 @@ function BookmarkFields({
 
 export default function Bookmarks() {
   const { workspaceId } = useWorkspace();
+  const navigate = useNavigate();
   const [params] = useSearchParams();
   const invalidate = useInvalidateItems();
   const updateCached = useUpdateCachedItem();
@@ -58,6 +60,8 @@ export default function Bookmarks() {
 
   const bookmarksQuery = useItems(workspaceId, 'bookmarks', { limit: 100 });
   const projectsQuery = useItems(workspaceId, 'projects', { limit: 100 });
+  const tasksQuery = useItems(workspaceId, 'tasks', { limit: 100 });
+  const notesQuery = useItems(workspaceId, 'notes', { limit: 100 });
   const bookmarks = useMemo(() => {
     const needle = q.trim().toLowerCase();
     return (bookmarksQuery.data?.items ?? []).filter(
@@ -307,9 +311,9 @@ export default function Bookmarks() {
                 <LinkManager
                   wsId={workspaceId}
                   itemId={selected.id}
-                  targets={projectsQuery.data?.items ?? []}
+                  targets={[...(projectsQuery.data?.items ?? []), ...(tasksQuery.data?.items ?? []), ...(notesQuery.data?.items ?? [])]}
                   heading="Links"
-                  onOpenItem={() => undefined}
+                  onOpenItem={(i) => navigate(routeForItemObject(i))}
                 />
               ) : null}
             </section>

@@ -8,6 +8,8 @@ async function section(page: Page, label: string) {
 // Below 1024px the detail pane replaces the list (DESIGN.md); go back to the
 // list before using list-row controls. No-op on wider viewports.
 async function backToList(page: Page) {
+  const close = page.getByRole('button', { name: 'Close details' }).first();
+  if (await close.isVisible().catch(() => false)) await close.click();
   const back = page.getByRole('button', { name: /^Back to / }).first();
   if (await back.isVisible().catch(() => false)) await back.click();
 }
@@ -129,6 +131,7 @@ test('F03 tasks create, subtask, complete and reload', async ({ authed, page }) 
   const title = uniq('Weekly review task');
   const today = todayInTz();
   await createTask(page, title, { body: 'prepare notes', dueDate: today, tags: 'e2e' });
+  await page.getByLabel(new RegExp(`^${title.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}` + '\\. To do\\.')).click();
   const detail = await section(page, 'Task details');
   await detail.getByLabel('New subtask title').fill('Book the room');
   await detail.getByRole('button', { name: 'Add', exact: true }).click();
@@ -136,6 +139,9 @@ test('F03 tasks create, subtask, complete and reload', async ({ authed, page }) 
   await detail.getByRole('button', { name: 'Complete task' }).click();
   await expect(detail.getByRole('button', { name: 'Reopen task' })).toBeVisible();
   await page.reload();
+  if ((page.viewportSize()?.width ?? 9999) < 768) {
+    await page.getByLabel('Column', { exact: true }).selectOption('done');
+  }
   await expect(page.getByText(title)).toBeVisible();
   await expect(page.getByLabel(new RegExp(`Reopen ${title}`))).toBeChecked();
 });
@@ -165,7 +171,7 @@ test('F05 projects create, link task, progress, archive', async ({ authed, page 
   await page.goto('/projects');
   await page.getByRole('button', { name: projectTitle }).click();
   detail = await section(page, 'Project details');
-  await expect(detail.getByText(/Tasks in this project \(1\)/)).toBeVisible();
+  await expect(detail.getByText(/Task board \(1\)/)).toBeVisible();
   await expect(detail.getByText(/Progress: 0% \(0\/1 tasks done\)/)).toBeVisible();
   await detail.getByLabel(new RegExp(`Complete ${taskTitle}`)).click();
   await expect(detail.getByText(/Progress: 100% \(1\/1 tasks done\)/)).toBeVisible();

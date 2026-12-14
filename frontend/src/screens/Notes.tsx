@@ -14,7 +14,7 @@ import { errorMessage, formatDateTime } from '../lib/format';
 import { useSelectedId } from '../lib/useSelectedId';
 import { submitItemMutation } from '../offline/client';
 import { useWorkspace } from '../workspace/WorkspaceContext';
-import { routeForItem } from '../views/registry';
+import { routeForItemObject } from '../views/registry';
 
 const NoteEditor = lazy(() => import('./NoteEditor'));
 
@@ -67,6 +67,7 @@ function NoteDetail({
   wsId,
   timezone,
   targets,
+  projects,
   onUpdated,
   onDeleted,
   onOpenItem,
@@ -75,6 +76,7 @@ function NoteDetail({
   wsId: string;
   timezone: string;
   targets: Item[];
+  projects: { id: string; name: string }[];
   onUpdated: (item: Item) => void;
   onDeleted: (item: Item) => void;
   onOpenItem: (item: Item) => void;
@@ -95,6 +97,7 @@ function NoteDetail({
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [restoreRev, setRestoreRev] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
+  const [projectId, setProjectId] = useState(note.projectId ?? '');
 
   const contentRef = useRef(content);
   const textRef = useRef(plainText);
@@ -224,7 +227,7 @@ function NoteDetail({
   };
 
   const patchMut = useMutation({
-    mutationFn: (patch: { pinned?: boolean; tags?: string[] }) =>
+    mutationFn: (patch: { pinned?: boolean; tags?: string[]; projectId?: string | null }) =>
       submitItemMutation({
         workspaceId: wsId, collection: 'notes', type: 'note', op: 'update', id: note.id,
         baseVersion: versionRef.current, baseItem: { ...note, version: versionRef.current }, patch,
@@ -358,6 +361,25 @@ function NoteDetail({
         <button type="submit" className={btnGhost} disabled={patchMut.isPending}>Save tags</button>
       </form>
 
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          patchMut.mutate({ projectId: projectId || null });
+        }}
+        className="flex flex-wrap items-end gap-2"
+      >
+        <div className="min-w-48 flex-1">
+          <label htmlFor="note-project" className={labelCls}>Project</label>
+          <select id="note-project" className={inputCls} value={projectId} onChange={(e) => setProjectId(e.target.value)}>
+            <option value="">No project</option>
+            {projects.map((pr) => (
+              <option key={pr.id} value={pr.id}>{pr.name}</option>
+            ))}
+          </select>
+        </div>
+        <button type="submit" className={btnGhost} disabled={patchMut.isPending}>Save project</button>
+      </form>
+
       <LinkManager wsId={wsId} itemId={note.id} targets={targets} heading="Links and backlinks" onOpenItem={onOpenItem} />
 
       <section aria-label="Revision history">
@@ -454,6 +476,7 @@ export default function Notes() {
           title: v.title,
           body: '',
           status: 'active',
+          projectId: v.projectId || null,
           pinned: v.pinned,
           tags: v.tags,
           data: {},
@@ -539,6 +562,7 @@ export default function Notes() {
           <ItemForm
             defaultStatus="active"
             statuses={['draft', 'active']}
+            projects={(projectsQuery.data?.items ?? []).map((pr) => ({ id: pr.id, name: pr.title || pr.id }))}
             showBody={false}
             submitLabel="Create note"
             isPending={createMut.isPending}
@@ -584,6 +608,7 @@ export default function Notes() {
                 wsId={workspaceId}
                 timezone={tz}
                 targets={targets}
+                projects={(projectsQuery.data?.items ?? []).map((pr) => ({ id: pr.id, name: pr.title || pr.id }))}
                 onUpdated={(updated) => updateCached(workspaceId, 'notes', updated)}
                 onDeleted={(deleted) => {
                   setSelectedId(null);
@@ -591,7 +616,7 @@ export default function Notes() {
                   setMessage('Note moved to Trash.');
                   invalidate(workspaceId, 'notes');
                 }}
-                onOpenItem={(i) => navigate(routeForItem(i.type, i.id))}
+                onOpenItem={(i) => navigate(routeForItemObject(i))}
               />
             </div>
           ) : null}

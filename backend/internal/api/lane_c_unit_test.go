@@ -189,3 +189,75 @@ func TestCalendarAllDayExdateUnit(t *testing.T) {
 		t.Fatalf("occurrences = %v", occs)
 	}
 }
+
+func TestCalendarGenericDatedTypesUnit(t *testing.T) {
+	loc, err := time.LoadLocation("Asia/Manila")
+	if err != nil {
+		t.Fatal(err)
+	}
+	fromTime := time.Date(2026, 5, 1, 0, 0, 0, 0, loc)
+	toEnd := time.Date(2026, 6, 1, 0, 0, 0, 0, loc)
+	sp := func(v string) *string { return &v }
+	mk := func(id, typ, title string) *store.Item {
+		return &store.Item{ID: id, Type: typ, Title: title, Status: "active", Data: map[string]json.RawMessage{}}
+	}
+
+	journal := mk("j1", "journal", "Entry")
+	journal.StartDate = sp("2026-05-10")
+	e, ok := calendarGenericEntry(journal, loc, fromTime, toEnd)
+	if !ok || e.Type != "journal" || e.Occurrence != "2026-05-10" || !e.AllDay {
+		t.Fatalf("journal entry = %+v ok=%v", e, ok)
+	}
+
+	goal := mk("g1", "goal", "Goal")
+	goal.DueDate = sp("2026-05-11")
+	e, ok = calendarGenericEntry(goal, loc, fromTime, toEnd)
+	if !ok || e.Occurrence != "2026-05-11" || e.Type != "goal" {
+		t.Fatalf("goal entry = %+v ok=%v", e, ok)
+	}
+
+	decision := mk("d1", "decision", "Choice")
+	decision.Status = "accepted"
+	decision.Data["reviewDate"] = json.RawMessage(`"2026-05-12"`)
+	e, ok = calendarGenericEntry(decision, loc, fromTime, toEnd)
+	if !ok || e.Occurrence != "2026-05-12" || e.Type != "decision" {
+		t.Fatalf("decision entry = %+v ok=%v", e, ok)
+	}
+
+	// Timed session just after Manila midnight: 2026-05-12T16:30Z is
+	// 2026-05-13 00:30 in Asia/Manila, so the occurrence is the 13th.
+	session := mk("s1", "session", "Study")
+	startAt := time.Date(2026, 5, 12, 16, 30, 0, 0, time.UTC)
+	session.StartAt = &startAt
+	e, ok = calendarGenericEntry(session, loc, fromTime, toEnd)
+	if !ok || e.Occurrence != "2026-05-13" || e.AllDay || e.Type != "session" {
+		t.Fatalf("session entry = %+v ok=%v", e, ok)
+	}
+
+	expense := mk("e1", "expense", "Food")
+	expense.StartDate = sp("2026-05-14")
+	e, ok = calendarGenericEntry(expense, loc, fromTime, toEnd)
+	if !ok || e.Occurrence != "2026-05-14" || e.Type != "expense" {
+		t.Fatalf("expense entry = %+v ok=%v", e, ok)
+	}
+
+	project := mk("p1", "project", "Span")
+	project.StartDate = sp("2026-05-01")
+	project.DueDate = sp("2026-05-20")
+	e, ok = calendarGenericEntry(project, loc, fromTime, toEnd)
+	if !ok || *e.StartDate != "2026-05-01" || *e.EndDate != "2026-05-20" {
+		t.Fatalf("project span = %+v ok=%v", e, ok)
+	}
+	// A span that misses the window is excluded.
+	outside := mk("p2", "project", "Past")
+	outside.StartDate = sp("2026-04-01")
+	outside.DueDate = sp("2026-04-20")
+	if _, ok := calendarGenericEntry(outside, loc, fromTime, toEnd); ok {
+		t.Fatal("out-of-window project span included")
+	}
+	// Decision without a review date has no entry (never guessed).
+	noReview := mk("d2", "decision", "No review")
+	if _, ok := calendarGenericEntry(noReview, loc, fromTime, toEnd); ok {
+		t.Fatal("decision without reviewDate produced an entry")
+	}
+}

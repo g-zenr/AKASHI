@@ -1,6 +1,6 @@
 import { useMutation } from '@tanstack/react-query';
 import { useId, useMemo, useState, type FormEvent } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { api } from '../api/client';
 import { useInvalidateItems, useItems, useUpdateCachedItem } from '../api/hooks';
 import type { Item } from '../api/types';
@@ -13,6 +13,7 @@ import { badgeCls, btnDanger, btnGhost, btnPrimary, cardCls, inputCls, labelCls,
 import { errorMessage } from '../lib/format';
 import { useSelectedId } from '../lib/useSelectedId';
 import { useWorkspace } from '../workspace/WorkspaceContext';
+import { routeForItemObject } from '../views/registry';
 
 const STATUSES = ['active', 'achieved', 'abandoned'];
 
@@ -81,6 +82,7 @@ export default function Goals() {
   const { workspaceId, workspace } = useWorkspace();
   const tz = workspace?.timezone ?? 'Asia/Manila';
   const [params] = useSearchParams();
+  const navigate = useNavigate();
   const invalidate = useInvalidateItems();
   const updateCached = useUpdateCachedItem();
   const [showForm, setShowForm] = useState(false);
@@ -94,6 +96,7 @@ export default function Goals() {
   const goalsQuery = useItems(workspaceId, 'goals', { limit: 100 });
   const projectsQuery = useItems(workspaceId, 'projects', { limit: 100 });
   const tasksQuery = useItems(workspaceId, 'tasks', { limit: 100 });
+  const notesQuery = useItems(workspaceId, 'notes', { limit: 100 });
   const milestonesQuery = useItems(workspaceId, 'milestones', selectedId ? { parentId: selectedId, limit: 100 } : { limit: 1 });
   const goals = goalsQuery.data?.items ?? [];
   const selected = goals.find((g) => g.id === selectedId) ?? null;
@@ -103,8 +106,8 @@ export default function Goals() {
   const progress = milestones.length > 0 ? Math.round((doneMs / milestones.length) * 100) : manualProgress;
   const projects = (projectsQuery.data?.items ?? []).map((p) => ({ id: p.id, name: p.title || p.id }));
   const targets = useMemo(
-    () => [...(projectsQuery.data?.items ?? []), ...(tasksQuery.data?.items ?? [])],
-    [projectsQuery.data, tasksQuery.data],
+    () => [...(projectsQuery.data?.items ?? []), ...(tasksQuery.data?.items ?? []), ...(notesQuery.data?.items ?? []), ...(goalsQuery.data?.items ?? [])],
+    [projectsQuery.data, tasksQuery.data, notesQuery.data, goalsQuery.data],
   );
 
   const refresh = () => {
@@ -392,7 +395,7 @@ export default function Goals() {
                 Delete goal
               </button>
               {workspaceId ? (
-                <LinkManager wsId={workspaceId} itemId={selected.id} targets={targets} heading="Linked projects & tasks" onOpenItem={() => undefined} />
+                <LinkManager wsId={workspaceId} itemId={selected.id} targets={targets} heading="Linked projects & tasks" onOpenItem={(i) => navigate(routeForItemObject(i))} />
               ) : null}
             </section>
           ) : null}
