@@ -1,0 +1,202 @@
+{
+    "metrics": {
+        "http_req_tls_handshaking": {
+            "max": 0,
+            "avg": 0,
+            "min": 0,
+            "med": 0,
+            "p(50)": 0,
+            "p(95)": 0,
+            "p(99)": 0
+        },
+        "vus_max": {
+            "max": 20,
+            "value": 20,
+            "min": 20
+        },
+        "iterations": {
+            "count": 2361,
+            "rate": 19.46860579893735
+        },
+        "http_req_connecting": {
+            "p(50)": 0,
+            "p(95)": 0,
+            "p(99)": 0,
+            "max": 6.110671,
+            "avg": 0.03208507962727658,
+            "min": 0,
+            "med": 0
+        },
+        "http_req_failed": {
+            "passes": 0,
+            "fails": 2361,
+            "thresholds": {
+                "rate<0.01": false
+            },
+            "value": 0
+        },
+        "http_reqs": {
+            "count": 2361,
+            "rate": 19.46860579893735
+        },
+        "http_req_duration{expected_response:true}": {
+            "avg": 34.84629792587887,
+            "min": 2.52923,
+            "med": 19.115049,
+            "p(50)": 19.115049,
+            "p(95)": 137.859079,
+            "p(99)": 152.38484760000006,
+            "max": 334.484481
+        },
+        "checks": {
+            "passes": 2361,
+            "fails": 0,
+            "value": 1
+        },
+        "http_req_duration": {
+            "med": 19.115049,
+            "p(50)": 19.115049,
+            "p(95)": 137.859079,
+            "p(99)": 152.38484760000006,
+            "max": 334.484481,
+            "avg": 34.84629792587887,
+            "min": 2.52923
+        },
+        "http_req_blocked": {
+            "p(99)": 0.04750040000000064,
+            "max": 8.595026,
+            "avg": 0.060629290131300154,
+            "min": 0.002848,
+            "med": 0.00513,
+            "p(50)": 0.00513,
+            "p(95)": 0.012614
+        },
+        "http_req_waiting": {
+            "max": 318.857112,
+            "avg": 29.027289768318557,
+            "min": 2.471147,
+            "med": 16.580099,
+            "p(50)": 16.580099,
+            "p(95)": 114.154623,
+            "p(99)": 137.66317560000005
+        },
+        "data_sent": {
+            "count": 2968128,
+            "rate": 24474.931805501194
+        },
+        "http_req_sending": {
+            "p(50)": 0.022055,
+            "p(95)": 0.062762,
+            "p(99)": 0.10015200000000013,
+            "max": 1.172068,
+            "avg": 0.026989320626853032,
+            "min": 0.008544,
+            "med": 0.022055
+        },
+        "vus": {
+            "value": 1,
+            "min": 1,
+            "max": 20
+        },
+        "http_req_receiving": {
+            "p(95)": 25.630179,
+            "p(99)": 29.657199000000002,
+            "max": 35.758597,
+            "avg": 5.792018836933501,
+            "min": 0.033761,
+            "med": 2.359949,
+            "p(50)": 2.359949
+        },
+        "data_received": {
+            "count": 242493928,
+            "rate": 1999584.3680084269
+        },
+        "iteration_duration": {
+            "avg": 1020.7033017437535,
+            "min": 504.881528,
+            "med": 1005.745672,
+            "p(50)": 1005.745672,
+            "p(95)": 1485.008901,
+            "p(99)": 1567.5926028000003,
+            "max": 1642.099874
+        }
+    },
+    "root_group": {
+        "name": "",
+        "path": "",
+        "id": "d41d8cd98f00b204e9800998ecf8427e",
+        "groups": {},
+        "checks": {
+            "list-projects status<400": {
+                "id": "e21a05577ecad0c9ac8ba8adfcae8474",
+                "passes": 150,
+                "fails": 0,
+                "name": "list-projects status<400",
+                "path": "::list-projects status<400"
+            },
+            "detail-note status<400": {
+                "path": "::detail-note status<400",
+                "id": "be02d8e7042ac4badb52883715800f59",
+                "passes": 150,
+                "fails": 0,
+                "name": "detail-note status<400"
+            },
+            "detail-task status<400": {
+                "name": "detail-task status<400",
+                "path": "::detail-task status<400",
+                "id": "c00ae4216d5c0d497bcd7ad30331a057",
+                "passes": 148,
+                "fails": 0
+            },
+            "list-tasks status<400": {
+                "passes": 586,
+                "fails": 0,
+                "name": "list-tasks status<400",
+                "path": "::list-tasks status<400",
+                "id": "e8b7b6aca7eb928ae512707b316b5543"
+            },
+            "list-notes status<400": {
+                "name": "list-notes status<400",
+                "path": "::list-notes status<400",
+                "id": "ca0f4a584409d60ed9fc3c396ef82ad8",
+                "passes": 298,
+                "fails": 0
+            },
+            "detail-project status<400": {
+                "name": "detail-project status<400",
+                "path": "::detail-project status<400",
+                "id": "0c4fef2a353703f6c3d8e81256c6d564",
+                "passes": 146,
+                "fails": 0
+            },
+            "create-task status<400": {
+                "passes": 147,
+                "fails": 0,
+                "name": "create-task status<400",
+                "path": "::create-task status<400",
+                "id": "d5482db4691ce0e41c5ca6287052ea72"
+            },
+            "graph status<400": {
+                "path": "::graph status<400",
+                "id": "9d720480f8909840e877af6dedd2bd58",
+                "passes": 147,
+                "fails": 0,
+                "name": "graph status<400"
+            },
+            "dashboard status<400": {
+                "id": "fb9a26a82d0f8702cc17c64e522b90d3",
+                "passes": 293,
+                "fails": 0,
+                "name": "dashboard status<400",
+                "path": "::dashboard status<400"
+            },
+            "search status<400": {
+                "fails": 0,
+                "name": "search status<400",
+                "path": "::search status<400",
+                "id": "96257646ecf3ee8f361dde76a3a3700c",
+                "passes": 296
+            }
+        }
+    }
+}

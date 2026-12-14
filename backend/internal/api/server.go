@@ -2,13 +2,15 @@ package api
 
 import (
 	"bytes"
+	"compress/gzip"
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
-	"encoding/json"
 	"io"
 	"log/slog"
 	"math"
+	"mime"
 	"net"
 	"net/http"
 	"net/http/httputil"
@@ -266,9 +268,37 @@ func (s *Server) wrap(next http.Handler) http.Handler {
 			defer cancel()
 			r = r.WithContext(ctx)
 		}
-		next.ServeHTTP(sw, r)
+		// WP12 (PERF-07): gzip API GET JSON when accepted. Dashboard and
+		// search payloads are 100s of KiB of repetitive JSON; on the
+		// mobile-lab link they dominate LCP. Bearer-token (not cookie)
+		// auth keeps this out of ambient-credential compression attack
+		// shape; document downloads (binary streams) are excluded.
+		var out http.ResponseWriter = sw
+		var gz *gzipResponseWriter
+		if r.Method == http.MethodGet && strings.HasPrefix(r.URL.Path, "/api/v1/") && !strings.HasSuffix(r.URL.Path, "/download") && acceptsGzip(r) {
+			gz = &gzipResponseWriter{ResponseWriter: sw, gz: gzip.NewWriter(sw)}
+			sw.Header().Set("Content-Encoding", "gzip")
+			sw.Header().Add("Vary", "Accept-Encoding")
+			out = gz
+		}
+		next.ServeHTTP(out, r)
+		if gz != nil {
+			_ = gz.Close()
+		}
 	})
 }
+
+// gzipResponseWriter compresses the response body through gzip.Writer.
+type gzipResponseWriter struct {
+	http.ResponseWriter
+	gz *gzip.Writer
+}
+
+func (w *gzipResponseWriter) Write(b []byte) (int, error) {
+	return w.gz.Write(b)
+}
+
+func (w *gzipResponseWriter) Close() error { return w.gz.Close() }
 
 func (s *Server) securityHeaders(r *http.Request, w http.ResponseWriter) {
 	h := w.Header()
@@ -456,7 +486,7 @@ func (l *rateLimiter) AllowWithRetry(key string) (bool, int) {
 				// At capacity with active buckets: deny the new key
 				// rather than wiping/resetting existing buckets, which
 				// would hand a flooded attacker a fresh burst.
-				return false, int(1 / l.rate) + 1
+				return false, int(1/l.rate) + 1
 			}
 		}
 		b = &bucket{tokens: l.burst, last: now}
@@ -694,7 +724,7 @@ func (s *Server) serveStatic(w http.ResponseWriter, r *http.Request) {
 		} else {
 			w.Header().Set("Cache-Control", "no-cache")
 		}
-		http.ServeFile(w, r, full)
+		s.serveStaticFile(w, r, full, info)
 		return
 	}
 	index := filepath.Join(root, "index.html")
@@ -704,4 +734,44 @@ func (s *Server) serveStatic(w http.ResponseWriter, r *http.Request) {
 	}
 	w.Header().Set("Cache-Control", "no-cache")
 	http.ServeFile(w, r, index)
+}
+
+// serveStaticFile serves a file, gzip-compressing compressible text
+// assets when the client accepts gzip (WP12 PERF-07: the initial JS
+// bundle is ~590 KiB raw; uncompressed it alone exceeds the mobile-lab
+// transfer budget). Range requests and already-small files fall back
+// to http.ServeFile.
+func (s *Server) serveStaticFile(w http.ResponseWriter, r *http.Request, full string, info os.FileInfo) {
+	ext := strings.ToLower(filepath.Ext(full))
+	compressible := ext == ".js" || ext == ".css" || ext == ".html" || ext == ".svg" || ext == ".webmanifest" || ext == ".json"
+	if r.Method != http.MethodGet || info.Size() < 1024 || !compressible || !acceptsGzip(r) || r.Header.Get("Range") != "" {
+		http.ServeFile(w, r, full)
+		return
+	}
+	f, err := os.Open(full)
+	if err != nil {
+		http.ServeFile(w, r, full)
+		return
+	}
+	defer f.Close()
+	if ct := mime.TypeByExtension(ext); ct != "" {
+		w.Header().Set("Content-Type", ct)
+	}
+	w.Header().Set("Content-Encoding", "gzip")
+	w.Header().Add("Vary", "Accept-Encoding")
+	gz := gzip.NewWriter(w)
+	if _, err := io.Copy(gz, f); err != nil {
+		s.log.Warn("static gzip write failed", "error", logging.RedactAny(err), "path", r.URL.Path)
+	}
+	_ = gz.Close()
+}
+
+func acceptsGzip(r *http.Request) bool {
+	for _, part := range strings.Split(r.Header.Get("Accept-Encoding"), ",") {
+		part = strings.TrimSpace(strings.Split(part, ";")[0])
+		if part == "gzip" || part == "*" {
+			return true
+		}
+	}
+	return false
 }

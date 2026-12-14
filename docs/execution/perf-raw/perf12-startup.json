@@ -1,0 +1,31 @@
+{
+  "generatedAt": "2026-12-14T15:04:02.134Z",
+  "cycles": [
+    {
+      "cycle": 1,
+      "shutdownMs": 1777,
+      "startToReadyMs": 2801,
+      "measuredFrom": "docker compose stop/start api (deps/migrate already complete, image present)"
+    },
+    {
+      "cycle": 2,
+      "shutdownMs": 1906,
+      "startToReadyMs": 2754,
+      "measuredFrom": "docker compose repeat stop/start"
+    },
+    {
+      "cycle": 3,
+      "shutdownMs": 1845,
+      "startToReadyMs": 2751,
+      "measuredFrom": "docker compose repeat stop/start"
+    }
+  ],
+  "maxShutdownMs": 1906,
+  "maxStartToReadyMs": 2801,
+  "budgets": {
+    "readyMs": 10000,
+    "shutdownMs": 30000
+  },
+  "exclusions": "Migrations, image pulls/builds, and dependency startup excluded per PERF-12; db/auth/minio already healthy.",
+  "verdict": "PASS"
+}

@@ -1,0 +1,243 @@
+{
+  "generatedAt": "2026-12-14T15:02:57.725Z",
+  "mode": "smoke",
+  "hardware": {
+    "os": "win32 (Windows 11 host, Git Bash)",
+    "cpu": "13th Gen Intel(R) Core(TM) i5-13450HX",
+    "ramGiB": 15.6,
+    "logicalCpus": "16",
+    "versions": {
+      "docker": "Docker version 29.9.3, build 5457199",
+      "compose": "5.7.0",
+      "node": "v26.13.1"
+    },
+    "osRelease": "Windows 11 (MINGW64_NT-10.0)"
+  },
+  "limits": {
+    "api": {
+      "name": "akashi-perf-api-1",
+      "image": "akashi-perf-api:0.1.0",
+      "nanoCpus": 2000000000,
+      "memoryBytes": 536870912,
+      "memorySwapBytes": 1073741824
+    },
+    "db": {
+      "name": "akashi-perf-db-1",
+      "image": "postgres:17.12-alpine3.24",
+      "nanoCpus": 2000000000,
+      "memoryBytes": 2147483648,
+      "memorySwapBytes": 4294967296
+    }
+  },
+  "k6": {
+    "summary": {
+      "totalRequests": 150,
+      "failedRequests": 0,
+      "failureRate": 0,
+      "rateLimited429": 0,
+      "throughputReqPerSec": 4.63,
+      "wallSeconds": 32.389,
+      "overall": {
+        "count": 0,
+        "p50": null,
+        "p95": null,
+        "p99": null,
+        "max": null,
+        "min": null,
+        "mean": null
+      },
+      "perTag": {
+        "PERF01-detail-note": {
+          "count": 10,
+          "p50": 4.04,
+          "p95": 25.61,
+          "p99": 25.61,
+          "max": 25.61,
+          "min": 3.05,
+          "mean": 6.61,
+          "statuses": {
+            "200": 10
+          }
+        },
+        "PERF01-detail-project": {
+          "count": 10,
+          "p50": 5.29,
+          "p95": 8.34,
+          "p99": 8.34,
+          "max": 8.34,
+          "min": 3.17,
+          "mean": 5.58,
+          "statuses": {
+            "200": 10
+          }
+        },
+        "PERF01-detail-task": {
+          "count": 8,
+          "p50": 4.38,
+          "p95": 25.68,
+          "p99": 25.68,
+          "max": 25.68,
+          "min": 3.46,
+          "mean": 7.15,
+          "statuses": {
+            "200": 8
+          }
+        },
+        "PERF01-list-notes": {
+          "count": 18,
+          "p50": 9.96,
+          "p95": 33.45,
+          "p99": 33.45,
+          "max": 33.45,
+          "min": 8.21,
+          "mean": 12.02,
+          "statuses": {
+            "200": 18
+          }
+        },
+        "PERF01-list-projects": {
+          "count": 9,
+          "p50": 5.57,
+          "p95": 15.29,
+          "p99": 15.29,
+          "max": 15.29,
+          "min": 3.81,
+          "mean": 6.57,
+          "statuses": {
+            "200": 9
+          }
+        },
+        "PERF01-list-tasks": {
+          "count": 36,
+          "p50": 8.51,
+          "p95": 21.98,
+          "p99": 33.82,
+          "max": 33.82,
+          "min": 5.76,
+          "mean": 10.04,
+          "statuses": {
+            "200": 36
+          }
+        },
+        "PERF02-create-inbox": {
+          "count": 10,
+          "p50": 15.86,
+          "p95": 27.57,
+          "p99": 27.57,
+          "max": 27.57,
+          "min": 8.89,
+          "mean": 17.15,
+          "statuses": {
+            "201": 10
+          }
+        },
+        "PERF03-dashboard": {
+          "count": 19,
+          "p50": 15.54,
+          "p95": 25.68,
+          "p99": 25.68,
+          "max": 25.68,
+          "min": 11.18,
+          "mean": 15.9,
+          "statuses": {
+            "200": 19
+          }
+        },
+        "PERF04-search": {
+          "count": 20,
+          "p50": 20.3,
+          "p95": 27.46,
+          "p99": 28.21,
+          "max": 28.21,
+          "min": 13.91,
+          "mean": 20.56,
+          "statuses": {
+            "200": 20
+          }
+        },
+        "PERF05-graph": {
+          "count": 10,
+          "p50": 59.27,
+          "p95": 73.7,
+          "p99": 73.7,
+          "max": 73.7,
+          "min": 50.57,
+          "mean": 61.19,
+          "statuses": {
+            "200": 10
+          }
+        }
+      }
+    },
+    "resources": {
+      "samples": 6,
+      "apiMemMiB": {
+        "max": 9.164,
+        "last": 7.43
+      },
+      "dbMemMiB": {
+        "max": 348.6,
+        "last": 347.4
+      },
+      "apiCpuPercMax": 3.15,
+      "goroutines": {
+        "first": 11,
+        "last": 10,
+        "max": 15
+      },
+      "allocBytes": {
+        "first": 1970952,
+        "last": 2630952,
+        "max": 3289944
+      },
+      "poolTotalConns": {
+        "first": 1,
+        "last": 5,
+        "max": 5
+      },
+      "outboxPending": {
+        "first": 0,
+        "last": 0,
+        "max": 0
+      }
+    }
+  },
+  "budgets": [
+    {
+      "id": "PERF-01-list",
+      "verdict": "PASS",
+      "detail": "worst-of-tags p95=33.45ms (budget 200) p99=33.82ms (budget 500) tags=PERF01-list-tasks:n=36 PERF01-list-notes:n=18 PERF01-list-projects:n=9"
+    },
+    {
+      "id": "PERF-01-detail",
+      "verdict": "PASS",
+      "detail": "worst-of-tags p95=25.68ms (budget 200) p99=25.68ms (budget 500) tags=PERF01-detail-task:n=8 PERF01-detail-note:n=10 PERF01-detail-project:n=10"
+    },
+    {
+      "id": "PERF-02",
+      "verdict": "PASS",
+      "detail": "worst-of-tags p95=27.57ms (budget 300) p99=27.57ms (budget 750) tags=PERF02-create-inbox:n=10"
+    },
+    {
+      "id": "PERF-03",
+      "verdict": "PASS",
+      "detail": "worst-of-tags p95=25.68ms (budget 300) p99=25.68ms (budget n/a) tags=PERF03-dashboard:n=19"
+    },
+    {
+      "id": "PERF-04",
+      "verdict": "PASS",
+      "detail": "worst-of-tags p95=27.46ms (budget 400) p99=28.21ms (budget 1000) tags=PERF04-search:n=20"
+    },
+    {
+      "id": "PERF-05",
+      "verdict": "PASS",
+      "detail": "worst-of-tags p95=73.7ms (budget 500) p99=73.7ms (budget n/a) tags=PERF05-graph:n=10"
+    },
+    {
+      "id": "PERF-06",
+      "verdict": "FAIL",
+      "detail": "duration=32.389s (require 0s) rps=4.63 (require >=10) failureRate=0 (require <0.001) per-endpoint budgets held"
+    }
+  ],
+  "note": "PERF-07/08/10 NOT MEASURED in smoke mode (see test-performance)."
+}

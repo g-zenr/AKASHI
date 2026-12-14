@@ -40,6 +40,17 @@ export default function Today() {
   if (!d) return <EmptyState title="Nothing here yet" message="Your dashboard is empty." />;
 
   const hasAny = d.today.length + d.overdue.length + d.upcoming.length + d.activeProjects.length + d.pinnedNotes.length > 0;
+  // WP12 PERF-07: render bounded previews (10/section) instead of up to
+  // 250 items; full paginated lists live on the collection screens.
+  const PREVIEW = 10;
+  const moreLink = (label: string, to: string, total: number) =>
+    total > PREVIEW ? (
+      <p className="pt-1 text-sm">
+        <Link to={to} className="font-medium text-amber-700 hover:underline dark:text-amber-400">
+          View all {label} ({total})
+        </Link>
+      </p>
+    ) : null;
 
   return (
     <div>
@@ -62,7 +73,10 @@ export default function Today() {
           <section aria-label="Overdue tasks" className="space-y-2">
             <h2 className="font-semibold text-zinc-900 dark:text-zinc-50">Overdue ({d.overdue.length})</h2>
             {d.overdue.length ? (
-              <ItemList items={d.overdue} timezone={tz} onToggleComplete={(i) => toggleMut.mutate(i)} onSelect={openItem} label="Overdue tasks" />
+              <>
+                <ItemList items={d.overdue.slice(0, PREVIEW)} timezone={tz} onToggleComplete={(i) => toggleMut.mutate(i)} onSelect={openItem} label="Overdue tasks" />
+                {moreLink('tasks', '/tasks', d.overdue.length)}
+              </>
             ) : (
               <p className="text-sm text-zinc-500 dark:text-zinc-400">Nothing overdue.</p>
             )}
@@ -70,7 +84,10 @@ export default function Today() {
           <section aria-label="Today tasks" className="space-y-2">
             <h2 className="font-semibold text-zinc-900 dark:text-zinc-50">Today ({d.today.length})</h2>
             {d.today.length ? (
-              <ItemList items={d.today} timezone={tz} onToggleComplete={(i) => toggleMut.mutate(i)} onSelect={openItem} label="Today tasks" />
+              <>
+                <ItemList items={d.today.slice(0, PREVIEW)} timezone={tz} onToggleComplete={(i) => toggleMut.mutate(i)} onSelect={openItem} label="Today tasks" />
+                {moreLink('tasks', '/tasks', d.today.length)}
+              </>
             ) : (
               <p className="text-sm text-zinc-500 dark:text-zinc-400">Nothing scheduled for today.</p>
             )}
@@ -78,7 +95,10 @@ export default function Today() {
           <section aria-label="Upcoming tasks" className="space-y-2">
             <h2 className="font-semibold text-zinc-900 dark:text-zinc-50">Upcoming ({d.upcoming.length})</h2>
             {d.upcoming.length ? (
-              <ItemList items={d.upcoming} timezone={tz} onToggleComplete={(i) => toggleMut.mutate(i)} onSelect={openItem} label="Upcoming tasks" />
+              <>
+                <ItemList items={d.upcoming.slice(0, PREVIEW)} timezone={tz} onToggleComplete={(i) => toggleMut.mutate(i)} onSelect={openItem} label="Upcoming tasks" />
+                {moreLink('tasks', '/tasks', d.upcoming.length)}
+              </>
             ) : (
               <p className="text-sm text-zinc-500 dark:text-zinc-400">Nothing upcoming.</p>
             )}
@@ -87,7 +107,7 @@ export default function Today() {
             <h2 className="font-semibold text-zinc-900 dark:text-zinc-50">Active projects ({d.activeProjects.length})</h2>
             {d.activeProjects.length ? (
               <ul className="space-y-2">
-                {d.activeProjects.map((p) => (
+                {d.activeProjects.slice(0, PREVIEW).map((p) => (
                   <li key={p.id} className={`${cardCls} px-3.5 py-3`}>
                     <Link to={routeForItem(p.type || 'project', p.id)} className="font-medium text-zinc-900 hover:underline dark:text-zinc-50">
                       {p.title || '(untitled project)'}
@@ -99,12 +119,13 @@ export default function Today() {
             ) : (
               <p className="text-sm text-zinc-500 dark:text-zinc-400">No active projects.</p>
             )}
+            {d.activeProjects.length ? moreLink('projects', '/projects', d.activeProjects.length) : null}
           </section>
           <section aria-label="Pinned notes" className="space-y-2 lg:col-span-2">
             <h2 className="font-semibold text-zinc-900 dark:text-zinc-50">Pinned notes ({d.pinnedNotes.length})</h2>
             {d.pinnedNotes.length ? (
               <ul className="grid gap-2 sm:grid-cols-2">
-                {d.pinnedNotes.map((n) => (
+                {d.pinnedNotes.slice(0, PREVIEW).map((n) => (
                   <li key={n.id} className={`${cardCls} px-3.5 py-3`}>
                     <Link to={routeForItem(n.type || 'note', n.id)} className="font-medium text-zinc-900 hover:underline dark:text-zinc-50">
                       {n.title || '(untitled note)'}
@@ -116,6 +137,7 @@ export default function Today() {
             ) : (
               <p className="text-sm text-zinc-500 dark:text-zinc-400">No pinned notes. Pin a note to keep it here.</p>
             )}
+            {d.pinnedNotes.length ? moreLink('notes', '/notes', d.pinnedNotes.length) : null}
           </section>
           <section aria-label="Inbox" className="lg:col-span-2">
             <div className={`${cardCls} flex flex-wrap items-center justify-between gap-3 px-4 py-3`}>

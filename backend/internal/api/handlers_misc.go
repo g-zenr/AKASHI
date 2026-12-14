@@ -143,6 +143,39 @@ func (s *Server) handleGraph(w http.ResponseWriter, r *http.Request) {
 					neigh = append(neigh, nid)
 				}
 				rows.Close()
+				// Batch-load unseen neighbors in one query instead of
+				// one round-trip per node (WP12; same order/semantics).
+				var todo []string
+				for _, nid := range neigh {
+					if _, seen := nodes[nid]; !seen {
+						todo = append(todo, nid)
+					}
+				}
+				loaded := map[string]*graphNode{}
+				if len(todo) > 0 {
+					nrows, err := tx.Query(r.Context(), `
+						SELECT id::text, type, title, status FROM items
+						WHERE workspace_id=$1 AND id = ANY($2::uuid[]) AND deleted_at IS NULL`, wsID, todo)
+					if err != nil {
+						httpx.WriteError(w, r, err)
+						return
+					}
+					for nrows.Next() {
+						var n graphNode
+						if err := nrows.Scan(&n.ID, &n.Type, &n.Title, &n.Status); err != nil {
+							nrows.Close()
+							httpx.WriteError(w, r, err)
+							return
+						}
+						nn := n
+						loaded[nn.ID] = &nn
+					}
+					nrows.Close()
+					if err := nrows.Err(); err != nil {
+						httpx.WriteError(w, r, err)
+						return
+					}
+				}
 				for _, nid := range neigh {
 					if _, seen := nodes[nid]; seen {
 						continue
@@ -151,8 +184,8 @@ func (s *Server) handleGraph(w http.ResponseWriter, r *http.Request) {
 						truncated = true
 						break
 					}
-					nn, err := loadNode(nid)
-					if err != nil {
+					nn, ok := loaded[nid]
+					if !ok {
 						continue
 					}
 					if typeFilter != "" && nn.Type != typeFilter {
@@ -380,7 +413,7 @@ func (s *Server) handleDashboard(w http.ResponseWriter, r *http.Request) {
 			WHERE i.workspace_id=$1 AND $2::date IS NOT NULL AND i.deleted_at IS NULL AND i.archived_at IS NULL AND (%s)
 			ORDER BY COALESCE(i.due_date, i.start_date, (i.start_at AT TIME ZONE $3)::date) NULLS LAST,
 			         i.start_at NULLS LAST, i.updated_at DESC, i.id
-			LIMIT 200`, cond), append([]any{wsID, todayStr}, args...)...)
+			LIMIT 50`, cond), append([]any{wsID, todayStr}, args...)...)
 		if err != nil {
 			return nil, err
 		}
@@ -409,20 +442,30 @@ func (s *Server) handleDashboard(w http.ResponseWriter, r *http.Request) {
 	// the task endpoints. Restrict all three buckets to type='task'.
 	notCompleted := `i.type='task' AND i.status NOT IN ('done','completed','cancelled','achieved','missed','superseded','rejected','failed','abandoned')`
 	dateExpr := `COALESCE(i.due_date, i.start_date)`
-	instantDate := `(i.start_at AT TIME ZONE $3)::date`
-	instantDate2 := `(i.start_at AT TIME ZONE $3)::date`
-	today, err := collect(fmt.Sprintf(`%s AND (%s = $2::date OR %s = $2::date OR %s = $2::date)`,
-		notCompleted, dateExpr, instantDate, instantDate2), []any{ws.Timezone})
+	// Instant branches use UTC ranges derived from the workspace-local
+	// day boundaries instead of (start_at AT TIME ZONE tz)::date per row,
+	// so items_ws_start_idx / items_ws_task_date_expr_idx apply (WP12).
+	// Equivalent: local date of start_at == today  <=>  start_at in
+	// [local midnight today, local midnight tomorrow) as instants.
+	todayStartUTC := todayStart.UTC().Format(time.RFC3339)
+	tomorrowStartUTC := todayStart.AddDate(0, 0, 1).UTC().Format(time.RFC3339)
+	upcomingEndUTC := todayStart.AddDate(0, 0, 8).UTC().Format(time.RFC3339)
+	// Per-bucket arg lists: every parameter must be referenced in its
+	// query or Postgres cannot infer its type (42P18).
+	todayArgs := []any{ws.Timezone, todayStartUTC, tomorrowStartUTC}
+	today, err := collect(fmt.Sprintf(`%s AND (%s = $2::date OR (i.start_at >= $4::timestamptz AND i.start_at < $5::timestamptz))`,
+		notCompleted, dateExpr), todayArgs)
 	if fail(err) {
 		return
 	}
-	overdue, err := collect(fmt.Sprintf(`%s AND ((%s IS NOT NULL AND %s < $2::date) OR (%s IS NOT NULL AND %s < $2::date))`,
-		notCompleted, dateExpr, dateExpr, instantDate, instantDate), []any{ws.Timezone})
+	overdue, err := collect(fmt.Sprintf(`%s AND ((%s IS NOT NULL AND %s < $2::date) OR i.start_at < $4::timestamptz)`,
+		notCompleted, dateExpr, dateExpr), []any{ws.Timezone, todayStartUTC})
 	if fail(err) {
 		return
 	}
-	upcoming, err := collect(fmt.Sprintf(`%s AND ((%s > $2::date AND %s <= $4::date) OR (%s > $2::date AND %s <= $4::date))`,
-		notCompleted, dateExpr, dateExpr, instantDate, instantDate), []any{ws.Timezone, upcomingEnd.Format("2006-01-02")})
+	upcomingArgs := []any{ws.Timezone, upcomingEnd.Format("2006-01-02"), tomorrowStartUTC, upcomingEndUTC}
+	upcoming, err := collect(fmt.Sprintf(`%s AND ((%s > $2::date AND %s <= $4::date) OR (i.start_at >= $5::timestamptz AND i.start_at < $6::timestamptz))`,
+		notCompleted, dateExpr, dateExpr), upcomingArgs)
 	if fail(err) {
 		return
 	}

@@ -1,0 +1,180 @@
+{
+  "label": "baseline-5vu",
+  "vus": 5,
+  "duration": "30s",
+  "thinkMs": 1000,
+  "exitCode": 0,
+  "startedAt": "2026-12-14T13:33:37.657Z",
+  "wallMs": 40230,
+  "k6Image": "grafana/k6@sha256:3d8e5c7f1d53ec59408c2ffbd9943602a0985ffcbd4a2430ec00f3ffca89796e",
+  "fixture": "daily",
+  "seed": 20261214,
+  "thresholdsNote": "k6 script threshold http_req_failed rate<0.01; per-tag budgets evaluated by caller",
+  "summary": {
+    "totalRequests": 65,
+    "failedRequests": 0,
+    "failureRate": 0,
+    "rateLimited429": 0,
+    "throughputReqPerSec": 1.99,
+    "wallSeconds": 32.675,
+    "overall": {
+      "count": 0,
+      "p50": null,
+      "p95": null,
+      "p99": null,
+      "max": null,
+      "min": null,
+      "mean": null
+    },
+    "perTag": {
+      "PERF01-detail-note": {
+        "count": 5,
+        "p50": 5.58,
+        "p95": 18.19,
+        "p99": 18.19,
+        "max": 18.19,
+        "min": 4.81,
+        "mean": 7.83,
+        "statuses": {
+          "200": 5
+        }
+      },
+      "PERF01-detail-project": {
+        "count": 4,
+        "p50": 5.16,
+        "p95": 9.56,
+        "p99": 9.56,
+        "max": 9.56,
+        "min": 4.13,
+        "mean": 6.49,
+        "statuses": {
+          "200": 4
+        }
+      },
+      "PERF01-detail-task": {
+        "count": 3,
+        "p50": 5.03,
+        "p95": 17.84,
+        "p99": 17.84,
+        "max": 17.84,
+        "min": 4.81,
+        "mean": 9.23,
+        "statuses": {
+          "200": 3
+        }
+      },
+      "PERF01-list-notes": {
+        "count": 7,
+        "p50": 738.32,
+        "p95": 1667.73,
+        "p99": 1667.73,
+        "max": 1667.73,
+        "min": 513.46,
+        "mean": 953.34,
+        "statuses": {
+          "200": 7
+        }
+      },
+      "PERF01-list-projects": {
+        "count": 4,
+        "p50": 41.69,
+        "p95": 55.3,
+        "p99": 55.3,
+        "max": 55.3,
+        "min": 31.08,
+        "mean": 44.94,
+        "statuses": {
+          "200": 4
+        }
+      },
+      "PERF01-list-tasks": {
+        "count": 13,
+        "p50": 1134.37,
+        "p95": 1907.67,
+        "p99": 1907.67,
+        "max": 1907.67,
+        "min": 655.84,
+        "mean": 1178.81,
+        "statuses": {
+          "200": 13
+        }
+      },
+      "PERF02-create-inbox": {
+        "count": 5,
+        "p50": 14.16,
+        "p95": 15.79,
+        "p99": 15.79,
+        "max": 15.79,
+        "min": 10.54,
+        "mean": 13.72,
+        "statuses": {
+          "201": 5
+        }
+      },
+      "PERF03-dashboard": {
+        "count": 9,
+        "p50": 2951.97,
+        "p95": 4000.35,
+        "p99": 4000.35,
+        "max": 4000.35,
+        "min": 1681.64,
+        "mean": 2879.18,
+        "statuses": {
+          "200": 9
+        }
+      },
+      "PERF04-search": {
+        "count": 10,
+        "p50": 4658.27,
+        "p95": 6314.76,
+        "p99": 6314.76,
+        "max": 6314.76,
+        "min": 2565.59,
+        "mean": 4591.52,
+        "statuses": {
+          "200": 10
+        }
+      },
+      "PERF05-graph": {
+        "count": 5,
+        "p50": 300.09,
+        "p95": 380.35,
+        "p99": 380.35,
+        "max": 380.35,
+        "min": 157.78,
+        "mean": 266.22,
+        "statuses": {
+          "200": 5
+        }
+      }
+    }
+  },
+  "resources": {
+    "samples": 6,
+    "apiMemMiB": {
+      "max": 14.16,
+      "last": 13.26
+    },
+    "dbMemMiB": {
+      "max": 153.9,
+      "last": 151.7
+    },
+    "apiCpuPercMax": 4.84,
+    "goroutines": null,
+    "allocBytes": {
+      "first": 2837632,
+      "last": 5876520,
+      "max": 5876520
+    },
+    "poolTotalConns": {
+      "first": 1,
+      "last": 6,
+      "max": 6
+    },
+    "outboxPending": {
+      "first": 0,
+      "last": 0,
+      "max": 0
+    }
+  }
+}

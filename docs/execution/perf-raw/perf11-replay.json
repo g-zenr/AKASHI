@@ -1,0 +1,16 @@
+{
+  "generatedAt": "2026-12-14T15:03:44.178Z",
+  "runTag": "perf11-1797260621262",
+  "firstPassMs": 1170,
+  "replayPassMs": 257,
+  "firstApplied": 100,
+  "replayedCount": 100,
+  "createdItemsInDb": 100,
+  "conflict": {
+    "status": "error",
+    "code": "version_conflict"
+  },
+  "budgetMs": 30000,
+  "verdict": "PASS",
+  "note": "One mutation per sync request, matching frontend offline engine pushMutations([one]) behaviour; reference network = loopback to perf stack."
+}

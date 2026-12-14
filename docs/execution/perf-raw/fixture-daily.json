@@ -1,0 +1,50 @@
+{
+  "fixture": "daily",
+  "generatorVersion": "1.0.0",
+  "seed": 20261214,
+  "referenceDate": "2026-12-14",
+  "intended": {
+    "tasks": 10000,
+    "notes": 10000,
+    "projects": 250,
+    "bookmarks": 5000,
+    "journal": 3650,
+    "documents": 2000,
+    "decisions": 0,
+    "inbox": 0,
+    "edges": 25000,
+    "revisions": 1000,
+    "totalItems": 30900
+  },
+  "hubs": 31,
+  "tagAssignments": 33773,
+  "revisionsSeeded": 1000,
+  "sampleIds": {
+    "task": "dcc9eec7-1dd3-5a0f-81db-52207e53fbaf",
+    "note": "897524e1-a877-586c-864e-9251441af195",
+    "project": "49152a01-0c7b-57ad-903b-b91af6fff17c",
+    "graphRoot": "49152a01-0c7b-57ad-903b-b91af6fff17c"
+  },
+  "actualRaw": [
+    "type   | count ",
+    "----------+-------",
+    " bookmark |  5000",
+    " document |  2000",
+    " journal  |  3650",
+    " note     | 10000",
+    " project  |   250",
+    " task     | 10000",
+    " count ",
+    "-------",
+    " 25000",
+    " count ",
+    "-------",
+    "  1000"
+  ],
+  "seedDurationMs": 11150,
+  "workspaceId": "4e620a84-a647-4152-93a5-5374dbae6787",
+  "actual": {
+    "items": 30900,
+    "links": 25000
+  }
+}

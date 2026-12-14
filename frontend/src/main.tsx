@@ -15,6 +15,13 @@ if (typeof window !== 'undefined' && 'serviceWorker' in navigator) {
     .catch(() => undefined);
 }
 
+// WP12 PERF-07: the default landing route is /today; start downloading
+// its chunk during boot (in parallel with the entry chunk) instead of
+// after auth resolves and the lazy route mounts.
+if (typeof window !== 'undefined') {
+  void import('./screens/Today').catch(() => undefined);
+}
+
 const queryClient = new QueryClient({
   defaultOptions: {
     // 'always': offline task/note mutations must still run so they can be

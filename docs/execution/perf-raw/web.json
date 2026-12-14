@@ -1,0 +1,190 @@
+{
+  "generatedAt": "2026-12-14T14:53:46.844Z",
+  "hardware": {
+    "os": "win32 (Windows 11 host, Git Bash)",
+    "cpu": "13th Gen Intel(R) Core(TM) i5-13450HX",
+    "ramGiB": 15.6,
+    "logicalCpus": "16",
+    "versions": {
+      "docker": "Docker version 29.9.3, build 5457199",
+      "compose": "5.7.0",
+      "node": "v26.13.1"
+    },
+    "osRelease": "Windows 11 (MINGW64_NT-10.0)"
+  },
+  "base": "http://127.0.0.1:18081",
+  "perf07": {
+    "runs": [
+      {
+        "run": 1,
+        "lcp": 2108,
+        "cls": 0.0007619567602497007,
+        "longtaskMs": 380,
+        "longtaskExcessMs": 230,
+        "fcp": 1568,
+        "wallMs": 7304,
+        "resources": [
+          {
+            "path": "/theme-init.js",
+            "start": 215,
+            "duration": 172,
+            "transfer": 602,
+            "decoded": 302
+          },
+          {
+            "path": "/assets/index-BNU-YXgF.js",
+            "start": 216,
+            "duration": 1073,
+            "transfer": 178267,
+            "decoded": 587353
+          },
+          {
+            "path": "/assets/index-Nqi5k-6S.css",
+            "start": 217,
+            "duration": 239,
+            "transfer": 7039,
+            "decoded": 31376
+          },
+          {
+            "path": "/assets/Today-Dj78xYop.js",
+            "start": 1407,
+            "duration": 191,
+            "transfer": 1976,
+            "decoded": 5599
+          },
+          {
+            "path": "/assets/ItemList-DFxVFxuI.js",
+            "start": 1408,
+            "duration": 190,
+            "transfer": 1518,
+            "decoded": 2868
+          },
+          {
+            "path": "/assets/virtual_pwa-register-5oMAMVo8.js",
+            "start": 1414,
+            "duration": 187,
+            "transfer": 900,
+            "decoded": 1126
+          },
+          {
+            "path": "/api/v1/config",
+            "start": 1593,
+            "duration": 174,
+            "transfer": 843,
+            "decoded": 645
+          },
+          {
+            "path": "/icon.svg",
+            "start": 1604,
+            "duration": 171,
+            "transfer": 825,
+            "decoded": 525
+          },
+          {
+            "path": "/assets/workbox-window.prod.es5-Bd17z0YL.js",
+            "start": 1655,
+            "duration": 168,
+            "transfer": 2535,
+            "decoded": 5653
+          },
+          {
+            "path": "/api/v1/workspaces",
+            "start": 1986,
+            "duration": 158,
+            "transfer": 538,
+            "decoded": 283
+          },
+          {
+            "path": "/api/v1/me",
+            "start": 1986,
+            "duration": 173,
+            "transfer": 497,
+            "decoded": 224
+          },
+          {
+            "path": "/api/v1/workspaces/4e620a84-a647-4152-93a5-5374dbae6787/dashboard",
+            "start": 2166,
+            "duration": 373,
+            "transfer": 38616,
+            "decoded": 229173
+          }
+        ],
+        "pingMs": 164,
+        "lcpElement": null
+      },
+      {
+        "run": 2,
+        "lcp": 2548,
+        "cls": 0.0007619567602497007,
+        "longtaskMs": 774,
+        "longtaskExcessMs": 474,
+        "fcp": 1736,
+        "wallMs": 7978
+      },
+      {
+        "run": 3,
+        "lcp": 2040,
+        "cls": 0.0007619567602497007,
+        "longtaskMs": 307,
+        "longtaskExcessMs": 157,
+        "fcp": 1564,
+        "wallMs": 6971
+      },
+      {
+        "run": 4,
+        "lcp": 2036,
+        "cls": 0.0007619567602497007,
+        "longtaskMs": 274,
+        "longtaskExcessMs": 124,
+        "fcp": 1588,
+        "wallMs": 6996
+      },
+      {
+        "run": 5,
+        "lcp": 1932,
+        "cls": 0.0007619567602497007,
+        "longtaskMs": 261,
+        "longtaskExcessMs": 111,
+        "fcp": 1544,
+        "wallMs": 6876
+      }
+    ],
+    "medianLcpMs": 2040,
+    "worstLcpMs": 2548,
+    "maxCls": 0.0007619567602497007,
+    "verdict": "PASS",
+    "conditions": "390x844 mobile viewport, CDP latency=150ms, 1.6Mbps down/750Kbps up, CPU 4x, cache disabled, service workers blocked, authenticated Today from production bundle in perf API image"
+  },
+  "perf08": {
+    "nav": {
+      "count": 20,
+      "p50": 36,
+      "p95": 46,
+      "p99": 55,
+      "max": 55,
+      "min": 27,
+      "mean": 36.85
+    },
+    "captureFeedback": {
+      "count": 10,
+      "p50": 31,
+      "p95": 127,
+      "p99": 127,
+      "max": 127,
+      "min": 25,
+      "mean": 48.2
+    },
+    "errors": [],
+    "verdict": "PASS",
+    "note": "Visible feedback = click to destination heading visible (nav) and Capture click to Capturing…/Captured text visible. Offline-ack-after-IndexedDB clause is covered by frontend offline-engine unit tests and the PERF-11 API replay script, not this script."
+  },
+  "lighthouse": {
+    "finalUrl": "http://127.0.0.1:18081/login",
+    "lcpMs": 3189.906,
+    "cls": 0,
+    "tbtMs": 5.599999999999909,
+    "performanceScore": 0.88,
+    "note": "Lighthouse mobile lab on unauthenticated /login shell; authenticated Today metrics are the Playwright PERF-07 runs above."
+  },
+  "verdict": "PASS"
+}

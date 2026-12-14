@@ -1,9 +1,12 @@
 package api
 
 import (
+	"bytes"
+	"compress/gzip"
 	"encoding/json"
 	"io"
 	"log/slog"
+	"net/http"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
@@ -163,6 +166,46 @@ func TestStaticSPAFallback(t *testing.T) {
 	}
 	if !strings.Contains(rec.Header().Get("Cache-Control"), "immutable") {
 		t.Fatal("asset should be immutable-cached")
+	}
+	// WP12: large compressible assets are gzip-encoded when accepted.
+	bigBody := []byte(strings.Repeat("console.log('akashi');", 200))
+	if err := os.WriteFile(filepath.Join(dir, "assets", "big.js"), bigBody, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	gzReq := httptest.NewRequest(http.MethodGet, "/assets/big.js", nil)
+	gzReq.Header.Set("Accept-Encoding", "gzip")
+	gzRec := httptest.NewRecorder()
+	s.Handler().ServeHTTP(gzRec, gzReq)
+	if gzRec.Header().Get("Content-Encoding") != "gzip" {
+		t.Fatalf("expected gzip content-encoding, got %q", gzRec.Header().Get("Content-Encoding"))
+	}
+	gr, err := gzip.NewReader(bytes.NewReader(gzRec.Body.Bytes()))
+	if err != nil {
+		t.Fatal(err)
+	}
+	plain, err := io.ReadAll(gr)
+	if err != nil || string(plain) != string(bigBody) {
+		t.Fatalf("gzip round-trip mismatch: %v", err)
+	}
+}
+
+// WP12: API GET JSON is gzip-encoded when the client accepts gzip.
+func TestAPIGzipResponse(t *testing.T) {
+	s := testServer(t, nil)
+	req := httptest.NewRequest(http.MethodGet, "/api/v1/config", nil)
+	req.Header.Set("Accept-Encoding", "gzip")
+	rec := httptest.NewRecorder()
+	s.Handler().ServeHTTP(rec, req)
+	if rec.Header().Get("Content-Encoding") != "gzip" {
+		t.Fatalf("expected gzip content-encoding, got %q", rec.Header().Get("Content-Encoding"))
+	}
+	gr, err := gzip.NewReader(bytes.NewReader(rec.Body.Bytes()))
+	if err != nil {
+		t.Fatal(err)
+	}
+	plain, err := io.ReadAll(gr)
+	if err != nil || !strings.Contains(string(plain), "authUrl") {
+		t.Fatalf("gzip api round-trip mismatch: %v %q", err, plain)
 	}
 }
 

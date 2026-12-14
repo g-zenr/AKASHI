@@ -1,0 +1,161 @@
+{
+  "label": "baseline-5vu",
+  "samples": [
+    {
+      "at": "2026-12-14T13:33:35.046Z",
+      "api": {
+        "memUsage": "4.762MiB / 512MiB",
+        "memPerc": "0.93%",
+        "cpuPerc": "0.00%",
+        "netIO": "107kB / 130kB",
+        "blockIO": "0B / 0B"
+      },
+      "db": {
+        "memUsage": "131.3MiB / 2GiB",
+        "memPerc": "6.41%",
+        "cpuPerc": "2.49%",
+        "netIO": "335kB / 277kB",
+        "blockIO": "61.4kB / 420MB"
+      },
+      "metrics": {
+        "goroutines": null,
+        "allocBytes": 2837632,
+        "poolTotal": 1,
+        "poolIdle": 1,
+        "poolAcquiringWait": 92,
+        "outboxPending": 0,
+        "inflight": 1
+      }
+    },
+    {
+      "at": "2026-12-14T13:33:43.107Z",
+      "api": {
+        "memUsage": "10.11MiB / 512MiB",
+        "memPerc": "1.97%",
+        "cpuPerc": "3.49%",
+        "netIO": "2.2MB / 2.57MB",
+        "blockIO": "0B / 0B"
+      },
+      "db": {
+        "memUsage": "147.6MiB / 2GiB",
+        "memPerc": "7.21%",
+        "cpuPerc": "207.74%",
+        "netIO": "438kB / 2.32MB",
+        "blockIO": "61.4kB / 420MB"
+      },
+      "metrics": {
+        "goroutines": null,
+        "allocBytes": 2124392,
+        "poolTotal": 6,
+        "poolIdle": 1,
+        "poolAcquiringWait": 147,
+        "outboxPending": 0,
+        "inflight": 6
+      }
+    },
+    {
+      "at": "2026-12-14T13:33:50.155Z",
+      "api": {
+        "memUsage": "11.49MiB / 512MiB",
+        "memPerc": "2.24%",
+        "cpuPerc": "1.73%",
+        "netIO": "5.22MB / 6.55MB",
+        "blockIO": "0B / 0B"
+      },
+      "db": {
+        "memUsage": "153.9MiB / 2GiB",
+        "memPerc": "7.51%",
+        "cpuPerc": "195.43%",
+        "netIO": "494kB / 5.33MB",
+        "blockIO": "61.4kB / 420MB"
+      },
+      "metrics": {
+        "goroutines": null,
+        "allocBytes": 3213624,
+        "poolTotal": 6,
+        "poolIdle": 3,
+        "poolAcquiringWait": 160,
+        "outboxPending": 0,
+        "inflight": 4
+      }
+    },
+    {
+      "at": "2026-12-14T13:33:56.743Z",
+      "api": {
+        "memUsage": "9.148MiB / 512MiB",
+        "memPerc": "1.79%",
+        "cpuPerc": "0.68%",
+        "netIO": "6.72MB / 8.4MB",
+        "blockIO": "0B / 0B"
+      },
+      "db": {
+        "memUsage": "152.1MiB / 2GiB",
+        "memPerc": "7.43%",
+        "cpuPerc": "200.08%",
+        "netIO": "823kB / 6.79MB",
+        "blockIO": "61.4kB / 420MB"
+      },
+      "metrics": {
+        "goroutines": null,
+        "allocBytes": 2022648,
+        "poolTotal": 6,
+        "poolIdle": 2,
+        "poolAcquiringWait": 200,
+        "outboxPending": 0,
+        "inflight": 5
+      }
+    },
+    {
+      "at": "2026-12-14T13:34:03.351Z",
+      "api": {
+        "memUsage": "14.16MiB / 512MiB",
+        "memPerc": "2.77%",
+        "cpuPerc": "4.84%",
+        "netIO": "8.86MB / 10.8MB",
+        "blockIO": "0B / 0B"
+      },
+      "db": {
+        "memUsage": "152.7MiB / 2GiB",
+        "memPerc": "7.45%",
+        "cpuPerc": "200.62%",
+        "netIO": "944kB / 8.91MB",
+        "blockIO": "61.4kB / 420MB"
+      },
+      "metrics": {
+        "goroutines": null,
+        "allocBytes": 5545424,
+        "poolTotal": 6,
+        "poolIdle": 2,
+        "poolAcquiringWait": 227,
+        "outboxPending": 0,
+        "inflight": 5
+      }
+    },
+    {
+      "at": "2026-12-14T13:34:10.150Z",
+      "api": {
+        "memUsage": "13.26MiB / 512MiB",
+        "memPerc": "2.59%",
+        "cpuPerc": "0.00%",
+        "netIO": "11.6MB / 14.4MB",
+        "blockIO": "0B / 0B"
+      },
+      "db": {
+        "memUsage": "151.7MiB / 2GiB",
+        "memPerc": "7.41%",
+        "cpuPerc": "0.00%",
+        "netIO": "983kB / 11.7MB",
+        "blockIO": "61.4kB / 420MB"
+      },
+      "metrics": {
+        "goroutines": null,
+        "allocBytes": 5876520,
+        "poolTotal": 6,
+        "poolIdle": 6,
+        "poolAcquiringWait": 238,
+        "outboxPending": 0,
+        "inflight": 1
+      }
+    }
+  ]
+}

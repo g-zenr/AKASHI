@@ -1,0 +1,805 @@
+# EXPLAIN (ANALYZE, BUFFERS) label=baseline base=http://127.0.0.1:18081 workspace=4e620a84-a647-4152-93a5-5374dbae6787 fixture=daily seed=20261214
+
+## PERF01-list-tasks
+SELECT i.id, i.title, i.body, i.data, i.status, i.updated_at, COALESCE((SELECT array_agg(t.name ORDER BY t.normalized) FROM item_tags it JOIN tags t ON t.id = it.tag_id AND t.workspace_id = it.workspace_id WHERE it.workspace_id = i.workspace_id AND it.item_id = i.id), ARRAY[]::text[]) FROM items i WHERE i.workspace_id='4e620a84-a647-4152-93a5-5374dbae6787' AND i.type='task' AND i.deleted_at IS NULL AND i.archived_at IS NULL ORDER BY i.updated_at DESC NULLS LAST, i.id ASC LIMIT 51
+--- run 1 Execution Time: 18.571 ms
+QUERY PLAN                                                                                 
+---------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ Limit  (cost=4027.29..5130.23 rows=51 width=401) (actual time=16.463..18.451 rows=51 loops=1)
+   Buffers: shared hit=3586
+   ->  Result  (cost=4027.29..220397.89 rows=10005 width=401) (actual time=16.461..18.443 rows=51 loops=1)
+         Buffers: shared hit=3586
+         ->  Sort  (cost=4027.29..4052.30 rows=10005 width=385) (actual time=16.241..16.250 rows=51 loops=1)
+               Sort Key: i.updated_at DESC NULLS LAST, i.id
+               Sort Method: top-N heapsort  Memory: 68kB
+               Buffers: shared hit=3236
+               ->  Seq Scan on items i  (cost=0.00..3693.50 rows=10005 width=385) (actual time=0.152..14.091 rows=10000 loops=1)
+                     Filter: ((deleted_at IS NULL) AND (archived_at IS NULL) AND (workspace_id = '4e620a84-a647-4152-93a5-5374dbae6787'::uuid) AND (type = 'task'::text))
+                     Rows Removed by Filter: 20900
+                     Buffers: shared hit=3230
+         SubPlan 1
+           ->  Aggregate  (cost=21.60..21.61 rows=1 width=32) (actual time=0.042..0.042 rows=1 loops=51)
+                 Buffers: shared hit=350
+                 ->  Sort  (cost=21.59..21.60 rows=2 width=64) (actual time=0.038..0.038 rows=1 loops=51)
+                       Sort Key: t.normalized
+                       Sort Method: quicksort  Memory: 25kB
+                       Buffers: shared hit=350
+                       ->  Nested Loop  (cost=4.59..21.58 rows=2 width=64) (actual time=0.027..0.032 rows=1 loops=51)
+                             Join Filter: (it.tag_id = t.id)
+                             Rows Removed by Join Filter: 51
+                             Buffers: shared hit=347
+                             ->  Bitmap Heap Scan on tags t  (cost=4.17..11.28 rows=3 width=96) (actual time=0.009..0.011 rows=40 loops=51)
+                                   Recheck Cond: (workspace_id = i.workspace_id)
+                                   Heap Blocks: exact=102
+                                   Buffers: shared hit=153
+                                   ->  Bitmap Index Scan on tags_workspace_normalized_unique  (cost=0.00..4.17 rows=3 width=0) (actual time=0.008..0.008 rows=80 loops=51)
+                                         Index Cond: (workspace_id = i.workspace_id)
+                                         Buffers: shared hit=51
+                             ->  Materialize  (cost=0.41..10.21 rows=2 width=32) (actual time=0.000..0.000 rows=1 loops=2040)
+                                   Buffers: shared hit=194
+                                   ->  Index Only Scan using item_tags_pkey on item_tags it  (cost=0.41..10.20 rows=2 width=32) (actual time=0.009..0.009 rows=1 loops=51)
+                                         Index Cond: ((workspace_id = i.workspace_id) AND (item_id = i.id))
+                                         Heap Fetches: 68
+                                         Buffers: shared hit=194
+ Planning:
+   Buffers: shared hit=552
+ Planning Time: 2.366 ms
+ Execution Time: 18.571 ms
+(40 rows)
+--- run 2 Execution Time: 12.691 ms
+QUERY PLAN                                                                                 
+---------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ Limit  (cost=4027.29..5130.23 rows=51 width=401) (actual time=10.744..12.575 rows=51 loops=1)
+   Buffers: shared hit=3586
+   ->  Result  (cost=4027.29..220397.89 rows=10005 width=401) (actual time=10.743..12.569 rows=51 loops=1)
+         Buffers: shared hit=3586
+         ->  Sort  (cost=4027.29..4052.30 rows=10005 width=385) (actual time=10.568..10.575 rows=51 loops=1)
+               Sort Key: i.updated_at DESC NULLS LAST, i.id
+               Sort Method: top-N heapsort  Memory: 68kB
+               Buffers: shared hit=3236
+               ->  Seq Scan on items i  (cost=0.00..3693.50 rows=10005 width=385) (actual time=0.121..8.676 rows=10000 loops=1)
+                     Filter: ((deleted_at IS NULL) AND (archived_at IS NULL) AND (workspace_id = '4e620a84-a647-4152-93a5-5374dbae6787'::uuid) AND (type = 'task'::text))
+                     Rows Removed by Filter: 20900
+                     Buffers: shared hit=3230
+         SubPlan 1
+           ->  Aggregate  (cost=21.60..21.61 rows=1 width=32) (actual time=0.038..0.038 rows=1 loops=51)
+                 Buffers: shared hit=350
+                 ->  Sort  (cost=21.59..21.60 rows=2 width=64) (actual time=0.034..0.035 rows=1 loops=51)
+                       Sort Key: t.normalized
+                       Sort Method: quicksort  Memory: 25kB
+                       Buffers: shared hit=350
+                       ->  Nested Loop  (cost=4.59..21.58 rows=2 width=64) (actual time=0.024..0.029 rows=1 loops=51)
+                             Join Filter: (it.tag_id = t.id)
+                             Rows Removed by Join Filter: 51
+                             Buffers: shared hit=347
+                             ->  Bitmap Heap Scan on tags t  (cost=4.17..11.28 rows=3 width=96) (actual time=0.010..0.011 rows=40 loops=51)
+                                   Recheck Cond: (workspace_id = i.workspace_id)
+                                   Heap Blocks: exact=102
+                                   Buffers: shared hit=153
+                                   ->  Bitmap Index Scan on tags_workspace_normalized_unique  (cost=0.00..4.17 rows=3 width=0) (actual time=0.008..0.008 rows=80 loops=51)
+                                         Index Cond: (workspace_id = i.workspace_id)
+                                         Buffers: shared hit=51
+                             ->  Materialize  (cost=0.41..10.21 rows=2 width=32) (actual time=0.000..0.000 rows=1 loops=2040)
+                                   Buffers: shared hit=194
+                                   ->  Index Only Scan using item_tags_pkey on item_tags it  (cost=0.41..10.20 rows=2 width=32) (actual time=0.007..0.007 rows=1 loops=51)
+                                         Index Cond: ((workspace_id = i.workspace_id) AND (item_id = i.id))
+                                         Heap Fetches: 68
+                                         Buffers: shared hit=194
+ Planning:
+   Buffers: shared hit=530
+ Planning Time: 2.427 ms
+ Execution Time: 12.691 ms
+(40 rows)
+--- run 3 Execution Time: 12.298 ms
+QUERY PLAN                                                                                 
+---------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ Limit  (cost=4027.29..5130.23 rows=51 width=401) (actual time=10.375..12.190 rows=51 loops=1)
+   Buffers: shared hit=3586
+   ->  Result  (cost=4027.29..220397.89 rows=10005 width=401) (actual time=10.374..12.183 rows=51 loops=1)
+         Buffers: shared hit=3586
+         ->  Sort  (cost=4027.29..4052.30 rows=10005 width=385) (actual time=10.228..10.235 rows=51 loops=1)
+               Sort Key: i.updated_at DESC NULLS LAST, i.id
+               Sort Method: top-N heapsort  Memory: 68kB
+               Buffers: shared hit=3236
+               ->  Seq Scan on items i  (cost=0.00..3693.50 rows=10005 width=385) (actual time=0.125..8.410 rows=10000 loops=1)
+                     Filter: ((deleted_at IS NULL) AND (archived_at IS NULL) AND (workspace_id = '4e620a84-a647-4152-93a5-5374dbae6787'::uuid) AND (type = 'task'::text))
+                     Rows Removed by Filter: 20900
+                     Buffers: shared hit=3230
+         SubPlan 1
+           ->  Aggregate  (cost=21.60..21.61 rows=1 width=32) (actual time=0.038..0.038 rows=1 loops=51)
+                 Buffers: shared hit=350
+                 ->  Sort  (cost=21.59..21.60 rows=2 width=64) (actual time=0.034..0.034 rows=1 loops=51)
+                       Sort Key: t.normalized
+                       Sort Method: quicksort  Memory: 25kB
+                       Buffers: shared hit=350
+                       ->  Nested Loop  (cost=4.59..21.58 rows=2 width=64) (actual time=0.024..0.028 rows=1 loops=51)
+                             Join Filter: (it.tag_id = t.id)
+                             Rows Removed by Join Filter: 51
+                             Buffers: shared hit=347
+                             ->  Bitmap Heap Scan on tags t  (cost=4.17..11.28 rows=3 width=96) (actual time=0.009..0.011 rows=40 loops=51)
+                                   Recheck Cond: (workspace_id = i.workspace_id)
+                                   Heap Blocks: exact=102
+                                   Buffers: shared hit=153
+                                   ->  Bitmap Index Scan on tags_workspace_normalized_unique  (cost=0.00..4.17 rows=3 width=0) (actual time=0.008..0.008 rows=80 loops=51)
+                                         Index Cond: (workspace_id = i.workspace_id)
+                                         Buffers: shared hit=51
+                             ->  Materialize  (cost=0.41..10.21 rows=2 width=32) (actual time=0.000..0.000 rows=1 loops=2040)
+                                   Buffers: shared hit=194
+                                   ->  Index Only Scan using item_tags_pkey on item_tags it  (cost=0.41..10.20 rows=2 width=32) (actual time=0.007..0.007 rows=1 loops=51)
+                                         Index Cond: ((workspace_id = i.workspace_id) AND (item_id = i.id))
+                                         Heap Fetches: 68
+                                         Buffers: shared hit=194
+ Planning:
+   Buffers: shared hit=530
+ Planning Time: 2.433 ms
+ Execution Time: 12.298 ms
+(40 rows)
+
+## PERF01-list-notes-q-atlas
+SELECT i.id, i.title, i.updated_at FROM items i WHERE i.workspace_id='4e620a84-a647-4152-93a5-5374dbae6787' AND i.type='note' AND i.deleted_at IS NULL AND i.archived_at IS NULL AND i.search @@ plainto_tsquery('simple','atlas quokka') ORDER BY i.updated_at DESC NULLS LAST, i.id ASC LIMIT 51
+--- run 1 Execution Time: 0.885 ms
+QUERY PLAN                                                                             
+--------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ Limit  (cost=130.08..130.11 rows=9 width=49) (actual time=0.832..0.834 rows=11 loops=1)
+   Buffers: shared hit=31
+   ->  Sort  (cost=130.08..130.11 rows=9 width=49) (actual time=0.831..0.832 rows=11 loops=1)
+         Sort Key: updated_at DESC NULLS LAST, id
+         Sort Method: quicksort  Memory: 26kB
+         Buffers: shared hit=31
+         ->  Bitmap Heap Scan on items i  (cost=21.68..129.94 rows=9 width=49) (actual time=0.744..0.801 rows=11 loops=1)
+               Recheck Cond: (search @@ '''atlas'' & ''quokka'''::tsquery)
+               Filter: ((deleted_at IS NULL) AND (archived_at IS NULL) AND (workspace_id = '4e620a84-a647-4152-93a5-5374dbae6787'::uuid) AND (type = 'note'::text))
+               Heap Blocks: exact=12
+               Buffers: shared hit=25
+               ->  Bitmap Index Scan on items_search_gin_idx  (cost=0.00..21.68 rows=29 width=0) (actual time=0.726..0.726 rows=12 loops=1)
+                     Index Cond: (search @@ '''atlas'' & ''quokka'''::tsquery)
+                     Buffers: shared hit=13
+ Planning:
+   Buffers: shared hit=392
+ Planning Time: 2.013 ms
+ Execution Time: 0.885 ms
+(18 rows)
+--- run 2 Execution Time: 0.385 ms
+QUERY PLAN                                                                             
+--------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ Limit  (cost=130.08..130.11 rows=9 width=49) (actual time=0.337..0.339 rows=11 loops=1)
+   Buffers: shared hit=31
+   ->  Sort  (cost=130.08..130.11 rows=9 width=49) (actual time=0.336..0.337 rows=11 loops=1)
+         Sort Key: updated_at DESC NULLS LAST, id
+         Sort Method: quicksort  Memory: 26kB
+         Buffers: shared hit=31
+         ->  Bitmap Heap Scan on items i  (cost=21.68..129.94 rows=9 width=49) (actual time=0.262..0.307 rows=11 loops=1)
+               Recheck Cond: (search @@ '''atlas'' & ''quokka'''::tsquery)
+               Filter: ((deleted_at IS NULL) AND (archived_at IS NULL) AND (workspace_id = '4e620a84-a647-4152-93a5-5374dbae6787'::uuid) AND (type = 'note'::text))
+               Heap Blocks: exact=12
+               Buffers: shared hit=25
+               ->  Bitmap Index Scan on items_search_gin_idx  (cost=0.00..21.68 rows=29 width=0) (actual time=0.247..0.247 rows=12 loops=1)
+                     Index Cond: (search @@ '''atlas'' & ''quokka'''::tsquery)
+                     Buffers: shared hit=13
+ Planning:
+   Buffers: shared hit=386
+ Planning Time: 1.677 ms
+ Execution Time: 0.385 ms
+(18 rows)
+--- run 3 Execution Time: 0.390 ms
+QUERY PLAN                                                                             
+--------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ Limit  (cost=130.08..130.11 rows=9 width=49) (actual time=0.324..0.326 rows=11 loops=1)
+   Buffers: shared hit=31
+   ->  Sort  (cost=130.08..130.11 rows=9 width=49) (actual time=0.323..0.324 rows=11 loops=1)
+         Sort Key: updated_at DESC NULLS LAST, id
+         Sort Method: quicksort  Memory: 26kB
+         Buffers: shared hit=31
+         ->  Bitmap Heap Scan on items i  (cost=21.68..129.94 rows=9 width=49) (actual time=0.234..0.286 rows=11 loops=1)
+               Recheck Cond: (search @@ '''atlas'' & ''quokka'''::tsquery)
+               Filter: ((deleted_at IS NULL) AND (archived_at IS NULL) AND (workspace_id = '4e620a84-a647-4152-93a5-5374dbae6787'::uuid) AND (type = 'note'::text))
+               Heap Blocks: exact=12
+               Buffers: shared hit=25
+               ->  Bitmap Index Scan on items_search_gin_idx  (cost=0.00..21.68 rows=29 width=0) (actual time=0.219..0.220 rows=12 loops=1)
+                     Index Cond: (search @@ '''atlas'' & ''quokka'''::tsquery)
+                     Buffers: shared hit=13
+ Planning:
+   Buffers: shared hit=386
+ Planning Time: 1.711 ms
+ Execution Time: 0.390 ms
+(18 rows)
+
+## PERF01-detail-task
+SELECT i.id, i.title, i.body, i.data FROM items i WHERE i.workspace_id='4e620a84-a647-4152-93a5-5374dbae6787' AND i.type='task' AND i.id='dcc9eec7-1dd3-5a0f-81db-52207e53fbaf' AND i.deleted_at IS NULL
+--- run 1 Execution Time: 0.073 ms
+QUERY PLAN                                                          
+------------------------------------------------------------------------------------------------------------------------------
+ Index Scan using items_pkey on items i  (cost=0.29..8.31 rows=1 width=354) (actual time=0.044..0.045 rows=1 loops=1)
+   Index Cond: (id = 'dcc9eec7-1dd3-5a0f-81db-52207e53fbaf'::uuid)
+   Filter: ((deleted_at IS NULL) AND (workspace_id = '4e620a84-a647-4152-93a5-5374dbae6787'::uuid) AND (type = 'task'::text))
+   Buffers: shared hit=5
+ Planning:
+   Buffers: shared hit=367
+ Planning Time: 1.557 ms
+ Execution Time: 0.073 ms
+(8 rows)
+--- run 2 Execution Time: 0.055 ms
+QUERY PLAN                                                          
+------------------------------------------------------------------------------------------------------------------------------
+ Index Scan using items_pkey on items i  (cost=0.29..8.31 rows=1 width=354) (actual time=0.026..0.027 rows=1 loops=1)
+   Index Cond: (id = 'dcc9eec7-1dd3-5a0f-81db-52207e53fbaf'::uuid)
+   Filter: ((deleted_at IS NULL) AND (workspace_id = '4e620a84-a647-4152-93a5-5374dbae6787'::uuid) AND (type = 'task'::text))
+   Buffers: shared hit=3
+ Planning:
+   Buffers: shared hit=363
+ Planning Time: 1.699 ms
+ Execution Time: 0.055 ms
+(8 rows)
+--- run 3 Execution Time: 0.049 ms
+QUERY PLAN                                                          
+------------------------------------------------------------------------------------------------------------------------------
+ Index Scan using items_pkey on items i  (cost=0.29..8.31 rows=1 width=354) (actual time=0.024..0.025 rows=1 loops=1)
+   Index Cond: (id = 'dcc9eec7-1dd3-5a0f-81db-52207e53fbaf'::uuid)
+   Filter: ((deleted_at IS NULL) AND (workspace_id = '4e620a84-a647-4152-93a5-5374dbae6787'::uuid) AND (type = 'task'::text))
+   Buffers: shared hit=3
+ Planning:
+   Buffers: shared hit=363
+ Planning Time: 1.479 ms
+ Execution Time: 0.049 ms
+(8 rows)
+
+## PERF03-dashboard-today
+SELECT i.id FROM items i WHERE i.workspace_id='4e620a84-a647-4152-93a5-5374dbae6787' AND '2026-12-14'::date IS NOT NULL AND i.deleted_at IS NULL AND i.archived_at IS NULL AND (i.type='task' AND i.status NOT IN ('done','completed','cancelled','achieved','missed','superseded','rejected','failed','abandoned') AND (COALESCE(i.due_date, i.start_date) = '2026-12-14'::date OR (i.start_at AT TIME ZONE 'Asia/Manila')::date = '2026-12-14'::date)) ORDER BY COALESCE(i.due_date, i.start_date, (i.start_at AT TIME ZONE 'Asia/Manila')::date) NULLS LAST, i.start_at NULLS LAST, i.updated_at DESC, i.id LIMIT 200
+--- run 1 Execution Time: 11.153 ms
+QUERY PLAN                                                                                                                                                                                                          
+------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ Limit  (cost=4160.13..4160.34 rows=84 width=36) (actual time=11.088..11.103 rows=200 loops=1)
+   Buffers: shared hit=3239
+   ->  Sort  (cost=4160.13..4160.34 rows=84 width=36) (actual time=11.086..11.092 rows=200 loops=1)
+         Sort Key: (COALESCE(due_date, start_date, ((start_at AT TIME ZONE 'Asia/Manila'::text))::date)), start_at, updated_at DESC, id
+         Sort Method: top-N heapsort  Memory: 49kB
+         Buffers: shared hit=3239
+         ->  Seq Scan on items i  (cost=0.02..4157.44 rows=84 width=36) (actual time=0.169..10.817 rows=524 loops=1)
+               Filter: ((deleted_at IS NULL) AND (archived_at IS NULL) AND (workspace_id = '4e620a84-a647-4152-93a5-5374dbae6787'::uuid) AND (type = 'task'::text) AND (status <> ALL ('{done,completed,cancelled,achieved,missed,superseded,rejected,failed,abandoned}'::text[])) AND ((COALESCE(due_date, start_date) = '2026-12-14'::date) OR (((start_at AT TIME ZONE 'Asia/Manila'::text))::date = '2026-12-14'::date)))
+               Rows Removed by Filter: 30376
+               Buffers: shared hit=3230
+ Planning:
+   Buffers: shared hit=437 read=1
+ Planning Time: 1.852 ms
+ Execution Time: 11.153 ms
+(14 rows)
+--- run 2 Execution Time: 9.592 ms
+QUERY PLAN                                                                                                                                                                                                          
+------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ Limit  (cost=4160.13..4160.34 rows=84 width=36) (actual time=9.534..9.548 rows=200 loops=1)
+   Buffers: shared hit=3239
+   ->  Sort  (cost=4160.13..4160.34 rows=84 width=36) (actual time=9.532..9.538 rows=200 loops=1)
+         Sort Key: (COALESCE(due_date, start_date, ((start_at AT TIME ZONE 'Asia/Manila'::text))::date)), start_at, updated_at DESC, id
+         Sort Method: top-N heapsort  Memory: 49kB
+         Buffers: shared hit=3239
+         ->  Seq Scan on items i  (cost=0.02..4157.44 rows=84 width=36) (actual time=0.166..9.279 rows=524 loops=1)
+               Filter: ((deleted_at IS NULL) AND (archived_at IS NULL) AND (workspace_id = '4e620a84-a647-4152-93a5-5374dbae6787'::uuid) AND (type = 'task'::text) AND (status <> ALL ('{done,completed,cancelled,achieved,missed,superseded,rejected,failed,abandoned}'::text[])) AND ((COALESCE(due_date, start_date) = '2026-12-14'::date) OR (((start_at AT TIME ZONE 'Asia/Manila'::text))::date = '2026-12-14'::date)))
+               Rows Removed by Filter: 30376
+               Buffers: shared hit=3230
+ Planning:
+   Buffers: shared hit=430
+ Planning Time: 1.761 ms
+ Execution Time: 9.592 ms
+(14 rows)
+--- run 3 Execution Time: 11.181 ms
+QUERY PLAN                                                                                                                                                                                                          
+------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ Limit  (cost=4160.13..4160.34 rows=84 width=36) (actual time=11.114..11.130 rows=200 loops=1)
+   Buffers: shared hit=3239
+   ->  Sort  (cost=4160.13..4160.34 rows=84 width=36) (actual time=11.112..11.118 rows=200 loops=1)
+         Sort Key: (COALESCE(due_date, start_date, ((start_at AT TIME ZONE 'Asia/Manila'::text))::date)), start_at, updated_at DESC, id
+         Sort Method: top-N heapsort  Memory: 49kB
+         Buffers: shared hit=3239
+         ->  Seq Scan on items i  (cost=0.02..4157.44 rows=84 width=36) (actual time=0.173..10.814 rows=524 loops=1)
+               Filter: ((deleted_at IS NULL) AND (archived_at IS NULL) AND (workspace_id = '4e620a84-a647-4152-93a5-5374dbae6787'::uuid) AND (type = 'task'::text) AND (status <> ALL ('{done,completed,cancelled,achieved,missed,superseded,rejected,failed,abandoned}'::text[])) AND ((COALESCE(due_date, start_date) = '2026-12-14'::date) OR (((start_at AT TIME ZONE 'Asia/Manila'::text))::date = '2026-12-14'::date)))
+               Rows Removed by Filter: 30376
+               Buffers: shared hit=3230
+ Planning:
+   Buffers: shared hit=430
+ Planning Time: 2.020 ms
+ Execution Time: 11.181 ms
+(14 rows)
+
+## PERF03-dashboard-overdue
+SELECT i.id FROM items i WHERE i.workspace_id='4e620a84-a647-4152-93a5-5374dbae6787' AND i.deleted_at IS NULL AND i.archived_at IS NULL AND (i.type='task' AND i.status NOT IN ('done','completed','cancelled','achieved','missed','superseded','rejected','failed','abandoned') AND ((COALESCE(i.due_date, i.start_date) IS NOT NULL AND COALESCE(i.due_date, i.start_date) < '2026-12-14'::date) OR ((i.start_at AT TIME ZONE 'Asia/Manila')::date IS NOT NULL AND (i.start_at AT TIME ZONE 'Asia/Manila')::date < '2026-12-14'::date))) ORDER BY COALESCE(i.due_date, i.start_date, (i.start_at AT TIME ZONE 'Asia/Manila')::date) NULLS LAST, i.start_at NULLS LAST, i.updated_at DESC, i.id LIMIT 200
+--- run 1 Execution Time: 4.790 ms
+QUERY PLAN                                                                                                                                                                                                                          
+-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ Limit  (cost=4457.92..4458.42 rows=200 width=36) (actual time=4.665..4.680 rows=200 loops=1)
+   Buffers: shared hit=1058
+   ->  Sort  (cost=4457.92..4469.56 rows=4655 width=36) (actual time=4.663..4.669 rows=200 loops=1)
+         Sort Key: (COALESCE(due_date, start_date, ((start_at AT TIME ZONE 'Asia/Manila'::text))::date)), start_at, updated_at DESC, id
+         Sort Method: top-N heapsort  Memory: 48kB
+         Buffers: shared hit=1058
+         ->  Bitmap Heap Scan on items i  (cost=653.57..4256.74 rows=4655 width=36) (actual time=1.049..4.228 rows=2991 loops=1)
+               Recheck Cond: ((workspace_id = '4e620a84-a647-4152-93a5-5374dbae6787'::uuid) AND (type = 'task'::text))
+               Filter: ((deleted_at IS NULL) AND (archived_at IS NULL) AND (status <> ALL ('{done,completed,cancelled,achieved,missed,superseded,rejected,failed,abandoned}'::text[])) AND (((COALESCE(due_date, start_date) IS NOT NULL) AND (COALESCE(due_date, start_date) < '2026-12-14'::date)) OR ((((start_at AT TIME ZONE 'Asia/Manila'::text))::date IS NOT NULL) AND (((start_at AT TIME ZONE 'Asia/Manila'::text))::date < '2026-12-14'::date))))
+               Rows Removed by Filter: 7009
+               Heap Blocks: exact=918
+               Buffers: shared hit=1049
+               ->  Bitmap Index Scan on items_ws_type_status_updated_idx  (cost=0.00..652.38 rows=9997 width=0) (actual time=0.949..0.949 rows=10100 loops=1)
+                     Index Cond: ((workspace_id = '4e620a84-a647-4152-93a5-5374dbae6787'::uuid) AND (type = 'task'::text))
+                     Buffers: shared hit=131
+ Planning:
+   Buffers: shared hit=430
+ Planning Time: 1.805 ms
+ Execution Time: 4.790 ms
+(19 rows)
+--- run 2 Execution Time: 4.096 ms
+QUERY PLAN                                                                                                                                                                                                                          
+-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ Limit  (cost=4457.92..4458.42 rows=200 width=36) (actual time=4.011..4.026 rows=200 loops=1)
+   Buffers: shared hit=1058
+   ->  Sort  (cost=4457.92..4469.56 rows=4655 width=36) (actual time=4.010..4.016 rows=200 loops=1)
+         Sort Key: (COALESCE(due_date, start_date, ((start_at AT TIME ZONE 'Asia/Manila'::text))::date)), start_at, updated_at DESC, id
+         Sort Method: top-N heapsort  Memory: 48kB
+         Buffers: shared hit=1058
+         ->  Bitmap Heap Scan on items i  (cost=653.57..4256.74 rows=4655 width=36) (actual time=0.927..3.630 rows=2991 loops=1)
+               Recheck Cond: ((workspace_id = '4e620a84-a647-4152-93a5-5374dbae6787'::uuid) AND (type = 'task'::text))
+               Filter: ((deleted_at IS NULL) AND (archived_at IS NULL) AND (status <> ALL ('{done,completed,cancelled,achieved,missed,superseded,rejected,failed,abandoned}'::text[])) AND (((COALESCE(due_date, start_date) IS NOT NULL) AND (COALESCE(due_date, start_date) < '2026-12-14'::date)) OR ((((start_at AT TIME ZONE 'Asia/Manila'::text))::date IS NOT NULL) AND (((start_at AT TIME ZONE 'Asia/Manila'::text))::date < '2026-12-14'::date))))
+               Rows Removed by Filter: 7009
+               Heap Blocks: exact=918
+               Buffers: shared hit=1049
+               ->  Bitmap Index Scan on items_ws_type_status_updated_idx  (cost=0.00..652.38 rows=9997 width=0) (actual time=0.829..0.830 rows=10100 loops=1)
+                     Index Cond: ((workspace_id = '4e620a84-a647-4152-93a5-5374dbae6787'::uuid) AND (type = 'task'::text))
+                     Buffers: shared hit=131
+ Planning:
+   Buffers: shared hit=430
+ Planning Time: 1.888 ms
+ Execution Time: 4.096 ms
+(19 rows)
+--- run 3 Execution Time: 4.376 ms
+QUERY PLAN                                                                                                                                                                                                                          
+-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ Limit  (cost=4457.92..4458.42 rows=200 width=36) (actual time=4.295..4.309 rows=200 loops=1)
+   Buffers: shared hit=1058
+   ->  Sort  (cost=4457.92..4469.56 rows=4655 width=36) (actual time=4.294..4.300 rows=200 loops=1)
+         Sort Key: (COALESCE(due_date, start_date, ((start_at AT TIME ZONE 'Asia/Manila'::text))::date)), start_at, updated_at DESC, id
+         Sort Method: top-N heapsort  Memory: 48kB
+         Buffers: shared hit=1058
+         ->  Bitmap Heap Scan on items i  (cost=653.57..4256.74 rows=4655 width=36) (actual time=0.945..3.792 rows=2991 loops=1)
+               Recheck Cond: ((workspace_id = '4e620a84-a647-4152-93a5-5374dbae6787'::uuid) AND (type = 'task'::text))
+               Filter: ((deleted_at IS NULL) AND (archived_at IS NULL) AND (status <> ALL ('{done,completed,cancelled,achieved,missed,superseded,rejected,failed,abandoned}'::text[])) AND (((COALESCE(due_date, start_date) IS NOT NULL) AND (COALESCE(due_date, start_date) < '2026-12-14'::date)) OR ((((start_at AT TIME ZONE 'Asia/Manila'::text))::date IS NOT NULL) AND (((start_at AT TIME ZONE 'Asia/Manila'::text))::date < '2026-12-14'::date))))
+               Rows Removed by Filter: 7009
+               Heap Blocks: exact=918
+               Buffers: shared hit=1049
+               ->  Bitmap Index Scan on items_ws_type_status_updated_idx  (cost=0.00..652.38 rows=9997 width=0) (actual time=0.845..0.846 rows=10100 loops=1)
+                     Index Cond: ((workspace_id = '4e620a84-a647-4152-93a5-5374dbae6787'::uuid) AND (type = 'task'::text))
+                     Buffers: shared hit=131
+ Planning:
+   Buffers: shared hit=430
+ Planning Time: 1.845 ms
+ Execution Time: 4.376 ms
+(19 rows)
+
+## PERF03-dashboard-upcoming
+SELECT i.id FROM items i WHERE i.workspace_id='4e620a84-a647-4152-93a5-5374dbae6787' AND i.deleted_at IS NULL AND i.archived_at IS NULL AND (i.type='task' AND i.status NOT IN ('done','completed','cancelled','achieved','missed','superseded','rejected','failed','abandoned') AND ((COALESCE(i.due_date, i.start_date) > '2026-12-14'::date AND COALESCE(i.due_date, i.start_date) <= '2026-12-21'::date) OR ((i.start_at AT TIME ZONE 'Asia/Manila')::date > '2026-12-14'::date AND (i.start_at AT TIME ZONE 'Asia/Manila')::date <= '2026-12-21'::date))) ORDER BY COALESCE(i.due_date, i.start_date, (i.start_at AT TIME ZONE 'Asia/Manila')::date) NULLS LAST, i.start_at NULLS LAST, i.updated_at DESC, i.id LIMIT 200
+--- run 1 Execution Time: 4.375 ms
+QUERY PLAN                                                                                                                                                                                                                                    
+---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ Limit  (cost=4285.41..4285.62 rows=84 width=36) (actual time=4.265..4.281 rows=200 loops=1)
+   Buffers: shared hit=1058
+   ->  Sort  (cost=4285.41..4285.62 rows=84 width=36) (actual time=4.263..4.270 rows=200 loops=1)
+         Sort Key: (COALESCE(due_date, start_date, ((start_at AT TIME ZONE 'Asia/Manila'::text))::date)), start_at, updated_at DESC, id
+         Sort Method: top-N heapsort  Memory: 49kB
+         Buffers: shared hit=1058
+         ->  Bitmap Heap Scan on items i  (cost=652.43..4282.73 rows=84 width=36) (actual time=1.352..4.022 rows=591 loops=1)
+               Recheck Cond: ((workspace_id = '4e620a84-a647-4152-93a5-5374dbae6787'::uuid) AND (type = 'task'::text))
+               Filter: ((deleted_at IS NULL) AND (archived_at IS NULL) AND (status <> ALL ('{done,completed,cancelled,achieved,missed,superseded,rejected,failed,abandoned}'::text[])) AND (((COALESCE(due_date, start_date) > '2026-12-14'::date) AND (COALESCE(due_date, start_date) <= '2026-12-21'::date)) OR ((((start_at AT TIME ZONE 'Asia/Manila'::text))::date > '2026-12-14'::date) AND (((start_at AT TIME ZONE 'Asia/Manila'::text))::date <= '2026-12-21'::date))))
+               Rows Removed by Filter: 9409
+               Heap Blocks: exact=918
+               Buffers: shared hit=1049
+               ->  Bitmap Index Scan on items_ws_type_status_updated_idx  (cost=0.00..652.38 rows=9997 width=0) (actual time=1.197..1.198 rows=10100 loops=1)
+                     Index Cond: ((workspace_id = '4e620a84-a647-4152-93a5-5374dbae6787'::uuid) AND (type = 'task'::text))
+                     Buffers: shared hit=131
+ Planning:
+   Buffers: shared hit=430
+ Planning Time: 2.403 ms
+ Execution Time: 4.375 ms
+(19 rows)
+--- run 2 Execution Time: 3.805 ms
+QUERY PLAN                                                                                                                                                                                                                                    
+---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ Limit  (cost=4285.41..4285.62 rows=84 width=36) (actual time=3.721..3.735 rows=200 loops=1)
+   Buffers: shared hit=1058
+   ->  Sort  (cost=4285.41..4285.62 rows=84 width=36) (actual time=3.720..3.725 rows=200 loops=1)
+         Sort Key: (COALESCE(due_date, start_date, ((start_at AT TIME ZONE 'Asia/Manila'::text))::date)), start_at, updated_at DESC, id
+         Sort Method: top-N heapsort  Memory: 49kB
+         Buffers: shared hit=1058
+         ->  Bitmap Heap Scan on items i  (cost=652.43..4282.73 rows=84 width=36) (actual time=0.977..3.517 rows=591 loops=1)
+               Recheck Cond: ((workspace_id = '4e620a84-a647-4152-93a5-5374dbae6787'::uuid) AND (type = 'task'::text))
+               Filter: ((deleted_at IS NULL) AND (archived_at IS NULL) AND (status <> ALL ('{done,completed,cancelled,achieved,missed,superseded,rejected,failed,abandoned}'::text[])) AND (((COALESCE(due_date, start_date) > '2026-12-14'::date) AND (COALESCE(due_date, start_date) <= '2026-12-21'::date)) OR ((((start_at AT TIME ZONE 'Asia/Manila'::text))::date > '2026-12-14'::date) AND (((start_at AT TIME ZONE 'Asia/Manila'::text))::date <= '2026-12-21'::date))))
+               Rows Removed by Filter: 9409
+               Heap Blocks: exact=918
+               Buffers: shared hit=1049
+               ->  Bitmap Index Scan on items_ws_type_status_updated_idx  (cost=0.00..652.38 rows=9997 width=0) (actual time=0.862..0.862 rows=10100 loops=1)
+                     Index Cond: ((workspace_id = '4e620a84-a647-4152-93a5-5374dbae6787'::uuid) AND (type = 'task'::text))
+                     Buffers: shared hit=131
+ Planning:
+   Buffers: shared hit=430
+ Planning Time: 1.797 ms
+ Execution Time: 3.805 ms
+(19 rows)
+--- run 3 Execution Time: 4.185 ms
+QUERY PLAN                                                                                                                                                                                                                                    
+---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ Limit  (cost=4285.41..4285.62 rows=84 width=36) (actual time=4.093..4.108 rows=200 loops=1)
+   Buffers: shared hit=1058
+   ->  Sort  (cost=4285.41..4285.62 rows=84 width=36) (actual time=4.092..4.098 rows=200 loops=1)
+         Sort Key: (COALESCE(due_date, start_date, ((start_at AT TIME ZONE 'Asia/Manila'::text))::date)), start_at, updated_at DESC, id
+         Sort Method: top-N heapsort  Memory: 49kB
+         Buffers: shared hit=1058
+         ->  Bitmap Heap Scan on items i  (cost=652.43..4282.73 rows=84 width=36) (actual time=1.106..3.876 rows=591 loops=1)
+               Recheck Cond: ((workspace_id = '4e620a84-a647-4152-93a5-5374dbae6787'::uuid) AND (type = 'task'::text))
+               Filter: ((deleted_at IS NULL) AND (archived_at IS NULL) AND (status <> ALL ('{done,completed,cancelled,achieved,missed,superseded,rejected,failed,abandoned}'::text[])) AND (((COALESCE(due_date, start_date) > '2026-12-14'::date) AND (COALESCE(due_date, start_date) <= '2026-12-21'::date)) OR ((((start_at AT TIME ZONE 'Asia/Manila'::text))::date > '2026-12-14'::date) AND (((start_at AT TIME ZONE 'Asia/Manila'::text))::date <= '2026-12-21'::date))))
+               Rows Removed by Filter: 9409
+               Heap Blocks: exact=918
+               Buffers: shared hit=1049
+               ->  Bitmap Index Scan on items_ws_type_status_updated_idx  (cost=0.00..652.38 rows=9997 width=0) (actual time=0.977..0.978 rows=10100 loops=1)
+                     Index Cond: ((workspace_id = '4e620a84-a647-4152-93a5-5374dbae6787'::uuid) AND (type = 'task'::text))
+                     Buffers: shared hit=131
+ Planning:
+   Buffers: shared hit=430
+ Planning Time: 1.897 ms
+ Execution Time: 4.185 ms
+(19 rows)
+
+## PERF04-search-atlas
+SELECT i.id, ts_rank(i.search, plainto_tsquery('simple', 'atlas')) AS rank, COALESCE(NULLIF(ts_headline('simple', i.body, plainto_tsquery('simple', 'atlas'), 'MaxWords=25,MinWords=8'), ''), NULLIF(ts_headline('simple', i.title, plainto_tsquery('simple', 'atlas'), 'MaxWords=25,MinWords=8'), ''), i.title) AS excerpt FROM items i WHERE i.workspace_id='4e620a84-a647-4152-93a5-5374dbae6787' AND i.deleted_at IS NULL AND i.search @@ plainto_tsquery('simple', 'atlas') ORDER BY rank DESC, i.updated_at DESC, i.id ASC LIMIT 51
+--- run 1 Execution Time: 38.919 ms
+QUERY PLAN                                                                         
+-----------------------------------------------------------------------------------------------------------------------------------------------------------
+ Limit  (cost=4590.59..4617.11 rows=51 width=60) (actual time=26.015..38.825 rows=51 loops=1)
+   Buffers: shared hit=6298
+   ->  Result  (cost=4590.59..17598.39 rows=25015 width=60) (actual time=26.013..38.812 rows=51 loops=1)
+         Buffers: shared hit=6298
+         ->  Sort  (cost=4590.59..4653.13 rows=25015 width=331) (actual time=25.534..25.546 rows=51 loops=1)
+               Sort Key: (ts_rank(search, '''atlas'''::tsquery)) DESC, updated_at DESC, id
+               Sort Method: top-N heapsort  Memory: 119kB
+               Buffers: shared hit=6298
+               ->  Seq Scan on items i  (cost=0.00..3756.04 rows=25015 width=331) (actual time=0.068..21.904 rows=25011 loops=1)
+                     Filter: ((deleted_at IS NULL) AND (search @@ '''atlas'''::tsquery) AND (workspace_id = '4e620a84-a647-4152-93a5-5374dbae6787'::uuid))
+                     Rows Removed by Filter: 5889
+                     Buffers: shared hit=6289
+ Planning:
+   Buffers: shared hit=415
+ Planning Time: 1.753 ms
+ Execution Time: 38.919 ms
+(16 rows)
+--- run 2 Execution Time: 41.574 ms
+QUERY PLAN                                                                         
+-----------------------------------------------------------------------------------------------------------------------------------------------------------
+ Limit  (cost=4590.59..4617.11 rows=51 width=60) (actual time=28.646..41.509 rows=51 loops=1)
+   Buffers: shared hit=6298
+   ->  Result  (cost=4590.59..17598.39 rows=25015 width=60) (actual time=28.644..41.499 rows=51 loops=1)
+         Buffers: shared hit=6298
+         ->  Sort  (cost=4590.59..4653.13 rows=25015 width=331) (actual time=28.180..28.192 rows=51 loops=1)
+               Sort Key: (ts_rank(search, '''atlas'''::tsquery)) DESC, updated_at DESC, id
+               Sort Method: top-N heapsort  Memory: 119kB
+               Buffers: shared hit=6298
+               ->  Seq Scan on items i  (cost=0.00..3756.04 rows=25015 width=331) (actual time=0.067..24.347 rows=25011 loops=1)
+                     Filter: ((deleted_at IS NULL) AND (search @@ '''atlas'''::tsquery) AND (workspace_id = '4e620a84-a647-4152-93a5-5374dbae6787'::uuid))
+                     Rows Removed by Filter: 5889
+                     Buffers: shared hit=6289
+ Planning:
+   Buffers: shared hit=415
+ Planning Time: 1.721 ms
+ Execution Time: 41.574 ms
+(16 rows)
+--- run 3 Execution Time: 40.205 ms
+QUERY PLAN                                                                         
+-----------------------------------------------------------------------------------------------------------------------------------------------------------
+ Limit  (cost=4590.59..4617.11 rows=51 width=60) (actual time=27.319..40.141 rows=51 loops=1)
+   Buffers: shared hit=6298
+   ->  Result  (cost=4590.59..17598.39 rows=25015 width=60) (actual time=27.317..40.132 rows=51 loops=1)
+         Buffers: shared hit=6298
+         ->  Sort  (cost=4590.59..4653.13 rows=25015 width=331) (actual time=26.731..26.741 rows=51 loops=1)
+               Sort Key: (ts_rank(search, '''atlas'''::tsquery)) DESC, updated_at DESC, id
+               Sort Method: top-N heapsort  Memory: 119kB
+               Buffers: shared hit=6298
+               ->  Seq Scan on items i  (cost=0.00..3756.04 rows=25015 width=331) (actual time=0.062..22.966 rows=25011 loops=1)
+                     Filter: ((deleted_at IS NULL) AND (search @@ '''atlas'''::tsquery) AND (workspace_id = '4e620a84-a647-4152-93a5-5374dbae6787'::uuid))
+                     Rows Removed by Filter: 5889
+                     Buffers: shared hit=6289
+ Planning:
+   Buffers: shared hit=415
+ Planning Time: 1.684 ms
+ Execution Time: 40.205 ms
+(16 rows)
+
+## PERF04-search-quokka
+SELECT i.id, ts_rank(i.search, plainto_tsquery('simple', 'quokka')) AS rank FROM items i WHERE i.workspace_id='4e620a84-a647-4152-93a5-5374dbae6787' AND i.deleted_at IS NULL AND i.search @@ plainto_tsquery('simple', 'quokka') ORDER BY rank DESC, i.updated_at DESC, i.id ASC LIMIT 51
+--- run 1 Execution Time: 0.181 ms
+QUERY PLAN                                                                 
+--------------------------------------------------------------------------------------------------------------------------------------------
+ Limit  (cost=147.18..147.27 rows=36 width=28) (actual time=0.134..0.136 rows=11 loops=1)
+   Buffers: shared hit=24
+   ->  Sort  (cost=147.18..147.27 rows=36 width=28) (actual time=0.134..0.134 rows=11 loops=1)
+         Sort Key: (ts_rank(search, '''quokka'''::tsquery)) DESC, updated_at DESC, id
+         Sort Method: quicksort  Memory: 25kB
+         Buffers: shared hit=24
+         ->  Bitmap Heap Scan on items i  (cost=13.02..146.24 rows=36 width=28) (actual time=0.038..0.092 rows=11 loops=1)
+               Recheck Cond: (search @@ '''quokka'''::tsquery)
+               Filter: ((deleted_at IS NULL) AND (workspace_id = '4e620a84-a647-4152-93a5-5374dbae6787'::uuid))
+               Heap Blocks: exact=12
+               Buffers: shared hit=15
+               ->  Bitmap Index Scan on items_search_gin_idx  (cost=0.00..13.01 rows=36 width=0) (actual time=0.019..0.019 rows=12 loops=1)
+                     Index Cond: (search @@ '''quokka'''::tsquery)
+                     Buffers: shared hit=3
+ Planning:
+   Buffers: shared hit=382
+ Planning Time: 1.726 ms
+ Execution Time: 0.181 ms
+(18 rows)
+--- run 2 Execution Time: 0.194 ms
+QUERY PLAN                                                                 
+--------------------------------------------------------------------------------------------------------------------------------------------
+ Limit  (cost=147.18..147.27 rows=36 width=28) (actual time=0.151..0.153 rows=11 loops=1)
+   Buffers: shared hit=24
+   ->  Sort  (cost=147.18..147.27 rows=36 width=28) (actual time=0.151..0.151 rows=11 loops=1)
+         Sort Key: (ts_rank(search, '''quokka'''::tsquery)) DESC, updated_at DESC, id
+         Sort Method: quicksort  Memory: 25kB
+         Buffers: shared hit=24
+         ->  Bitmap Heap Scan on items i  (cost=13.02..146.24 rows=36 width=28) (actual time=0.039..0.109 rows=11 loops=1)
+               Recheck Cond: (search @@ '''quokka'''::tsquery)
+               Filter: ((deleted_at IS NULL) AND (workspace_id = '4e620a84-a647-4152-93a5-5374dbae6787'::uuid))
+               Heap Blocks: exact=12
+               Buffers: shared hit=15
+               ->  Bitmap Index Scan on items_search_gin_idx  (cost=0.00..13.01 rows=36 width=0) (actual time=0.020..0.020 rows=12 loops=1)
+                     Index Cond: (search @@ '''quokka'''::tsquery)
+                     Buffers: shared hit=3
+ Planning:
+   Buffers: shared hit=382
+ Planning Time: 1.628 ms
+ Execution Time: 0.194 ms
+(18 rows)
+--- run 3 Execution Time: 0.190 ms
+QUERY PLAN                                                                 
+--------------------------------------------------------------------------------------------------------------------------------------------
+ Limit  (cost=147.18..147.27 rows=36 width=28) (actual time=0.142..0.144 rows=11 loops=1)
+   Buffers: shared hit=24
+   ->  Sort  (cost=147.18..147.27 rows=36 width=28) (actual time=0.141..0.142 rows=11 loops=1)
+         Sort Key: (ts_rank(search, '''quokka'''::tsquery)) DESC, updated_at DESC, id
+         Sort Method: quicksort  Memory: 25kB
+         Buffers: shared hit=24
+         ->  Bitmap Heap Scan on items i  (cost=13.02..146.24 rows=36 width=28) (actual time=0.041..0.096 rows=11 loops=1)
+               Recheck Cond: (search @@ '''quokka'''::tsquery)
+               Filter: ((deleted_at IS NULL) AND (workspace_id = '4e620a84-a647-4152-93a5-5374dbae6787'::uuid))
+               Heap Blocks: exact=12
+               Buffers: shared hit=15
+               ->  Bitmap Index Scan on items_search_gin_idx  (cost=0.00..13.01 rows=36 width=0) (actual time=0.021..0.021 rows=12 loops=1)
+                     Index Cond: (search @@ '''quokka'''::tsquery)
+                     Buffers: shared hit=3
+ Planning:
+   Buffers: shared hit=377
+ Planning Time: 1.729 ms
+ Execution Time: 0.190 ms
+(18 rows)
+
+## PERF05-graph-neighbors
+SELECT nid FROM (SELECT target_id::text AS nid FROM links WHERE workspace_id='4e620a84-a647-4152-93a5-5374dbae6787' AND source_id='49152a01-0c7b-57ad-903b-b91af6fff17c' UNION SELECT source_id::text AS nid FROM links WHERE workspace_id='4e620a84-a647-4152-93a5-5374dbae6787' AND target_id='49152a01-0c7b-57ad-903b-b91af6fff17c') s LIMIT 201
+--- run 1 Execution Time: 0.204 ms
+QUERY PLAN                                                                           
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+ Limit  (cost=17.93..19.50 rows=157 width=32) (actual time=0.116..0.131 rows=155 loops=1)
+   Buffers: shared hit=10
+   ->  HashAggregate  (cost=17.93..19.50 rows=157 width=32) (actual time=0.116..0.124 rows=155 loops=1)
+         Group Key: ((links.target_id)::text)
+         Batches: 1  Memory Usage: 48kB
+         Buffers: shared hit=10
+         ->  Append  (cost=0.41..17.54 rows=157 width=32) (actual time=0.040..0.090 rows=157 loops=1)
+               Buffers: shared hit=10
+               ->  Index Only Scan using links_ws_source_idx on links  (cost=0.41..5.26 rows=34 width=32) (actual time=0.039..0.043 rows=34 loops=1)
+                     Index Cond: ((workspace_id = '4e620a84-a647-4152-93a5-5374dbae6787'::uuid) AND (source_id = '49152a01-0c7b-57ad-903b-b91af6fff17c'::uuid))
+                     Heap Fetches: 0
+                     Buffers: shared hit=4
+               ->  Index Only Scan using links_ws_target_idx on links links_1  (cost=0.41..11.49 rows=123 width=32) (actual time=0.016..0.039 rows=123 loops=1)
+                     Index Cond: ((workspace_id = '4e620a84-a647-4152-93a5-5374dbae6787'::uuid) AND (target_id = '49152a01-0c7b-57ad-903b-b91af6fff17c'::uuid))
+                     Heap Fetches: 0
+                     Buffers: shared hit=6
+ Planning:
+   Buffers: shared hit=226
+ Planning Time: 0.990 ms
+ Execution Time: 0.204 ms
+(20 rows)
+--- run 2 Execution Time: 0.322 ms
+QUERY PLAN                                                                           
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+ Limit  (cost=17.93..19.50 rows=157 width=32) (actual time=0.175..0.190 rows=155 loops=1)
+   Buffers: shared hit=10
+   ->  HashAggregate  (cost=17.93..19.50 rows=157 width=32) (actual time=0.173..0.182 rows=155 loops=1)
+         Group Key: ((links.target_id)::text)
+         Batches: 1  Memory Usage: 48kB
+         Buffers: shared hit=10
+         ->  Append  (cost=0.41..17.54 rows=157 width=32) (actual time=0.084..0.143 rows=157 loops=1)
+               Buffers: shared hit=10
+               ->  Index Only Scan using links_ws_source_idx on links  (cost=0.41..5.26 rows=34 width=32) (actual time=0.083..0.087 rows=34 loops=1)
+                     Index Cond: ((workspace_id = '4e620a84-a647-4152-93a5-5374dbae6787'::uuid) AND (source_id = '49152a01-0c7b-57ad-903b-b91af6fff17c'::uuid))
+                     Heap Fetches: 0
+                     Buffers: shared hit=4
+               ->  Index Only Scan using links_ws_target_idx on links links_1  (cost=0.41..11.49 rows=123 width=32) (actual time=0.021..0.047 rows=123 loops=1)
+                     Index Cond: ((workspace_id = '4e620a84-a647-4152-93a5-5374dbae6787'::uuid) AND (target_id = '49152a01-0c7b-57ad-903b-b91af6fff17c'::uuid))
+                     Heap Fetches: 0
+                     Buffers: shared hit=6
+ Planning:
+   Buffers: shared hit=222
+ Planning Time: 1.083 ms
+ Execution Time: 0.322 ms
+(20 rows)
+--- run 3 Execution Time: 0.446 ms
+QUERY PLAN                                                                           
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+ Limit  (cost=17.93..19.50 rows=157 width=32) (actual time=0.283..0.299 rows=155 loops=1)
+   Buffers: shared hit=10
+   ->  HashAggregate  (cost=17.93..19.50 rows=157 width=32) (actual time=0.280..0.290 rows=155 loops=1)
+         Group Key: ((links.target_id)::text)
+         Batches: 1  Memory Usage: 48kB
+         Buffers: shared hit=10
+         ->  Append  (cost=0.41..17.54 rows=157 width=32) (actual time=0.111..0.241 rows=157 loops=1)
+               Buffers: shared hit=10
+               ->  Index Only Scan using links_ws_source_idx on links  (cost=0.41..5.26 rows=34 width=32) (actual time=0.110..0.115 rows=34 loops=1)
+                     Index Cond: ((workspace_id = '4e620a84-a647-4152-93a5-5374dbae6787'::uuid) AND (source_id = '49152a01-0c7b-57ad-903b-b91af6fff17c'::uuid))
+                     Heap Fetches: 0
+                     Buffers: shared hit=4
+               ->  Index Only Scan using links_ws_target_idx on links links_1  (cost=0.41..11.49 rows=123 width=32) (actual time=0.075..0.117 rows=123 loops=1)
+                     Index Cond: ((workspace_id = '4e620a84-a647-4152-93a5-5374dbae6787'::uuid) AND (target_id = '49152a01-0c7b-57ad-903b-b91af6fff17c'::uuid))
+                     Heap Fetches: 0
+                     Buffers: shared hit=6
+ Planning:
+   Buffers: shared hit=222
+ Planning Time: 1.979 ms
+ Execution Time: 0.446 ms
+(20 rows)
+
+## PERF05-graph-edges-among
+SELECT id, source_id, target_id, relation FROM links WHERE workspace_id='4e620a84-a647-4152-93a5-5374dbae6787' AND source_id = ANY(ARRAY['dcc9eec7-1dd3-5a0f-81db-52207e53fbaf'::uuid,'897524e1-a877-586c-864e-9251441af195'::uuid,'49152a01-0c7b-57ad-903b-b91af6fff17c'::uuid]::uuid[]) AND target_id = ANY(ARRAY['dcc9eec7-1dd3-5a0f-81db-52207e53fbaf'::uuid,'897524e1-a877-586c-864e-9251441af195'::uuid,'49152a01-0c7b-57ad-903b-b91af6fff17c'::uuid]::uuid[]) ORDER BY source_id, target_id, relation LIMIT 501
+--- run 1 Execution Time: 0.185 ms
+QUERY PLAN                                                                                                                                                                                            
+-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ Limit  (cost=17.71..17.75 rows=2 width=57) (actual time=0.155..0.155 rows=0 loops=1)
+   Buffers: shared hit=15
+   ->  Incremental Sort  (cost=17.71..17.75 rows=2 width=57) (actual time=0.154..0.154 rows=0 loops=1)
+         Sort Key: source_id, target_id, relation
+         Presorted Key: source_id
+         Full-sort Groups: 1  Sort Method: quicksort  Average Memory: 25kB  Peak Memory: 25kB
+         Buffers: shared hit=15
+         ->  Index Scan using links_ws_source_idx on links  (cost=0.41..17.70 rows=1 width=57) (actual time=0.115..0.115 rows=0 loops=1)
+               Index Cond: ((workspace_id = '4e620a84-a647-4152-93a5-5374dbae6787'::uuid) AND (source_id = ANY ('{dcc9eec7-1dd3-5a0f-81db-52207e53fbaf,897524e1-a877-586c-864e-9251441af195,49152a01-0c7b-57ad-903b-b91af6fff17c}'::uuid[])) AND (target_id = ANY ('{dcc9eec7-1dd3-5a0f-81db-52207e53fbaf,897524e1-a877-586c-864e-9251441af195,49152a01-0c7b-57ad-903b-b91af6fff17c}'::uuid[])))
+               Buffers: shared hit=9
+ Planning:
+   Buffers: shared hit=222
+ Planning Time: 0.985 ms
+ Execution Time: 0.185 ms
+(14 rows)
+--- run 2 Execution Time: 0.111 ms
+QUERY PLAN                                                                                                                                                                                            
+-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ Limit  (cost=17.71..17.75 rows=2 width=57) (actual time=0.084..0.084 rows=0 loops=1)
+   Buffers: shared hit=15
+   ->  Incremental Sort  (cost=17.71..17.75 rows=2 width=57) (actual time=0.083..0.083 rows=0 loops=1)
+         Sort Key: source_id, target_id, relation
+         Presorted Key: source_id
+         Full-sort Groups: 1  Sort Method: quicksort  Average Memory: 25kB  Peak Memory: 25kB
+         Buffers: shared hit=15
+         ->  Index Scan using links_ws_source_idx on links  (cost=0.41..17.70 rows=1 width=57) (actual time=0.047..0.048 rows=0 loops=1)
+               Index Cond: ((workspace_id = '4e620a84-a647-4152-93a5-5374dbae6787'::uuid) AND (source_id = ANY ('{dcc9eec7-1dd3-5a0f-81db-52207e53fbaf,897524e1-a877-586c-864e-9251441af195,49152a01-0c7b-57ad-903b-b91af6fff17c}'::uuid[])) AND (target_id = ANY ('{dcc9eec7-1dd3-5a0f-81db-52207e53fbaf,897524e1-a877-586c-864e-9251441af195,49152a01-0c7b-57ad-903b-b91af6fff17c}'::uuid[])))
+               Buffers: shared hit=9
+ Planning:
+   Buffers: shared hit=220
+ Planning Time: 0.969 ms
+ Execution Time: 0.111 ms
+(14 rows)
+--- run 3 Execution Time: 0.097 ms
+QUERY PLAN                                                                                                                                                                                            
+-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ Limit  (cost=17.71..17.75 rows=2 width=57) (actual time=0.072..0.073 rows=0 loops=1)
+   Buffers: shared hit=15
+   ->  Incremental Sort  (cost=17.71..17.75 rows=2 width=57) (actual time=0.072..0.072 rows=0 loops=1)
+         Sort Key: source_id, target_id, relation
+         Presorted Key: source_id
+         Full-sort Groups: 1  Sort Method: quicksort  Average Memory: 25kB  Peak Memory: 25kB
+         Buffers: shared hit=15
+         ->  Index Scan using links_ws_source_idx on links  (cost=0.41..17.70 rows=1 width=57) (actual time=0.043..0.044 rows=0 loops=1)
+               Index Cond: ((workspace_id = '4e620a84-a647-4152-93a5-5374dbae6787'::uuid) AND (source_id = ANY ('{dcc9eec7-1dd3-5a0f-81db-52207e53fbaf,897524e1-a877-586c-864e-9251441af195,49152a01-0c7b-57ad-903b-b91af6fff17c}'::uuid[])) AND (target_id = ANY ('{dcc9eec7-1dd3-5a0f-81db-52207e53fbaf,897524e1-a877-586c-864e-9251441af195,49152a01-0c7b-57ad-903b-b91af6fff17c}'::uuid[])))
+               Buffers: shared hit=9
+ Planning:
+   Buffers: shared hit=220
+ Planning Time: 0.947 ms
+ Execution Time: 0.097 ms
+(14 rows)
+
+## sync-changes
+SELECT i.id, i.change_seq FROM items i WHERE i.workspace_id='4e620a84-a647-4152-93a5-5374dbae6787' AND i.change_seq > 0 ORDER BY i.change_seq ASC, i.id ASC LIMIT 51
+--- run 1 Execution Time: 0.179 ms
+QUERY PLAN                                                                      
+-----------------------------------------------------------------------------------------------------------------------------------------------------
+ Limit  (cost=0.29..2.94 rows=51 width=24) (actual time=0.134..0.149 rows=51 loops=1)
+   Buffers: shared hit=17
+   ->  Index Only Scan using items_ws_change_seq_idx on items i  (cost=0.29..1607.60 rows=30897 width=24) (actual time=0.132..0.145 rows=51 loops=1)
+         Index Cond: ((workspace_id = '4e620a84-a647-4152-93a5-5374dbae6787'::uuid) AND (change_seq > 0))
+         Heap Fetches: 53
+         Buffers: shared hit=17
+ Planning:
+   Buffers: shared hit=338
+ Planning Time: 1.325 ms
+ Execution Time: 0.179 ms
+(10 rows)
+--- run 2 Execution Time: 0.101 ms
+QUERY PLAN                                                                      
+-----------------------------------------------------------------------------------------------------------------------------------------------------
+ Limit  (cost=0.29..2.94 rows=51 width=24) (actual time=0.064..0.070 rows=51 loops=1)
+   Buffers: shared hit=13
+   ->  Index Only Scan using items_ws_change_seq_idx on items i  (cost=0.29..1607.60 rows=30897 width=24) (actual time=0.063..0.066 rows=51 loops=1)
+         Index Cond: ((workspace_id = '4e620a84-a647-4152-93a5-5374dbae6787'::uuid) AND (change_seq > 0))
+         Heap Fetches: 13
+         Buffers: shared hit=13
+ Planning:
+   Buffers: shared hit=336
+ Planning Time: 1.349 ms
+ Execution Time: 0.101 ms
+(10 rows)
+--- run 3 Execution Time: 0.103 ms
+QUERY PLAN                                                                      
+-----------------------------------------------------------------------------------------------------------------------------------------------------
+ Limit  (cost=0.29..2.94 rows=51 width=24) (actual time=0.064..0.070 rows=51 loops=1)
+   Buffers: shared hit=13
+   ->  Index Only Scan using items_ws_change_seq_idx on items i  (cost=0.29..1607.60 rows=30897 width=24) (actual time=0.063..0.066 rows=51 loops=1)
+         Index Cond: ((workspace_id = '4e620a84-a647-4152-93a5-5374dbae6787'::uuid) AND (change_seq > 0))
+         Heap Fetches: 13
+         Buffers: shared hit=13
+ Planning:
+   Buffers: shared hit=336
+ Planning Time: 2.465 ms
+ Execution Time: 0.103 ms
+(10 rows)
+
+## sync-tombstones
+SELECT (payload->>'changeSeq')::bigint, payload->>'itemId' FROM outbox WHERE workspace_id='4e620a84-a647-4152-93a5-5374dbae6787' AND kind='item_purged' AND (payload->>'changeSeq')::bigint > 0 ORDER BY (payload->>'changeSeq')::bigint ASC LIMIT 51
+--- run 1 Execution Time: 0.037 ms
+QUERY PLAN                                                                                 
+----------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ Limit  (cost=19.27..19.28 rows=1 width=40) (actual time=0.019..0.020 rows=0 loops=1)
+   Buffers: shared hit=3
+   ->  Sort  (cost=19.27..19.28 rows=1 width=40) (actual time=0.018..0.019 rows=0 loops=1)
+         Sort Key: (((payload ->> 'changeSeq'::text))::bigint)
+         Sort Method: quicksort  Memory: 25kB
+         Buffers: shared hit=3
+         ->  Seq Scan on outbox  (cost=0.00..19.26 rows=1 width=40) (actual time=0.002..0.002 rows=0 loops=1)
+               Filter: ((workspace_id = '4e620a84-a647-4152-93a5-5374dbae6787'::uuid) AND (kind = 'item_purged'::text) AND (((payload ->> 'changeSeq'::text))::bigint > 0))
+ Planning:
+   Buffers: shared hit=155
+ Planning Time: 0.700 ms
+ Execution Time: 0.037 ms
+(12 rows)
+--- run 2 Execution Time: 0.038 ms
+QUERY PLAN                                                                                 
+----------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ Limit  (cost=19.27..19.28 rows=1 width=40) (actual time=0.021..0.021 rows=0 loops=1)
+   Buffers: shared hit=3
+   ->  Sort  (cost=19.27..19.28 rows=1 width=40) (actual time=0.020..0.020 rows=0 loops=1)
+         Sort Key: (((payload ->> 'changeSeq'::text))::bigint)
+         Sort Method: quicksort  Memory: 25kB
+         Buffers: shared hit=3
+         ->  Seq Scan on outbox  (cost=0.00..19.26 rows=1 width=40) (actual time=0.003..0.003 rows=0 loops=1)
+               Filter: ((workspace_id = '4e620a84-a647-4152-93a5-5374dbae6787'::uuid) AND (kind = 'item_purged'::text) AND (((payload ->> 'changeSeq'::text))::bigint > 0))
+ Planning:
+   Buffers: shared hit=155
+ Planning Time: 0.668 ms
+ Execution Time: 0.038 ms
+(12 rows)
+--- run 3 Execution Time: 0.052 ms
+QUERY PLAN                                                                                 
+----------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ Limit  (cost=19.27..19.28 rows=1 width=40) (actual time=0.031..0.032 rows=0 loops=1)
+   Buffers: shared hit=3
+   ->  Sort  (cost=19.27..19.28 rows=1 width=40) (actual time=0.030..0.030 rows=0 loops=1)
+         Sort Key: (((payload ->> 'changeSeq'::text))::bigint)
+         Sort Method: quicksort  Memory: 25kB
+         Buffers: shared hit=3
+         ->  Seq Scan on outbox  (cost=0.00..19.26 rows=1 width=40) (actual time=0.003..0.003 rows=0 loops=1)
+               Filter: ((workspace_id = '4e620a84-a647-4152-93a5-5374dbae6787'::uuid) AND (kind = 'item_purged'::text) AND (((payload ->> 'changeSeq'::text))::bigint > 0))
+ Planning:
+   Buffers: shared hit=155
+ Planning Time: 0.718 ms
+ Execution Time: 0.052 ms
+(12 rows)

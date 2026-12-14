@@ -221,6 +221,7 @@ func (s *Server) writeMetrics(w http.ResponseWriter, r *http.Request) {
 	var ms runtime.MemStats
 	runtime.ReadMemStats(&ms)
 	line("akashi_go_memstats_alloc_bytes", "Go heap bytes currently allocated.", "gauge", "", int64(ms.Alloc))
+	line("akashi_go_goroutines", "Go goroutines currently running (WP12 PERF-10 steady-state signal).", "gauge", "", int64(runtime.NumGoroutine()))
 
 	if s.pool != nil {
 		st := s.pool.Stat()
@@ -291,10 +292,10 @@ func (s *Server) auditEvent(ctx context.Context, uid, subj string, wsID *string,
 	if _, err := tx.Exec(ctx,
 		`INSERT INTO audit_events (user_id, workspace_id, action, target, result) VALUES ($1,$2,$3,$4,$5)`,
 		uid, wsVal, action, targetVal, result); err != nil {
-	s.log.Warn("audit insert failed", "action", action, "error", logging.RedactAny(err))
-	return
+		s.log.Warn("audit insert failed", "action", action, "error", logging.RedactAny(err))
+		return
 	}
 	if err := tx.Commit(ctx); err != nil {
-	s.log.Warn("audit commit failed", "action", action, "error", logging.RedactAny(err))
+		s.log.Warn("audit commit failed", "action", action, "error", logging.RedactAny(err))
 	}
 }

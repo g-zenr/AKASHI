@@ -1,0 +1,473 @@
+{
+  "label": "perf-daily-20vu",
+  "samples": [
+    {
+      "at": "2026-12-14T14:01:30.578Z",
+      "api": {
+        "memUsage": "8.25MiB / 512MiB",
+        "memPerc": "1.61%",
+        "cpuPerc": "0.00%",
+        "netIO": "3.53MB / 3.31MB",
+        "blockIO": "0B / 0B"
+      },
+      "db": {
+        "memUsage": "274.5MiB / 2GiB",
+        "memPerc": "13.41%",
+        "cpuPerc": "0.02%",
+        "netIO": "5.65MB / 90.8MB",
+        "blockIO": "156MB / 1.32GB"
+      },
+      "metrics": {
+        "goroutines": 11,
+        "allocBytes": 2347504,
+        "poolTotal": 3,
+        "poolIdle": 3,
+        "poolAcquiringWait": 183,
+        "outboxPending": 0,
+        "inflight": 1
+      }
+    },
+    {
+      "at": "2026-12-14T14:01:37.671Z",
+      "api": {
+        "memUsage": "10.86MiB / 512MiB",
+        "memPerc": "2.12%",
+        "cpuPerc": "5.81%",
+        "netIO": "14.6MB / 16.3MB",
+        "blockIO": "0B / 0B"
+      },
+      "db": {
+        "memUsage": "327.7MiB / 2GiB",
+        "memPerc": "16.00%",
+        "cpuPerc": "39.24%",
+        "netIO": "6.26MB / 102MB",
+        "blockIO": "156MB / 1.32GB"
+      },
+      "metrics": {
+        "goroutines": 31,
+        "allocBytes": 4639960,
+        "poolTotal": 10,
+        "poolIdle": 9,
+        "poolAcquiringWait": 443,
+        "outboxPending": 0,
+        "inflight": 2
+      }
+    },
+    {
+      "at": "2026-12-14T14:01:44.230Z",
+      "api": {
+        "memUsage": "11.45MiB / 512MiB",
+        "memPerc": "2.24%",
+        "cpuPerc": "6.88%",
+        "netIO": "28.1MB / 31.9MB",
+        "blockIO": "0B / 0B"
+      },
+      "db": {
+        "memUsage": "331.5MiB / 2GiB",
+        "memPerc": "16.18%",
+        "cpuPerc": "60.53%",
+        "netIO": "6.99MB / 115MB",
+        "blockIO": "156MB / 1.32GB"
+      },
+      "metrics": {
+        "goroutines": 31,
+        "allocBytes": 2526952,
+        "poolTotal": 10,
+        "poolIdle": 9,
+        "poolAcquiringWait": 720,
+        "outboxPending": 0,
+        "inflight": 2
+      }
+    },
+    {
+      "at": "2026-12-14T14:01:51.057Z",
+      "api": {
+        "memUsage": "9.703MiB / 512MiB",
+        "memPerc": "1.90%",
+        "cpuPerc": "6.13%",
+        "netIO": "40.2MB / 46.2MB",
+        "blockIO": "0B / 0B"
+      },
+      "db": {
+        "memUsage": "332.8MiB / 2GiB",
+        "memPerc": "16.25%",
+        "cpuPerc": "40.11%",
+        "netIO": "7.48MB / 125MB",
+        "blockIO": "156MB / 1.32GB"
+      },
+      "metrics": {
+        "goroutines": 31,
+        "allocBytes": 3858024,
+        "poolTotal": 10,
+        "poolIdle": 9,
+        "poolAcquiringWait": 1020,
+        "outboxPending": 0,
+        "inflight": 2
+      }
+    },
+    {
+      "at": "2026-12-14T14:01:58.682Z",
+      "api": {
+        "memUsage": "10.53MiB / 512MiB",
+        "memPerc": "2.06%",
+        "cpuPerc": "9.47%",
+        "netIO": "53.4MB / 61.5MB",
+        "blockIO": "0B / 0B"
+      },
+      "db": {
+        "memUsage": "335.5MiB / 2GiB",
+        "memPerc": "16.38%",
+        "cpuPerc": "50.02%",
+        "netIO": "8.25MB / 140MB",
+        "blockIO": "156MB / 1.32GB"
+      },
+      "metrics": {
+        "goroutines": 30,
+        "allocBytes": 4229608,
+        "poolTotal": 10,
+        "poolIdle": 10,
+        "poolAcquiringWait": 1271,
+        "outboxPending": 0,
+        "inflight": 1
+      }
+    },
+    {
+      "at": "2026-12-14T14:02:05.262Z",
+      "api": {
+        "memUsage": "10.74MiB / 512MiB",
+        "memPerc": "2.10%",
+        "cpuPerc": "6.26%",
+        "netIO": "64.5MB / 74.5MB",
+        "blockIO": "0B / 0B"
+      },
+      "db": {
+        "memUsage": "348.7MiB / 2GiB",
+        "memPerc": "17.03%",
+        "cpuPerc": "42.01%",
+        "netIO": "8.78MB / 151MB",
+        "blockIO": "156MB / 1.32GB"
+      },
+      "metrics": {
+        "goroutines": 32,
+        "allocBytes": 4257792,
+        "poolTotal": 10,
+        "poolIdle": 8,
+        "poolAcquiringWait": 1546,
+        "outboxPending": 0,
+        "inflight": 3
+      }
+    },
+    {
+      "at": "2026-12-14T14:02:12.030Z",
+      "api": {
+        "memUsage": "11.38MiB / 512MiB",
+        "memPerc": "2.22%",
+        "cpuPerc": "8.62%",
+        "netIO": "78.1MB / 90.3MB",
+        "blockIO": "0B / 0B"
+      },
+      "db": {
+        "memUsage": "353.9MiB / 2GiB",
+        "memPerc": "17.28%",
+        "cpuPerc": "58.35%",
+        "netIO": "9.5MB / 164MB",
+        "blockIO": "156MB / 1.32GB"
+      },
+      "metrics": {
+        "goroutines": 30,
+        "allocBytes": 3301496,
+        "poolTotal": 10,
+        "poolIdle": 10,
+        "poolAcquiringWait": 1818,
+        "outboxPending": 0,
+        "inflight": 1
+      }
+    },
+    {
+      "at": "2026-12-14T14:02:19.023Z",
+      "api": {
+        "memUsage": "9.895MiB / 512MiB",
+        "memPerc": "1.93%",
+        "cpuPerc": "7.45%",
+        "netIO": "89.8MB / 104MB",
+        "blockIO": "0B / 0B"
+      },
+      "db": {
+        "memUsage": "356.7MiB / 2GiB",
+        "memPerc": "17.42%",
+        "cpuPerc": "33.89%",
+        "netIO": "10.2MB / 177MB",
+        "blockIO": "156MB / 1.32GB"
+      },
+      "metrics": {
+        "goroutines": 30,
+        "allocBytes": 2870016,
+        "poolTotal": 10,
+        "poolIdle": 10,
+        "poolAcquiringWait": 2119,
+        "outboxPending": 0,
+        "inflight": 1
+      }
+    },
+    {
+      "at": "2026-12-14T14:02:26.622Z",
+      "api": {
+        "memUsage": "12.93MiB / 512MiB",
+        "memPerc": "2.52%",
+        "cpuPerc": "6.88%",
+        "netIO": "105MB / 122MB",
+        "blockIO": "0B / 0B"
+      },
+      "db": {
+        "memUsage": "361.8MiB / 2GiB",
+        "memPerc": "17.67%",
+        "cpuPerc": "59.16%",
+        "netIO": "10.8MB / 189MB",
+        "blockIO": "156MB / 1.32GB"
+      },
+      "metrics": {
+        "goroutines": 30,
+        "allocBytes": 3489456,
+        "poolTotal": 10,
+        "poolIdle": 10,
+        "poolAcquiringWait": 2427,
+        "outboxPending": 0,
+        "inflight": 1
+      }
+    },
+    {
+      "at": "2026-12-14T14:02:34.247Z",
+      "api": {
+        "memUsage": "11.86MiB / 512MiB",
+        "memPerc": "2.32%",
+        "cpuPerc": "7.34%",
+        "netIO": "119MB / 137MB",
+        "blockIO": "0B / 0B"
+      },
+      "db": {
+        "memUsage": "367.1MiB / 2GiB",
+        "memPerc": "17.92%",
+        "cpuPerc": "33.32%",
+        "netIO": "11.6MB / 204MB",
+        "blockIO": "156MB / 1.32GB"
+      },
+      "metrics": {
+        "goroutines": 30,
+        "allocBytes": 3411504,
+        "poolTotal": 10,
+        "poolIdle": 10,
+        "poolAcquiringWait": 2702,
+        "outboxPending": 0,
+        "inflight": 1
+      }
+    },
+    {
+      "at": "2026-12-14T14:02:41.090Z",
+      "api": {
+        "memUsage": "10.45MiB / 512MiB",
+        "memPerc": "2.04%",
+        "cpuPerc": "6.80%",
+        "netIO": "131MB / 153MB",
+        "blockIO": "0B / 0B"
+      },
+      "db": {
+        "memUsage": "370.8MiB / 2GiB",
+        "memPerc": "18.11%",
+        "cpuPerc": "32.22%",
+        "netIO": "12.1MB / 215MB",
+        "blockIO": "156MB / 1.32GB"
+      },
+      "metrics": {
+        "goroutines": 30,
+        "allocBytes": 5087624,
+        "poolTotal": 10,
+        "poolIdle": 10,
+        "poolAcquiringWait": 3010,
+        "outboxPending": 0,
+        "inflight": 1
+      }
+    },
+    {
+      "at": "2026-12-14T14:02:48.737Z",
+      "api": {
+        "memUsage": "10.57MiB / 512MiB",
+        "memPerc": "2.07%",
+        "cpuPerc": "5.27%",
+        "netIO": "145MB / 168MB",
+        "blockIO": "0B / 0B"
+      },
+      "db": {
+        "memUsage": "371.2MiB / 2GiB",
+        "memPerc": "18.12%",
+        "cpuPerc": "63.11%",
+        "netIO": "13MB / 231MB",
+        "blockIO": "156MB / 1.32GB"
+      },
+      "metrics": {
+        "goroutines": 30,
+        "allocBytes": 4605736,
+        "poolTotal": 10,
+        "poolIdle": 10,
+        "poolAcquiringWait": 3309,
+        "outboxPending": 0,
+        "inflight": 1
+      }
+    },
+    {
+      "at": "2026-12-14T14:02:56.240Z",
+      "api": {
+        "memUsage": "13.93MiB / 512MiB",
+        "memPerc": "2.72%",
+        "cpuPerc": "7.47%",
+        "netIO": "160MB / 186MB",
+        "blockIO": "0B / 0B"
+      },
+      "db": {
+        "memUsage": "372.3MiB / 2GiB",
+        "memPerc": "18.18%",
+        "cpuPerc": "40.67%",
+        "netIO": "13.4MB / 242MB",
+        "blockIO": "156MB / 1.32GB"
+      },
+      "metrics": {
+        "goroutines": 30,
+        "allocBytes": 5315056,
+        "poolTotal": 10,
+        "poolIdle": 10,
+        "poolAcquiringWait": 3621,
+        "outboxPending": 0,
+        "inflight": 1
+      }
+    },
+    {
+      "at": "2026-12-14T14:03:03.827Z",
+      "api": {
+        "memUsage": "11.47MiB / 512MiB",
+        "memPerc": "2.24%",
+        "cpuPerc": "8.44%",
+        "netIO": "174MB / 202MB",
+        "blockIO": "0B / 0B"
+      },
+      "db": {
+        "memUsage": "374.1MiB / 2GiB",
+        "memPerc": "18.27%",
+        "cpuPerc": "36.29%",
+        "netIO": "14.3MB / 258MB",
+        "blockIO": "156MB / 1.32GB"
+      },
+      "metrics": {
+        "goroutines": 29,
+        "allocBytes": 3779376,
+        "poolTotal": 10,
+        "poolIdle": 9,
+        "poolAcquiringWait": 3902,
+        "outboxPending": 0,
+        "inflight": 2
+      }
+    },
+    {
+      "at": "2026-12-14T14:03:11.101Z",
+      "api": {
+        "memUsage": "11.2MiB / 512MiB",
+        "memPerc": "2.19%",
+        "cpuPerc": "7.55%",
+        "netIO": "184MB / 214MB",
+        "blockIO": "0B / 0B"
+      },
+      "db": {
+        "memUsage": "374.3MiB / 2GiB",
+        "memPerc": "18.28%",
+        "cpuPerc": "54.66%",
+        "netIO": "14.8MB / 268MB",
+        "blockIO": "156MB / 1.32GB"
+      },
+      "metrics": {
+        "goroutines": 28,
+        "allocBytes": 3002936,
+        "poolTotal": 10,
+        "poolIdle": 10,
+        "poolAcquiringWait": 4163,
+        "outboxPending": 0,
+        "inflight": 1
+      }
+    },
+    {
+      "at": "2026-12-14T14:03:17.714Z",
+      "api": {
+        "memUsage": "13.25MiB / 512MiB",
+        "memPerc": "2.59%",
+        "cpuPerc": "6.89%",
+        "netIO": "200MB / 232MB",
+        "blockIO": "0B / 0B"
+      },
+      "db": {
+        "memUsage": "376MiB / 2GiB",
+        "memPerc": "18.36%",
+        "cpuPerc": "50.09%",
+        "netIO": "15.5MB / 281MB",
+        "blockIO": "156MB / 1.32GB"
+      },
+      "metrics": {
+        "goroutines": 28,
+        "allocBytes": 2981096,
+        "poolTotal": 10,
+        "poolIdle": 10,
+        "poolAcquiringWait": 4465,
+        "outboxPending": 0,
+        "inflight": 1
+      }
+    },
+    {
+      "at": "2026-12-14T14:03:25.325Z",
+      "api": {
+        "memUsage": "11.1MiB / 512MiB",
+        "memPerc": "2.17%",
+        "cpuPerc": "8.01%",
+        "netIO": "211MB / 246MB",
+        "blockIO": "0B / 0B"
+      },
+      "db": {
+        "memUsage": "376.5MiB / 2GiB",
+        "memPerc": "18.38%",
+        "cpuPerc": "63.63%",
+        "netIO": "16.1MB / 294MB",
+        "blockIO": "156MB / 1.32GB"
+      },
+      "metrics": {
+        "goroutines": 28,
+        "allocBytes": 3387688,
+        "poolTotal": 10,
+        "poolIdle": 10,
+        "poolAcquiringWait": 4744,
+        "outboxPending": 0,
+        "inflight": 1
+      }
+    },
+    {
+      "at": "2026-12-14T14:03:32.127Z",
+      "api": {
+        "memUsage": "9.789MiB / 512MiB",
+        "memPerc": "1.91%",
+        "cpuPerc": "0.00%",
+        "netIO": "222MB / 258MB",
+        "blockIO": "0B / 0B"
+      },
+      "db": {
+        "memUsage": "377.4MiB / 2GiB",
+        "memPerc": "18.43%",
+        "cpuPerc": "0.03%",
+        "netIO": "16.7MB / 305MB",
+        "blockIO": "156MB / 1.32GB"
+      },
+      "metrics": {
+        "goroutines": 28,
+        "allocBytes": 3524664,
+        "poolTotal": 10,
+        "poolIdle": 10,
+        "poolAcquiringWait": 4964,
+        "outboxPending": 0,
+        "inflight": 1
+      }
+    }
+  ]
+}
