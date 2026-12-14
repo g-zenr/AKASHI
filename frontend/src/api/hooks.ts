@@ -14,6 +14,14 @@ export const qk = {
   links: (ws: string, itemId: string) => ['links', ws, itemId] as const,
   revisions: (ws: string, itemId: string) => ['revisions', ws, itemId] as const,
   search: (ws: string, q: string, type: string, tag: string) => ['search', ws, q, type, tag] as const,
+  graph: (ws: string, root: string, depth: number, type: string, relation: string) =>
+    ['graph', ws, root, depth, type, relation] as const,
+  calendar: (ws: string, from: string, to: string) => ['calendar', ws, from, to] as const,
+  analytics: (ws: string, from: string, to: string) => ['analytics', ws, from, to] as const,
+  activity: (ws: string, type: string, from: string, to: string, cursor: string) =>
+    ['activity', ws, type, from, to, cursor] as const,
+  habitLogs: (ws: string, habitId: string, from: string, to: string) =>
+    ['habitLogs', ws, habitId, from, to] as const,
 };
 
 export function useItems(wsId: string | null, collection: Collection, params: ListParams = {}) {
@@ -23,6 +31,52 @@ export function useItems(wsId: string | null, collection: Collection, params: Li
     queryKey: qk.items(wsId ?? '', collection, stableParams),
     queryFn: () => api.listItems(wsId as string, collection, stableParams),
     enabled: Boolean(wsId),
+  });
+}
+
+export function useGraph(
+  wsId: string | null,
+  params: { root?: string; depth?: number; type?: string; relation?: string },
+) {
+  return useQuery({
+    queryKey: qk.graph(wsId ?? '', params.root ?? '', params.depth ?? 1, params.type ?? '', params.relation ?? ''),
+    queryFn: () => api.getGraph(wsId as string, params),
+    enabled: Boolean(wsId),
+  });
+}
+
+export function useCalendar(wsId: string | null, from: string, to: string) {
+  return useQuery({
+    queryKey: qk.calendar(wsId ?? '', from, to),
+    queryFn: () => api.getCalendar(wsId as string, from, to),
+    enabled: Boolean(wsId && from && to),
+  });
+}
+
+export function useAnalytics(wsId: string | null, from: string, to: string) {
+  return useQuery({
+    queryKey: qk.analytics(wsId ?? '', from, to),
+    queryFn: () => api.getAnalytics(wsId as string, from, to),
+    enabled: Boolean(wsId && from && to),
+  });
+}
+
+export function useActivity(
+  wsId: string | null,
+  params: { type?: string; from?: string; to?: string; cursor?: string },
+) {
+  return useQuery({
+    queryKey: qk.activity(wsId ?? '', params.type ?? '', params.from ?? '', params.to ?? '', params.cursor ?? ''),
+    queryFn: () => api.getActivity(wsId as string, params),
+    enabled: Boolean(wsId),
+  });
+}
+
+export function useHabitLogs(wsId: string | null, habitId: string | null, from: string, to: string) {
+  return useQuery({
+    queryKey: qk.habitLogs(wsId ?? '', habitId ?? '', from, to),
+    queryFn: () => api.getHabitLogs(wsId as string, habitId as string, from, to),
+    enabled: Boolean(wsId && habitId && from && to),
   });
 }
 

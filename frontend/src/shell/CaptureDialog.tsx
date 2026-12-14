@@ -8,7 +8,7 @@ import { Dialog } from '../components/Dialog';
 import { btnGhost, btnPrimary, inputCls, labelCls } from '../components/ui';
 import { errorMessage } from '../lib/format';
 import { useWorkspace } from '../workspace/WorkspaceContext';
-import { registryTypes, routeForItem, viewForType } from '../views/registry';
+import { capturableTypes, routeForItem, viewForType } from '../views/registry';
 
 export function CaptureDialog({
   open,
@@ -148,7 +148,7 @@ export function CaptureDialog({
           <div>
             <label htmlFor={`${uid}-type`} className={labelCls}>Save as</label>
             <select id={`${uid}-type`} className={inputCls} value={type} onChange={(e) => setType(e.target.value)}>
-              {registryTypes.map((t) => (
+              {capturableTypes.map((t) => (
                 <option key={t.type} value={t.type}>
                   {t.type === 'inbox' ? 'Inbox (classify later)' : t.singular}
                 </option>

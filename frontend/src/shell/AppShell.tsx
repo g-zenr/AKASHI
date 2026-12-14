@@ -1,17 +1,29 @@
 import {
+  Activity,
+  BookOpen,
+  Bookmark,
+  Calendar as CalendarIcon,
+  ChartColumn,
   CheckSquare,
   ChevronLeft,
   ChevronRight,
+  FileArchive,
   FileText,
   FolderKanban,
+  GraduationCap,
   Home,
   Inbox as InboxIcon,
   LogOut,
   MoreHorizontal,
+  Network,
   Plus,
+  Repeat,
+  Scale,
   Search,
   Settings as SettingsIcon,
+  Target,
   Trash2,
+  Wallet,
   type LucideIcon,
 } from 'lucide-react';
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
@@ -37,6 +49,18 @@ const SIDEBAR_NAV: NavItem[] = [
   { to: '/tasks', label: 'Tasks', icon: CheckSquare },
   { to: '/notes', label: 'Notes', icon: FileText },
   { to: '/projects', label: 'Projects', icon: FolderKanban },
+  { to: '/calendar', label: 'Calendar', icon: CalendarIcon },
+  { to: '/journal', label: 'Journal', icon: BookOpen },
+  { to: '/library/bookmarks', label: 'Bookmarks', icon: Bookmark },
+  { to: '/library/documents', label: 'Documents', icon: FileArchive },
+  { to: '/graph', label: 'Graph', icon: Network },
+  { to: '/decisions', label: 'Decisions', icon: Scale },
+  { to: '/habits', label: 'Habits', icon: Repeat },
+  { to: '/goals', label: 'Goals', icon: Target },
+  { to: '/learning', label: 'Learning', icon: GraduationCap },
+  { to: '/expenses', label: 'Expenses', icon: Wallet },
+  { to: '/analytics', label: 'Analytics', icon: ChartColumn },
+  { to: '/activity', label: 'Activity', icon: Activity },
   { to: '/search', label: 'Search', icon: Search },
   { to: '/trash', label: 'Trash', icon: Trash2 },
   { to: '/settings', label: 'Settings', icon: SettingsIcon },
@@ -178,7 +202,7 @@ export function AppShell({ children }: { children?: ReactNode }) {
           </button>
         </div>
         {switcher}
-        <nav aria-label="Main navigation">
+        <nav aria-label="Main navigation" className="min-h-0 flex-1 overflow-y-auto">
           <ul className="space-y-1">
             {SIDEBAR_NAV.map((item) => {
               const Icon = item.icon;

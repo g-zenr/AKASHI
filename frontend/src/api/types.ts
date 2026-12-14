@@ -40,6 +40,8 @@ export interface ItemInput {
   endAt?: string | null;
   startDate?: string | null;
   dueDate?: string | null;
+  amountMinor?: number | null;
+  currency?: string | null;
   pinned?: boolean;
   tags?: string[];
   archivedAt?: string | null;
@@ -294,6 +296,209 @@ export function normalizeDashboard(raw: unknown): Dashboard {
     inboxCount: num(r.inboxCount) ?? 0,
     activeProjects: list(r.activeProjects),
     pinnedNotes: list(r.pinnedNotes),
+  };
+}
+
+export interface CalendarEntry {
+  itemId: string;
+  type: 'event' | 'task' | string;
+  title: string;
+  startAt: string | null;
+  endAt: string | null;
+  startDate: string | null;
+  endDate: string | null;
+  allDay: boolean;
+  recurring: boolean;
+  occurrence: string;
+  status: string | null;
+}
+
+export function normalizeCalendar(raw: unknown): CalendarEntry[] {
+  const r = isRecord(raw) ? raw : {};
+  const arr = Array.isArray(raw) ? raw : Array.isArray(r.entries) ? r.entries : Array.isArray(r.items) ? r.items : [];
+  return arr.map((x) => {
+    const rec = isRecord(x) ? x : {};
+    const strOrNull = (v: unknown) => (typeof v === 'string' && v !== '' ? v : null);
+    return {
+      itemId: String(rec.itemId ?? rec.id ?? ''),
+      type: typeof rec.type === 'string' ? rec.type : 'event',
+      title: typeof rec.title === 'string' ? rec.title : '(untitled)',
+      startAt: strOrNull(rec.startAt),
+      endAt: strOrNull(rec.endAt),
+      startDate: strOrNull(rec.startDate),
+      endDate: strOrNull(rec.endDate),
+      allDay: rec.allDay === true,
+      recurring: rec.recurring === true,
+      occurrence: typeof rec.occurrence === 'string' ? rec.occurrence : '',
+      status: strOrNull(rec.status),
+    };
+  });
+}
+
+export interface GraphNode {
+  id: string;
+  type: string;
+  title: string;
+}
+
+export interface GraphEdge {
+  id: string;
+  source: string;
+  target: string;
+  relation: string;
+}
+
+export interface GraphData {
+  nodes: GraphNode[];
+  edges: GraphEdge[];
+  truncated: boolean;
+}
+
+export function normalizeGraph(raw: unknown): GraphData {
+  const r = isRecord(raw) ? raw : {};
+  const nodeArr = Array.isArray(r.nodes) ? r.nodes : [];
+  const edgeArr = Array.isArray(r.edges) ? r.edges : [];
+  return {
+    nodes: nodeArr.map((x) => {
+      const rec = isRecord(x) ? x : {};
+      return {
+        id: String(rec.id ?? ''),
+        type: typeof rec.type === 'string' ? rec.type : '',
+        title: typeof rec.title === 'string' ? rec.title : '(untitled)',
+      };
+    }),
+    edges: edgeArr.map((x) => {
+      const rec = isRecord(x) ? x : {};
+      return {
+        id: String(rec.id ?? `${rec.sourceId ?? ''}->${rec.targetId ?? ''}`),
+        source: String(rec.source ?? rec.sourceId ?? ''),
+        target: String(rec.target ?? rec.targetId ?? ''),
+        relation: typeof rec.relation === 'string' ? rec.relation : 'related',
+      };
+    }),
+    truncated: r.truncated === true,
+  };
+}
+
+export interface HabitLogsData {
+  logs: { date: string; state: 'done' | 'skip' }[];
+  streak: number | null;
+  longestStreak: number | null;
+}
+
+export function normalizeHabitLogs(raw: unknown): HabitLogsData {
+  const r = isRecord(raw) ? raw : {};
+  const arr = Array.isArray(raw) ? raw : Array.isArray(r.logs) ? r.logs : Array.isArray(r.items) ? r.items : [];
+  return {
+    logs: arr
+      .map((x) => {
+        const rec = isRecord(x) ? x : {};
+        return {
+          date: typeof rec.date === 'string' ? rec.date : '',
+          state: rec.state === 'skip' ? ('skip' as const) : ('done' as const),
+        };
+      })
+      .filter((l) => l.date !== ''),
+    streak: num(r.streak),
+    longestStreak: num(r.longestStreak),
+  };
+}
+
+export interface AnalyticsData {
+  range: { from: string; to: string };
+  tasks: {
+    created: number;
+    completed: number;
+    completionRate: number | null;
+    byDay: { date: string; created: number; completed: number }[];
+  };
+  journalDays: number;
+  habits: { done: number; skipped: number };
+  learningMinutes: number;
+  expenses: { currency: string; incomeMinor: number; expenseMinor: number }[];
+}
+
+export function normalizeAnalytics(raw: unknown): AnalyticsData {
+  const r = isRecord(raw) ? raw : {};
+  const range = isRecord(r.range) ? r.range : {};
+  const tasks = isRecord(r.tasks) ? r.tasks : {};
+  const byDayRaw = Array.isArray(tasks.byDay) ? tasks.byDay : [];
+  const habits = isRecord(r.habits) ? r.habits : {};
+  const expensesRaw = Array.isArray(r.expenses) ? r.expenses : [];
+  return {
+    range: {
+      from: typeof range.from === 'string' ? range.from : '',
+      to: typeof range.to === 'string' ? range.to : '',
+    },
+    tasks: {
+      created: num(tasks.created) ?? 0,
+      completed: num(tasks.completed) ?? 0,
+      completionRate: num(tasks.completionRate),
+      byDay: byDayRaw.map((x) => {
+        const rec = isRecord(x) ? x : {};
+        return {
+          date: typeof rec.date === 'string' ? rec.date : '',
+          created: num(rec.created) ?? 0,
+          completed: num(rec.completed) ?? 0,
+        };
+      }),
+    },
+    journalDays: num(r.journalDays) ?? 0,
+    habits: { done: num(habits.done) ?? 0, skipped: num(habits.skipped) ?? 0 },
+    learningMinutes: num(r.learningMinutes) ?? 0,
+    expenses: expensesRaw.map((x) => {
+      const rec = isRecord(x) ? x : {};
+      return {
+        currency: typeof rec.currency === 'string' ? rec.currency : 'PHP',
+        incomeMinor: num(rec.incomeMinor) ?? 0,
+        expenseMinor: num(rec.expenseMinor) ?? 0,
+      };
+    }),
+  };
+}
+
+export interface ActivityEntry {
+  id: string;
+  action: string;
+  itemId: string;
+  itemType: string;
+  title: string;
+  at: string | null;
+  deleted: boolean;
+}
+
+export function normalizeActivity(raw: unknown): { items: ActivityEntry[]; nextCursor: string | null } {
+  const r = isRecord(raw) ? raw : {};
+  const arr = Array.isArray(raw) ? raw : Array.isArray(r.items) ? r.items : Array.isArray(r.entries) ? r.entries : [];
+  return {
+    items: arr.map((x) => {
+      const rec = isRecord(x) ? x : {};
+      return {
+        id: String(rec.id ?? ''),
+        action: typeof rec.action === 'string' ? rec.action : '',
+        itemId: String(rec.itemId ?? ''),
+        itemType: typeof rec.itemType === 'string' ? rec.itemType : '',
+        title: typeof rec.title === 'string' ? rec.title : '',
+        at: typeof rec.at === 'string' && rec.at !== '' ? rec.at : null,
+        deleted: rec.deleted === true,
+      };
+    }),
+    nextCursor: typeof r.nextCursor === 'string' ? r.nextCursor : null,
+  };
+}
+
+export interface ImportResult {
+  imported: number;
+  skipped: number;
+  errors: string[];
+}
+
+export function normalizeImportResult(raw: unknown): ImportResult {
+  const r = isRecord(raw) ? raw : {};
+  return {
+    imported: num(r.imported) ?? 0,
+    skipped: num(r.skipped) ?? 0,
+    errors: Array.isArray(r.errors) ? r.errors.filter((e): e is string => typeof e === 'string') : [],
   };
 }
 

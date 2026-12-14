@@ -1,4 +1,4 @@
-import { useId, useState, type FormEvent } from 'react';
+import { useId, useState, type FormEvent, type ReactNode } from 'react';
 import type { Item } from '../api/types';
 import { btnPrimary, inputCls, labelCls } from './ui';
 
@@ -81,6 +81,7 @@ export function ItemForm({
   pendingLabel = 'Saving…',
   isPending = false,
   onSubmit,
+  children,
 }: {
   initialItem?: Item | null;
   defaultStatus: string;
@@ -92,6 +93,8 @@ export function ItemForm({
   pendingLabel?: string;
   isPending?: boolean;
   onSubmit: (values: ItemFormValues) => void;
+  /** Domain-specific fields rendered inside the form before the submit button. */
+  children?: ReactNode;
 }) {
   const uid = useId().replace(/:/g, '');
   const fid = (n: string) => `${uid}-${n}`;
@@ -212,6 +215,7 @@ export function ItemForm({
         <input type="checkbox" className="h-4 w-4 accent-amber-700" checked={v.pinned} onChange={(e) => set('pinned', e.target.checked)} />
         Pinned
       </label>
+      {children}
       <button type="submit" className={btnPrimary} disabled={isPending}>
         {isPending ? pendingLabel : submitLabel}
       </button>

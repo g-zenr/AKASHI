@@ -6,6 +6,7 @@ import { qk } from '../api/hooks';
 import { ConfirmDialog } from '../components/Dialog';
 import { LoadingState, PageHeader } from '../components/States';
 import { btnGhost, btnPrimary, cardCls, inputCls, labelCls } from '../components/ui';
+import { downloadBlob } from '../lib/csv';
 import { errorMessage } from '../lib/format';
 import { useTheme, type ThemePref } from '../theme/ThemeContext';
 import { useWorkspace } from '../workspace/WorkspaceContext';
@@ -37,6 +38,9 @@ export default function Settings() {
   const [tzDraft, setTzDraft] = useState<string | null>(null);
   const [confirmCache, setConfirmCache] = useState(false);
   const [confirmLogout, setConfirmLogout] = useState(false);
+  const [importFile, setImportFile] = useState<File | null>(null);
+  const [confirmImport, setConfirmImport] = useState(false);
+  const [importResult, setImportResult] = useState<string | null>(null);
 
   // workspace creation form
   const [wsName, setWsName] = useState('');
@@ -104,6 +108,38 @@ export default function Settings() {
       setWorkspaceId(created.id);
     },
     onError: (e) => setMessage(errorMessage(e)),
+  });
+
+  const exportMut = useMutation({
+    mutationFn: async () => {
+      if (!workspaceId) throw new Error('Select a workspace first.');
+      const blob = await api.exportWorkspace(workspaceId);
+      downloadBlob(blob, 'akashi-export.zip');
+    },
+    onSuccess: () => setMessage('Workspace exported. Check your downloads for akashi-export.zip.'),
+    onError: (e) => setMessage(errorMessage(e)),
+  });
+
+  const importMut = useMutation({
+    mutationFn: async () => {
+      if (!workspaceId) throw new Error('Select a workspace first.');
+      if (!importFile) throw new Error('Choose an export file first.');
+      return api.importWorkspace(workspaceId, importFile);
+    },
+    onSuccess: (result) => {
+      setImportFile(null);
+      const detail =
+        result.errors.length > 0 ? ` Errors: ${result.errors.join('; ')}` : '';
+      setImportResult(
+        result.imported > 0
+          ? `Imported ${result.imported} item${result.imported === 1 ? '' : 's'} (${result.skipped} skipped).${detail}`
+          : `Nothing new imported — ${result.skipped} item${result.skipped === 1 ? '' : 's'} already present and skipped. Importing the same export twice changes nothing.${detail}`,
+      );
+      setMessage('Import finished.');
+      invalidateMeWs();
+      void qc.invalidateQueries({ queryKey: ['items', workspaceId ?? ''] });
+    },
+    onError: (e) => setImportResult(errorMessage(e)),
   });
 
   const applyTheme = (t: ThemePref) => {
@@ -274,6 +310,47 @@ export default function Settings() {
         </ul>
       </section>
 
+      <section aria-label="Export and import" className={`${cardCls} space-y-4 p-4`}>
+        <h2 className="font-semibold">Export &amp; import</h2>
+        <p className="text-sm text-zinc-600 dark:text-zinc-300">
+          Export downloads a ZIP archive (manifest, items, links, notes, and files) for the active workspace.
+          Importing the same export twice changes nothing — already-present items are skipped.
+        </p>
+        <div className="flex flex-wrap items-end gap-2">
+          <button type="button" className={btnGhost} disabled={exportMut.isPending || !workspaceId} onClick={() => exportMut.mutate()}>
+            {exportMut.isPending ? 'Exporting…' : 'Export workspace'}
+          </button>
+          {!workspaceId ? <span className="text-xs text-zinc-500 dark:text-zinc-400">Select a workspace first.</span> : null}
+        </div>
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (importFile) setConfirmImport(true);
+          }}
+          className="flex flex-wrap items-end gap-2 border-t border-zinc-200 pt-4 dark:border-zinc-800"
+        >
+          <div className="min-w-52 flex-1">
+            <label htmlFor="import-file" className={labelCls}>Import file (.zip)</label>
+            <input
+              id="import-file"
+              type="file"
+              accept=".zip,application/zip"
+              className={inputCls}
+              onChange={(e) => {
+                setImportFile(e.target.files?.[0] ?? null);
+                setImportResult(null);
+              }}
+            />
+          </div>
+          <button type="submit" className={btnGhost} disabled={importMut.isPending || !importFile || !workspaceId}>
+            {importMut.isPending ? 'Importing…' : 'Import workspace'}
+          </button>
+        </form>
+        {importResult ? (
+          <p role="status" className="text-sm text-zinc-600 dark:text-zinc-300">{importResult}</p>
+        ) : null}
+      </section>
+
       <section aria-label="Local data" className={`${cardCls} p-4`}>
         <h2 className="mb-2 font-semibold">Local data &amp; sign-out</h2>
         <p className="text-sm text-zinc-600 dark:text-zinc-300">
@@ -296,6 +373,18 @@ export default function Settings() {
           setConfirmCache(false);
           setMessage('Local cache cleared.');
           void qc.invalidateQueries();
+        }}
+      />
+      <ConfirmDialog
+        open={confirmImport}
+        title="Import this export?"
+        message={`“${importFile?.name ?? ''}” will be imported into the active workspace. Items already present are skipped, so importing twice is safe.`}
+        confirmLabel="Import"
+        busy={importMut.isPending}
+        onCancel={() => setConfirmImport(false)}
+        onConfirm={() => {
+          setConfirmImport(false);
+          importMut.mutate();
         }}
       />
       <ConfirmDialog

@@ -27,26 +27,36 @@ export default function Trash() {
   const notesQ = useItems(workspaceId, 'notes', { trash: true, limit: 100 });
   const projectsQ = useItems(workspaceId, 'projects', { trash: true, limit: 100 });
   const inboxQ = useItems(workspaceId, 'inbox', { trash: true, limit: 100 });
-  const queries = [tasksQ, notesQ, projectsQ, inboxQ];
-  const collections: Collection[] = ['tasks', 'notes', 'projects', 'inbox'];
-  const labels = [
-    typeRegistry.task.singular,
-    typeRegistry.note.singular,
-    typeRegistry.project.singular,
-    typeRegistry.inbox.singular,
-  ];
-
-  const taskItems = tasksQ.data?.items;
-  const noteItems = notesQ.data?.items;
-  const projectItems = projectsQ.data?.items;
-  const inboxItems = inboxQ.data?.items;
+  const eventsQ = useItems(workspaceId, 'events', { trash: true, limit: 100 });
+  const journalQ = useItems(workspaceId, 'journal', { trash: true, limit: 100 });
+  const bookmarksQ = useItems(workspaceId, 'bookmarks', { trash: true, limit: 100 });
+  const documentsQ = useItems(workspaceId, 'documents', { trash: true, limit: 100 });
+  const decisionsQ = useItems(workspaceId, 'decisions', { trash: true, limit: 100 });
+  const habitsQ = useItems(workspaceId, 'habits', { trash: true, limit: 100 });
+  const goalsQ = useItems(workspaceId, 'goals', { trash: true, limit: 100 });
+  const milestonesQ = useItems(workspaceId, 'milestones', { trash: true, limit: 100 });
+  const expensesQ = useItems(workspaceId, 'expenses', { trash: true, limit: 100 });
+  const learningQ = useItems(workspaceId, 'learning', { trash: true, limit: 100 });
+  const sessionsQ = useItems(workspaceId, 'sessions', { trash: true, limit: 100 });
+  const queries = [tasksQ, notesQ, projectsQ, inboxQ, eventsQ, journalQ, bookmarksQ, documentsQ, decisionsQ, habitsQ, goalsQ, milestonesQ, expensesQ, learningQ, sessionsQ];
 
   const entries = useMemo<TrashEntry[]>(() => {
     const sources: { items: Item[] | undefined; collection: Collection; label: string }[] = [
-      { items: taskItems, collection: collections[0], label: labels[0] },
-      { items: noteItems, collection: collections[1], label: labels[1] },
-      { items: projectItems, collection: collections[2], label: labels[2] },
-      { items: inboxItems, collection: collections[3], label: labels[3] },
+      { items: tasksQ.data?.items, collection: 'tasks', label: typeRegistry.task.singular },
+      { items: notesQ.data?.items, collection: 'notes', label: typeRegistry.note.singular },
+      { items: projectsQ.data?.items, collection: 'projects', label: typeRegistry.project.singular },
+      { items: inboxQ.data?.items, collection: 'inbox', label: typeRegistry.inbox.singular },
+      { items: eventsQ.data?.items, collection: 'events', label: typeRegistry.event.singular },
+      { items: journalQ.data?.items, collection: 'journal', label: typeRegistry.journal.singular },
+      { items: bookmarksQ.data?.items, collection: 'bookmarks', label: typeRegistry.bookmark.singular },
+      { items: documentsQ.data?.items, collection: 'documents', label: typeRegistry.document.singular },
+      { items: decisionsQ.data?.items, collection: 'decisions', label: typeRegistry.decision.singular },
+      { items: habitsQ.data?.items, collection: 'habits', label: typeRegistry.habit.singular },
+      { items: goalsQ.data?.items, collection: 'goals', label: typeRegistry.goal.singular },
+      { items: milestonesQ.data?.items, collection: 'milestones', label: typeRegistry.milestone.singular },
+      { items: expensesQ.data?.items, collection: 'expenses', label: typeRegistry.expense.singular },
+      { items: learningQ.data?.items, collection: 'learning', label: typeRegistry.learning.singular },
+      { items: sessionsQ.data?.items, collection: 'sessions', label: typeRegistry.session.singular },
     ];
     const list: TrashEntry[] = [];
     for (const s of sources) {
@@ -54,8 +64,7 @@ export default function Trash() {
     }
     list.sort((a, b) => String(b.item.deletedAt ?? '').localeCompare(String(a.item.deletedAt ?? '')));
     return list;
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [taskItems, noteItems, projectItems, inboxItems]);
+  }, [tasksQ.data, notesQ.data, projectsQ.data, inboxQ.data, eventsQ.data, journalQ.data, bookmarksQ.data, documentsQ.data, decisionsQ.data, habitsQ.data, goalsQ.data, milestonesQ.data, expensesQ.data, learningQ.data, sessionsQ.data]);
 
   const anyLoading = queries.some((q) => q.isLoading);
   const anyError = queries.find((q) => q.isError);

@@ -1,7 +1,13 @@
 import {
   ApiError,
   isRecord,
+  normalizeActivity,
+  normalizeAnalytics,
+  normalizeCalendar,
   normalizeDashboard,
+  normalizeGraph,
+  normalizeHabitLogs,
+  normalizeImportResult,
   normalizeItem,
   normalizeLink,
   normalizeLinks,
@@ -10,9 +16,15 @@ import {
   normalizeRevision,
   normalizeSearch,
   normalizeWorkspace,
+  type ActivityEntry,
+  type AnalyticsData,
   type AppConfig,
+  type CalendarEntry,
   type Collection,
   type Dashboard,
+  type GraphData,
+  type HabitLogsData,
+  type ImportResult,
   type Item,
   type ItemInput,
   type Link,
@@ -368,6 +380,186 @@ class ApiClient {
 
   async dashboard(ws: string): Promise<Dashboard> {
     return this.request(this.wsPath(ws, '/dashboard'), { parse: normalizeDashboard });
+  }
+
+  private async rawFetch(
+    path: string,
+    opts: { method?: string; body?: BodyInit; contentType?: string; mutationId?: string } = {},
+  ): Promise<Response> {
+    const headers: Record<string, string> = {};
+    if (opts.contentType) headers['Content-Type'] = opts.contentType;
+    const token = await this.tokenGetter().catch(() => null);
+    if (token) headers.Authorization = `Bearer ${token}`;
+    if (opts.mutationId) headers['Idempotency-Key'] = opts.mutationId;
+    try {
+      return await fetch(path, { method: opts.method ?? 'GET', headers, body: opts.body });
+    } catch {
+      throw new ApiError({ status: 0, code: 'network', message: 'Could not reach the server. Check your connection.' });
+    }
+  }
+
+  private async rawOk(
+    path: string,
+    opts: { method?: string; body?: BodyInit; contentType?: string; mutationId?: string } = {},
+  ): Promise<Response> {
+    const res = await this.rawFetch(path, opts);
+    if (!res.ok) throw await this.parseError(res);
+    return res;
+  }
+
+  async getGraph(
+    ws: string,
+    params: { root?: string; depth?: number; type?: string; relation?: string } = {},
+  ): Promise<GraphData> {
+    const qs = new URLSearchParams();
+    if (params.root) qs.set('root', params.root);
+    if (params.depth !== undefined) qs.set('depth', String(params.depth));
+    if (params.type) qs.set('type', params.type);
+    if (params.relation) qs.set('relation', params.relation);
+    const suffix = qs.toString() ? `?${qs.toString()}` : '';
+    return this.request(this.wsPath(ws, `/graph${suffix}`), { parse: normalizeGraph });
+  }
+
+  async getCalendar(ws: string, from: string, to: string): Promise<CalendarEntry[]> {
+    const qs = new URLSearchParams({ from, to });
+    return this.request(this.wsPath(ws, `/calendar?${qs.toString()}`), { parse: normalizeCalendar });
+  }
+
+  async getAnalytics(ws: string, from: string, to: string): Promise<AnalyticsData> {
+    const qs = new URLSearchParams({ from, to });
+    return this.request(this.wsPath(ws, `/analytics?${qs.toString()}`), { parse: normalizeAnalytics });
+  }
+
+  async getActivity(
+    ws: string,
+    params: { type?: string; from?: string; to?: string; cursor?: string } = {},
+  ): Promise<{ items: ActivityEntry[]; nextCursor: string | null }> {
+    const qs = new URLSearchParams();
+    if (params.type) qs.set('type', params.type);
+    if (params.from) qs.set('from', params.from);
+    if (params.to) qs.set('to', params.to);
+    if (params.cursor) qs.set('cursor', params.cursor);
+    const suffix = qs.toString() ? `?${qs.toString()}` : '';
+    return this.request(this.wsPath(ws, `/activity${suffix}`), { parse: normalizeActivity });
+  }
+
+  async getHabitLogs(ws: string, habitId: string, from: string, to: string): Promise<HabitLogsData> {
+    const qs = new URLSearchParams({ from, to });
+    return this.request(
+      this.collPath(ws, 'habits', `/${encodeURIComponent(habitId)}/logs?${qs.toString()}`),
+      { parse: normalizeHabitLogs },
+    );
+  }
+
+  async putHabitLog(ws: string, habitId: string, date: string, state: 'done' | 'skip'): Promise<HabitLogsData> {
+    return this.request(
+      this.collPath(ws, 'habits', `/${encodeURIComponent(habitId)}/logs/${encodeURIComponent(date)}`),
+      { method: 'PUT', body: { state }, mutationId: newMutationId(), parse: normalizeHabitLogs },
+    );
+  }
+
+  async deleteHabitLog(ws: string, habitId: string, date: string): Promise<HabitLogsData> {
+    return this.request(
+      this.collPath(ws, 'habits', `/${encodeURIComponent(habitId)}/logs/${encodeURIComponent(date)}`),
+      { method: 'DELETE', mutationId: newMutationId(), parse: normalizeHabitLogs },
+    );
+  }
+
+  async uploadDocument(
+    ws: string,
+    file: File,
+    opts: { title?: string; projectId?: string } = {},
+    onProgress?: (loaded: number, total: number) => void,
+  ): Promise<Item> {
+    const token = await this.tokenGetter().catch(() => null);
+    const form = new FormData();
+    form.append('file', file);
+    if (opts.title?.trim()) form.append('title', opts.title.trim());
+    if (opts.projectId) form.append('projectId', opts.projectId);
+    const path = this.collPath(ws, 'documents');
+    return new Promise<Item>((resolve, reject) => {
+      const xhr = new XMLHttpRequest();
+      xhr.open('POST', path);
+      if (token) xhr.setRequestHeader('Authorization', `Bearer ${token}`);
+      xhr.setRequestHeader('Idempotency-Key', newMutationId());
+      xhr.upload.onprogress = (e) => {
+        if (e.lengthComputable) onProgress?.(e.loaded, e.total);
+        else onProgress?.(e.loaded, file.size);
+      };
+      xhr.onload = () => {
+        if (xhr.status >= 200 && xhr.status < 300) {
+          let raw: unknown = null;
+          try {
+            raw = JSON.parse(xhr.responseText) as unknown;
+          } catch {
+            raw = null;
+          }
+          resolve(normalizeItem(unwrap(raw)));
+          return;
+        }
+        // Rebuild the standard API error from the response body.
+        let body: unknown = null;
+        try {
+          body = JSON.parse(xhr.responseText) as unknown;
+        } catch {
+          body = null;
+        }
+        const err = isRecord(body) && isRecord(body.error) ? body.error : null;
+        reject(
+          new ApiError({
+            status: xhr.status,
+            code: err && typeof err.code === 'string' ? err.code : `http_${xhr.status}`,
+            message:
+              err && typeof err.message === 'string'
+                ? err.message
+                : xhr.status === 413
+                  ? 'That file is too large (25 MiB maximum).'
+                  : 'Upload failed.',
+          }),
+        );
+      };
+      xhr.onerror = () =>
+        reject(new ApiError({ status: 0, code: 'network', message: 'Could not reach the server. Check your connection.' }));
+      xhr.send(form);
+    });
+  }
+
+  async downloadDocumentBlob(ws: string, id: string): Promise<Blob> {
+    const res = await this.rawOk(this.collPath(ws, 'documents', `/${encodeURIComponent(id)}/download`));
+    return res.blob();
+  }
+
+  async exportExpensesCsv(
+    ws: string,
+    params: { kind?: string; category?: string; currency?: string; from?: string; to?: string } = {},
+  ): Promise<string> {
+    const qs = new URLSearchParams();
+    for (const [k, v] of Object.entries(params)) if (v) qs.set(k, v);
+    const suffix = qs.toString() ? `?${qs.toString()}` : '';
+    const res = await this.rawOk(this.collPath(ws, 'expenses', `/export.csv${suffix}`));
+    return res.text();
+  }
+
+  async exportWorkspace(ws: string): Promise<Blob> {
+    const res = await this.rawOk(this.wsPath(ws, '/exports'), {
+      method: 'POST',
+      body: JSON.stringify({}),
+      contentType: 'application/json',
+      mutationId: newMutationId(),
+    });
+    return res.blob();
+  }
+
+  async importWorkspace(ws: string, file: File): Promise<ImportResult> {
+    const form = new FormData();
+    form.append('file', file);
+    const res = await this.rawOk(this.wsPath(ws, '/imports'), {
+      method: 'POST',
+      body: form,
+      mutationId: newMutationId(),
+    });
+    const raw: unknown = await res.json().catch(() => null);
+    return normalizeImportResult(raw);
   }
 }
 

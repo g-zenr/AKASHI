@@ -1,12 +1,27 @@
-import { CheckSquare, FileText, FolderKanban, Inbox, type LucideIcon } from 'lucide-react';
+import {
+  BookOpen,
+  Bookmark,
+  Calendar,
+  CheckSquare,
+  Clock,
+  FileArchive,
+  FileText,
+  Flag,
+  FolderKanban,
+  GraduationCap,
+  Inbox,
+  Repeat,
+  Scale,
+  Target,
+  Wallet,
+  type LucideIcon,
+} from 'lucide-react';
 import type { Collection, ItemType } from '../api/types';
 
 /**
  * Per-type view registry. Shared list/form/detail components render whatever
- * type is selected here. Later modules (events, journal, bookmarks,
- * documents, decisions, habits, goals, learning, expenses, …) are added by
- * registering a new entry plus a lazy route in App.tsx — no other screen
- * needs to change. They are intentionally absent until built.
+ * type is selected here. Later modules are added by registering a new entry
+ * plus a lazy route in App.tsx — no other screen needs to change.
  */
 export interface TypeView {
   type: ItemType;
@@ -18,6 +33,8 @@ export interface TypeView {
   defaultStatus: string;
   statuses: string[];
   inNav: boolean;
+  /** Offered in quick capture. Sub-items created from a parent (milestones, sessions) are excluded. */
+  inCapture?: boolean;
 }
 
 export const typeRegistry: Record<string, TypeView> = {
@@ -65,10 +82,136 @@ export const typeRegistry: Record<string, TypeView> = {
     statuses: ['captured', 'processed'],
     inNav: true,
   },
+  event: {
+    type: 'event',
+    collection: 'events',
+    label: 'Events',
+    singular: 'Event',
+    icon: Calendar,
+    route: '/calendar',
+    defaultStatus: 'scheduled',
+    statuses: ['scheduled', 'completed', 'cancelled'],
+    inNav: false,
+    inCapture: false,
+  },
+  journal: {
+    type: 'journal',
+    collection: 'journal',
+    label: 'Journal',
+    singular: 'Journal entry',
+    icon: BookOpen,
+    route: '/journal',
+    defaultStatus: 'active',
+    statuses: ['draft', 'active'],
+    inNav: true,
+  },
+  bookmark: {
+    type: 'bookmark',
+    collection: 'bookmarks',
+    label: 'Bookmarks',
+    singular: 'Bookmark',
+    icon: Bookmark,
+    route: '/library/bookmarks',
+    defaultStatus: 'active',
+    statuses: ['active', 'archived'],
+    inNav: true,
+  },
+  document: {
+    type: 'document',
+    collection: 'documents',
+    label: 'Documents',
+    singular: 'Document',
+    icon: FileArchive,
+    route: '/library/documents',
+    defaultStatus: 'active',
+    statuses: ['active', 'archived'],
+    inNav: true,
+    inCapture: false,
+  },
+  decision: {
+    type: 'decision',
+    collection: 'decisions',
+    label: 'Decisions',
+    singular: 'Decision',
+    icon: Scale,
+    route: '/decisions',
+    defaultStatus: 'proposed',
+    statuses: ['proposed', 'accepted', 'rejected', 'superseded'],
+    inNav: true,
+  },
+  habit: {
+    type: 'habit',
+    collection: 'habits',
+    label: 'Habits',
+    singular: 'Habit',
+    icon: Repeat,
+    route: '/habits',
+    defaultStatus: 'active',
+    statuses: ['active', 'paused', 'archived'],
+    inNav: true,
+  },
+  goal: {
+    type: 'goal',
+    collection: 'goals',
+    label: 'Goals',
+    singular: 'Goal',
+    icon: Target,
+    route: '/goals',
+    defaultStatus: 'active',
+    statuses: ['active', 'paused', 'completed', 'archived'],
+    inNav: true,
+  },
+  milestone: {
+    type: 'milestone',
+    collection: 'milestones',
+    label: 'Milestones',
+    singular: 'Milestone',
+    icon: Flag,
+    route: '/goals',
+    defaultStatus: 'todo',
+    statuses: ['todo', 'done'],
+    inNav: false,
+    inCapture: false,
+  },
+  expense: {
+    type: 'expense',
+    collection: 'expenses',
+    label: 'Expenses',
+    singular: 'Expense',
+    icon: Wallet,
+    route: '/expenses',
+    defaultStatus: 'recorded',
+    statuses: ['recorded'],
+    inNav: true,
+  },
+  learning: {
+    type: 'learning',
+    collection: 'learning',
+    label: 'Learning',
+    singular: 'Learning item',
+    icon: GraduationCap,
+    route: '/learning',
+    defaultStatus: 'learning',
+    statuses: ['learning', 'paused', 'completed'],
+    inNav: true,
+  },
+  session: {
+    type: 'session',
+    collection: 'sessions',
+    label: 'Sessions',
+    singular: 'Session',
+    icon: Clock,
+    route: '/learning',
+    defaultStatus: 'completed',
+    statuses: ['completed'],
+    inNav: false,
+    inCapture: false,
+  },
 };
 
 export const registryTypes = Object.values(typeRegistry);
 export const navTypes = registryTypes.filter((t) => t.inNav);
+export const capturableTypes = registryTypes.filter((t) => t.inCapture !== false);
 
 export function viewForType(type: string): TypeView | undefined {
   return typeRegistry[type];

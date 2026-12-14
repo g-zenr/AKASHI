@@ -1,9 +1,14 @@
 import { api } from '../api/client';
+import { buildCsv } from '../lib/csv';
+import { addDaysISO, addMonthsISO, isValidISODate } from '../lib/dates';
+import { computeStreaks } from '../lib/habits';
+import { minorToDecimalString } from '../lib/money';
 import type { Item } from '../api/types';
 
 export interface MockCall {
   method: string;
   path: string;
+  search?: string;
   body: Record<string, unknown> | null;
 }
 
@@ -19,7 +24,30 @@ const COLLECTION_TYPE: Record<string, string> = {
   notes: 'note',
   projects: 'project',
   inbox: 'inbox',
+  events: 'event',
+  journal: 'journal',
+  bookmarks: 'bookmark',
+  documents: 'document',
+  decisions: 'decision',
+  habits: 'habit',
+  goals: 'goal',
+  milestones: 'milestone',
+  expenses: 'expense',
+  learning: 'learning',
+  sessions: 'session',
 };
+
+const DOCUMENT_ALLOWLIST = [
+  '.pdf',
+  '.txt',
+  '.md',
+  '.csv',
+  '.png',
+  '.jpg',
+  '.jpeg',
+  '.gif',
+  '.webp',
+];
 
 function manilaToday(): string {
   const parts = new Intl.DateTimeFormat('en-CA', {
@@ -146,11 +174,154 @@ export function installMockFetch(): MockController {
     inbox: [
       makeItem({ id: 'inbox-1', type: 'inbox', title: 'Idea: gift for Ana', body: 'Handmade notebook?', status: 'captured', createdAt: '2026-12-14T07:00:00.000Z' }),
     ],
+    events: [
+      makeItem({
+        id: 'event-1',
+        type: 'event',
+        title: 'Dentist appointment',
+        status: 'scheduled',
+        startAt: `${shiftDate(today, 1)}T02:00:00.000Z`,
+        endAt: `${shiftDate(today, 1)}T03:00:00.000Z`,
+      }),
+      makeItem({
+        id: 'event-recurring',
+        type: 'event',
+        title: 'Team standup',
+        status: 'scheduled',
+        startAt: `${today}T01:00:00.000Z`,
+        endAt: `${today}T01:30:00.000Z`,
+        data: { recurrence: { rrule: 'FREQ=WEEKLY;INTERVAL=1' } },
+      }),
+      makeItem({
+        id: 'event-allday',
+        type: 'event',
+        title: 'Public holiday',
+        status: 'scheduled',
+        startDate: today,
+        data: { endDate: today },
+      }),
+    ],
+    journal: [
+      makeItem({ id: 'journal-today', type: 'journal', title: `Journal — ${today}`, body: 'Shipped the prototype and went for a walk.', status: 'active', startDate: today }),
+      makeItem({ id: 'journal-yesterday', type: 'journal', title: `Journal — ${yesterday}`, body: 'Quiet day of reading.', status: 'active', startDate: yesterday }),
+    ],
+    bookmarks: [
+      makeItem({
+        id: 'bookmark-1',
+        type: 'bookmark',
+        title: 'Akashi architecture notes',
+        body: 'Reference article on storage.',
+        status: 'active',
+        projectId: 'proj-1',
+        tags: ['research'],
+        data: { url: 'https://example.com/akashi/architecture' },
+      }),
+      makeItem({
+        id: 'bookmark-2',
+        type: 'bookmark',
+        title: 'Example recipes',
+        body: 'Weeknight ideas.',
+        status: 'active',
+        tags: ['cooking'],
+        data: { url: 'https://example.com/recipes' },
+      }),
+    ],
+    documents: [
+      makeItem({
+        id: 'doc-1',
+        type: 'document',
+        title: 'Studio floor plan',
+        status: 'active',
+        projectId: 'proj-1',
+        data: { filename: 'floor-plan.pdf', contentType: 'application/pdf', size: 204800, sha256: 'a'.repeat(64) },
+      }),
+    ],
+    decisions: [
+      makeItem({
+        id: 'decision-1',
+        type: 'decision',
+        title: 'Choose hosting region',
+        body: 'We need low latency for the owner in Manila.',
+        status: 'accepted',
+        data: {
+          alternatives: ['Singapore', 'Frankfurt'],
+          rationale: 'Singapore is closest to the primary user.',
+          outcome: 'Singapore',
+          reviewDate: shiftDate(today, 90),
+        },
+      }),
+    ],
+    habits: [
+      makeItem({ id: 'habit-1', type: 'habit', title: 'Morning walk', body: 'Thirty minutes outside.', status: 'active', data: { frequency: 'daily' } }),
+      makeItem({ id: 'habit-2', type: 'habit', title: 'Read 20 pages', status: 'active', data: { frequency: 'daily' } }),
+    ],
+    goals: [
+      makeItem({ id: 'goal-1', type: 'goal', title: 'Run a 10k race', body: 'Regain fitness steadily.', status: 'active', dueDate: shiftDate(today, 30), data: { progress: 40 } }),
+    ],
+    milestones: [
+      makeItem({ id: 'ms-1', type: 'milestone', title: 'Run 5k without stopping', status: 'done', parentId: 'goal-1' }),
+      makeItem({ id: 'ms-2', type: 'milestone', title: 'Run the 10k race', status: 'todo', parentId: 'goal-1', dueDate: shiftDate(today, 30) }),
+    ],
+    expenses: [
+      makeItem({
+        id: 'exp-1',
+        type: 'expense',
+        title: 'Groceries',
+        status: 'recorded',
+        startDate: today,
+        amountMinor: 125050,
+        currency: 'PHP',
+        tags: ['food'],
+        data: { kind: 'expense', category: 'Food' },
+      }),
+      makeItem({
+        id: 'exp-2',
+        type: 'expense',
+        title: 'Salary',
+        status: 'recorded',
+        startDate: today,
+        amountMinor: 5000000,
+        currency: 'PHP',
+        data: { kind: 'income', category: 'Income' },
+      }),
+      makeItem({
+        id: 'exp-3',
+        type: 'expense',
+        title: 'Book store',
+        status: 'recorded',
+        startDate: today,
+        amountMinor: 2599,
+        currency: 'USD',
+        data: { kind: 'expense', category: 'Books' },
+      }),
+    ],
+    learning: [
+      makeItem({ id: 'learn-1', type: 'learning', title: 'TypeScript deep dive', body: 'Generics and narrowing.', status: 'learning', data: { kind: 'course', progress: 60 } }),
+    ],
+    sessions: [
+      makeItem({ id: 'sess-1', type: 'session', title: 'Generics workshop', status: 'completed', parentId: 'learn-1', startDate: today, data: { minutes: 45 } }),
+    ],
   };
 
   const links: Record<string, unknown>[] = [
     { id: 'link-1', workspaceId: 'ws-1', sourceId: 'note-1', targetId: 'task-today', relation: 'related', label: 'Evidence', createdAt: '2026-12-14T09:00:00.000Z' },
+    { id: 'link-2', workspaceId: 'ws-1', sourceId: 'proj-1', targetId: 'note-1', relation: 'related', label: null, createdAt: '2026-12-14T09:00:00.000Z' },
+    { id: 'link-3', workspaceId: 'ws-1', sourceId: 'decision-1', targetId: 'proj-1', relation: 'related', label: null, createdAt: '2026-12-14T09:00:00.000Z' },
+    { id: 'link-4', workspaceId: 'ws-1', sourceId: 'bookmark-1', targetId: 'proj-1', relation: 'references', label: null, createdAt: '2026-12-14T09:00:00.000Z' },
+    { id: 'link-5', workspaceId: 'ws-1', sourceId: 'goal-1', targetId: 'proj-1', relation: 'related', label: null, createdAt: '2026-12-14T09:00:00.000Z' },
   ];
+  const activities: Record<string, unknown>[] = [
+    { id: 'act-1', action: 'created', itemId: 'task-today', itemType: 'task', title: 'Write weekly review', at: '2026-12-14T09:00:00.000Z', deleted: false },
+    { id: 'act-2', action: 'updated', itemId: 'proj-1', itemType: 'project', title: 'Home studio', at: '2026-12-14T08:00:00.000Z', deleted: false },
+    { id: 'act-3', action: 'deleted', itemId: 'note-gone', itemType: 'note', title: '', at: '2026-12-13T09:00:00.000Z', deleted: true },
+  ];
+  const habitLogsStore = new Map<string, Map<string, 'done' | 'skip'>>();
+  habitLogsStore.set('habit-1', new Map([
+    [today, 'done'],
+    [yesterday, 'done'],
+  ]));
+  habitLogsStore.set('habit-2', new Map([[today, 'skip']]));
+  const importedHashes = new Set<string>();
   const revisions: Record<string, unknown>[] = [
     { id: 'rev-1', workspaceId: 'ws-1', itemId: 'note-1', version: 1, title: 'Reading notes', body: 'First draft.', data: {}, actorId: 'user-1', createdAt: '2026-12-13T09:00:00.000Z' },
   ];
@@ -177,6 +348,18 @@ export function installMockFetch(): MockController {
       data: item.data,
       actorId: 'user-1',
       createdAt: new Date().toISOString(),
+    });
+  };
+
+  const recordActivity = (action: string, item: Item) => {
+    activities.unshift({
+      id: `act-${counter++}`,
+      action,
+      itemId: item.id,
+      itemType: item.type,
+      title: action === 'deleted' ? '' : item.title,
+      at: new Date().toISOString(),
+      deleted: action === 'deleted',
     });
   };
 
@@ -207,14 +390,26 @@ export function installMockFetch(): MockController {
     const url = new URL(typeof input === 'string' ? input : input instanceof URL ? input.href : input.url, 'http://localhost');
     const method = (init?.method ?? 'GET').toUpperCase();
     let body: Record<string, unknown> | null = null;
-    if (typeof init?.body === 'string' && init.body) {
+    let formData: FormData | null = null;
+    if (typeof FormData !== 'undefined' && init?.body instanceof FormData) {
+      formData = init.body;
+      const fileVal = formData.get('file');
+      const fileRec = fileVal instanceof File ? { name: fileVal.name, size: fileVal.size, type: fileVal.type } : null;
+      const titleVal = formData.get('title');
+      const projectVal = formData.get('projectId');
+      body = {
+        ...(fileRec ? { file: fileRec } : {}),
+        ...(typeof titleVal === 'string' ? { title: titleVal } : {}),
+        ...(typeof projectVal === 'string' ? { projectId: projectVal } : {}),
+      };
+    } else if (typeof init?.body === 'string' && init.body) {
       try {
         body = JSON.parse(init.body) as Record<string, unknown>;
       } catch {
         body = null;
       }
     }
-    calls.push({ method, path: url.pathname, body });
+    calls.push({ method, path: url.pathname, search: url.search, body });
     const seg = url.pathname.split('/').filter(Boolean);
     const q = url.searchParams;
 
@@ -294,6 +489,276 @@ export function installMockFetch(): MockController {
       return jsonResponse(200, { tags: names });
     }
 
+    if (rest.length === 1 && rest[0] === 'graph' && method === 'GET') {
+      const all = Object.values(store).flatMap((items) => items.filter((i) => !i.deletedAt));
+      const typeFilter = q.get('type') ?? '';
+      const relationFilter = q.get('relation') ?? '';
+      const root = q.get('root') ?? '';
+      const depth = Math.min(3, Math.max(1, Number(q.get('depth') ?? '1') || 1));
+      let edges = links
+        .filter((l) => (relationFilter ? l.relation === relationFilter : true))
+        .map((l) => ({ id: String(l.id), source: String(l.sourceId), target: String(l.targetId), relation: String(l.relation) }));
+      let nodes = all.filter((i) => (typeFilter ? i.type === typeFilter : true));
+      if (root) {
+        const seen = new Set<string>([root]);
+        let frontier = [root];
+        for (let d = 0; d < depth; d++) {
+          const next: string[] = [];
+          for (const e of edges) {
+            for (const id of frontier) {
+              const other = e.source === id ? e.target : e.target === id ? e.source : null;
+              if (other && !seen.has(other)) {
+                seen.add(other);
+                next.push(other);
+              }
+            }
+          }
+          frontier = next;
+        }
+        nodes = nodes.filter((n) => seen.has(n.id));
+        edges = edges.filter((e) => seen.has(e.source) && seen.has(e.target));
+      } else {
+        const ids = new Set(nodes.map((n) => n.id));
+        edges = edges.filter((e) => ids.has(e.source) && ids.has(e.target));
+      }
+      const truncated = nodes.length > 200 || edges.length > 500;
+      return jsonResponse(200, {
+        nodes: nodes.slice(0, 200).map((n) => ({ id: n.id, type: n.type, title: n.title })),
+        edges: edges.slice(0, 500),
+        truncated,
+      });
+    }
+
+    if (rest.length === 1 && rest[0] === 'calendar' && method === 'GET') {
+      const from = (q.get('from') ?? today).slice(0, 10);
+      const to = (q.get('to') ?? today).slice(0, 10);
+      const entries: Record<string, unknown>[] = [];
+      const inRange = (d: string) => d >= from && d <= to;
+      for (const ev of store.events.filter((i) => !i.deletedAt)) {
+        const rec = (ev.data.recurrence ?? {}) as Record<string, unknown>;
+        const rrule = typeof rec.rrule === 'string' ? rec.rrule : '';
+        const exdates = new Set(Array.isArray(rec.exdates) ? rec.exdates.filter((x): x is string => typeof x === 'string') : []);
+        const overrides = (rec.overrides ?? {}) as Record<string, Record<string, unknown>>;
+        const freq = (/FREQ=(DAILY|WEEKLY|MONTHLY)/i.exec(rrule)?.[1] ?? '').toLowerCase();
+        const intMatch = /INTERVAL=(\d+)/i.exec(rrule);
+        const interval = intMatch ? Math.max(1, Number(intMatch[1])) : 1;
+        const timed = Boolean(ev.startAt);
+        const anchorDate = timed ? String(ev.startAt).slice(0, 10) : (ev.startDate ?? from);
+        const timePart = timed ? String(ev.startAt).slice(10) : '';
+        const durationMs = timed && ev.endAt ? new Date(ev.endAt).getTime() - new Date(ev.startAt as string).getTime() : 0;
+        const occurrences: string[] = [];
+        if (!freq) {
+          occurrences.push(anchorDate);
+        } else {
+          let cur = anchorDate;
+          for (let i = 0; i < 400 && cur <= to; i++) {
+            if (cur >= from) occurrences.push(cur);
+            if (freq === 'daily') cur = addDaysISO(cur, interval);
+            else if (freq === 'weekly') cur = addDaysISO(cur, 7 * interval);
+            else cur = addMonthsISO(cur, interval);
+          }
+        }
+        for (const occ of occurrences) {
+          if (exdates.has(occ)) continue;
+          const ov = overrides[occ] ?? {};
+          const ovTitle = typeof ov.title === 'string' ? ov.title : ev.title;
+          if (timed) {
+            const startIso = typeof ov.startAt === 'string' ? ov.startAt : `${occ}${timePart}`;
+            const endIso =
+              typeof ov.endAt === 'string'
+                ? ov.endAt
+                : new Date(new Date(startIso).getTime() + durationMs).toISOString();
+            entries.push({
+              itemId: ev.id, type: 'event', title: ovTitle, startAt: startIso, endAt: endIso,
+              allDay: false, recurring: Boolean(freq), occurrence: occ, status: ev.status,
+            });
+          } else {
+            const endDate = typeof ev.data.endDate === 'string' ? ev.data.endDate : occ;
+            entries.push({
+              itemId: ev.id, type: 'event', title: ovTitle, startDate: occ, endDate,
+              allDay: true, recurring: Boolean(freq), occurrence: occ, status: ev.status,
+            });
+          }
+        }
+      }
+      for (const t of store.tasks.filter((i) => !i.deletedAt && i.dueDate && inRange(i.dueDate))) {
+        entries.push({
+          itemId: t.id, type: 'task', title: t.title, startDate: t.dueDate, endDate: t.dueDate,
+          allDay: true, recurring: false, occurrence: t.dueDate, status: t.status,
+        });
+      }
+      entries.sort((a, b) => String(a.startAt ?? a.startDate ?? '').localeCompare(String(b.startAt ?? b.startDate ?? '')));
+      return jsonResponse(200, { entries });
+    }
+
+    if (rest.length === 1 && rest[0] === 'analytics' && method === 'GET') {
+      const from = (q.get('from') ?? today).slice(0, 10);
+      const to = (q.get('to') ?? today).slice(0, 10);
+      const days: string[] = [];
+      for (let d = from; d <= to && days.length < 366; d = addDaysISO(d, 1)) days.push(d);
+      const dateOf = (iso: string | null) => (iso ? iso.slice(0, 10) : '');
+      const tasksIn = store.tasks.filter((t) => !t.deletedAt);
+      const created = tasksIn.filter((t) => {
+        const d = dateOf(t.createdAt);
+        return d >= from && d <= to;
+      }).length;
+      const completed = tasksIn.filter((t) => {
+        const d = dateOf(t.completedAt);
+        return d >= from && d <= to;
+      }).length;
+      const byDay = days.map((date) => ({
+        date,
+        created: tasksIn.filter((t) => dateOf(t.createdAt) === date).length,
+        completed: tasksIn.filter((t) => dateOf(t.completedAt) === date).length,
+      }));
+      const journalDays = new Set(
+        store.journal.filter((j) => !j.deletedAt && j.startDate && j.startDate >= from && j.startDate <= to).map((j) => j.startDate),
+      ).size;
+      let done = 0;
+      let skipped = 0;
+      for (const m of habitLogsStore.values()) {
+        for (const [date, state] of m) {
+          if (date >= from && date <= to) {
+            if (state === 'done') done += 1;
+            else skipped += 1;
+          }
+        }
+      }
+      const learningMinutes = store.sessions
+        .filter((s) => !s.deletedAt && s.startDate && s.startDate >= from && s.startDate <= to)
+        .reduce((sum, s) => sum + (typeof s.data.minutes === 'number' ? s.data.minutes : 0), 0);
+      const expMap = new Map<string, { currency: string; incomeMinor: number; expenseMinor: number }>();
+      for (const e of store.expenses.filter((x) => !x.deletedAt)) {
+        const cur = e.currency ?? 'PHP';
+        const row = expMap.get(cur) ?? { currency: cur, incomeMinor: 0, expenseMinor: 0 };
+        if (e.data.kind === 'income') row.incomeMinor += e.amountMinor ?? 0;
+        else row.expenseMinor += e.amountMinor ?? 0;
+        expMap.set(cur, row);
+      }
+      return jsonResponse(200, {
+        range: { from, to },
+        tasks: { created, completed, completionRate: created > 0 ? completed / created : null, byDay },
+        journalDays,
+        habits: { done, skipped },
+        learningMinutes,
+        expenses: Array.from(expMap.values()),
+      });
+    }
+
+    if (rest.length === 1 && rest[0] === 'activity' && method === 'GET') {
+      const type = q.get('type') ?? '';
+      const from = q.get('from') ?? '';
+      const to = q.get('to') ?? '';
+      const cursor = q.get('cursor') ?? '';
+      let items = activities.filter((a) => {
+        if (type && a.itemType !== type) return false;
+        const day = String(a.at ?? '').slice(0, 10);
+        if (from && day < from) return false;
+        if (to && day > to) return false;
+        return true;
+      });
+      if (cursor) {
+        const idx = items.findIndex((a) => a.id === cursor);
+        if (idx >= 0) items = items.slice(idx + 1);
+      }
+      const page = items.slice(0, 50);
+      return jsonResponse(200, { items: page, nextCursor: items.length > 50 ? String(page[page.length - 1].id) : null });
+    }
+
+    if (rest[0] === 'habits' && rest[2] === 'logs') {
+      const habitId = decodeURIComponent(rest[1] ?? '');
+      const habit = findItem('habits', habitId);
+      if (!habit) return errorResponse(404, 'not_found', 'Habit not found.');
+      const logsFor = () => habitLogsStore.get(habitId) ?? new Map<string, 'done' | 'skip'>();
+      const payload = (from: string, to: string) => {
+        const m = logsFor();
+        const all = Array.from(m.entries()).map(([date, state]) => ({ date, state }));
+        all.sort((a, b) => a.date.localeCompare(b.date));
+        const { streak, longestStreak } = computeStreaks(all, today);
+        return {
+          logs: all.filter((l) => l.date >= from && l.date <= to),
+          streak,
+          longestStreak,
+        };
+      };
+      if (rest.length === 3 && method === 'GET') {
+        return jsonResponse(200, payload(q.get('from') ?? '0000-01-01', q.get('to') ?? '9999-12-31'));
+      }
+      const logDate = decodeURIComponent(rest[3] ?? '');
+      if (!isValidISODate(logDate)) return errorResponse(422, 'validation', 'Invalid log date.');
+      if (method === 'PUT') {
+        const state = body?.state === 'skip' ? 'skip' : 'done';
+        let m = habitLogsStore.get(habitId);
+        if (!m) {
+          m = new Map();
+          habitLogsStore.set(habitId, m);
+        }
+        m.set(logDate, state);
+        return jsonResponse(200, payload('0000-01-01', '9999-12-31'));
+      }
+      if (method === 'DELETE') {
+        habitLogsStore.get(habitId)?.delete(logDate);
+        return jsonResponse(200, payload('0000-01-01', '9999-12-31'));
+      }
+    }
+
+    if (rest[0] === 'documents' && rest[2] === 'download' && method === 'GET') {
+      const doc = findItem('documents', decodeURIComponent(rest[1] ?? ''));
+      if (!doc || doc.deletedAt) return errorResponse(404, 'not_found', 'Document not found.');
+      const filename = typeof doc.data.filename === 'string' ? doc.data.filename : `${doc.title || 'document'}.txt`;
+      return new Response(`Mock file contents for ${filename}\n`, {
+        status: 200,
+        headers: {
+          'Content-Type': typeof doc.data.contentType === 'string' ? doc.data.contentType : 'application/octet-stream',
+          'Content-Disposition': `attachment; filename="${filename}"`,
+        },
+      });
+    }
+
+    if (rest.length === 2 && rest[0] === 'expenses' && rest[1] === 'export.csv' && method === 'GET') {
+      const kind = q.get('kind') ?? '';
+      const category = q.get('category') ?? '';
+      const currency = q.get('currency') ?? '';
+      const from = q.get('from') ?? '';
+      const to = q.get('to') ?? '';
+      const rows = store.expenses
+        .filter((e) => !e.deletedAt)
+        .filter((e) => (!kind || e.data.kind === kind))
+        .filter((e) => (!category || e.data.category === category))
+        .filter((e) => (!currency || e.currency === currency))
+        .filter((e) => (!from || (e.startDate ?? '') >= from))
+        .filter((e) => (!to || (e.startDate ?? '') <= to))
+        .map((e) => [
+          e.startDate ?? '',
+          e.title,
+          String(e.data.kind ?? 'expense'),
+          String(e.data.category ?? ''),
+          e.currency ?? '',
+          e.amountMinor ?? 0,
+          minorToDecimalString(e.amountMinor ?? 0, e.currency ?? 'PHP'),
+          e.body ?? '',
+        ]);
+      return new Response(buildCsv(['date', 'title', 'kind', 'category', 'currency', 'amount_minor', 'amount', 'notes'], rows), {
+        status: 200,
+        headers: { 'Content-Type': 'text/csv;charset=utf-8' },
+      });
+    }
+
+    if (rest.length === 1 && rest[0] === 'exports' && method === 'POST') {
+      const blob = new Blob(['PK\x03\x04 mock export manifest.json items.json links.json\n'], { type: 'application/zip' });
+      return new Response(blob, { status: 200, headers: { 'Content-Type': 'application/zip' } });
+    }
+
+    if (rest.length === 1 && rest[0] === 'imports' && method === 'POST') {
+      const fileRec = (body?.file ?? {}) as Record<string, unknown>;
+      const key = typeof fileRec.name === 'string' ? fileRec.name : `import-${counter}`;
+      if (importedHashes.has(key)) {
+        return jsonResponse(200, { imported: 0, skipped: 1, errors: [] });
+      }
+      importedHashes.add(key);
+      return jsonResponse(200, { imported: 3, skipped: 0, errors: [] });
+    }
+
     if (rest[0] === 'links') {
       if (method === 'POST' && rest.length === 1) {
         const link = {
@@ -345,9 +810,40 @@ export function installMockFetch(): MockController {
         if (q.get('pinned') === 'true') items = items.filter((i) => i.pinned);
         const needle = (q.get('q') ?? '').toLowerCase();
         if (needle) items = items.filter((i) => `${i.title} ${i.body}`.toLowerCase().includes(needle));
+        const fromQ = q.get('from');
+        const toQ = q.get('to');
+        if (fromQ) items = items.filter((i) => String(i.startDate ?? i.dueDate ?? i.data.date ?? '') >= fromQ.slice(0, 10));
+        if (toQ) items = items.filter((i) => String(i.startDate ?? i.dueDate ?? i.data.date ?? '') <= toQ.slice(0, 10));
         return jsonResponse(200, { items, nextCursor: null });
       }
       if (method === 'POST') {
+        if (collection === 'documents' && formData) {
+          const fileVal = formData.get('file');
+          if (!(fileVal instanceof File)) return errorResponse(422, 'validation', 'Choose a file to upload.');
+          if (fileVal.size > 25 * 1024 * 1024) return errorResponse(413, 'file_too_large', 'That file is too large (25 MiB maximum).');
+          const ext = `.${fileVal.name.split('.').pop()?.toLowerCase() ?? ''}`;
+          if (!DOCUMENT_ALLOWLIST.includes(ext)) return errorResponse(422, 'file_type_not_allowed', 'That file type is not allowed.');
+          const titleVal = formData.get('title');
+          const projectVal = formData.get('projectId');
+          const doc = makeItem({
+            id: `item-${counter++}`,
+            type: 'document',
+            title: typeof titleVal === 'string' && titleVal.trim() ? titleVal.trim() : fileVal.name,
+            status: 'active',
+            projectId: typeof projectVal === 'string' && projectVal ? projectVal : null,
+            data: {
+              filename: fileVal.name,
+              contentType: fileVal.type || 'application/octet-stream',
+              size: fileVal.size,
+              sha256: 'b'.repeat(64),
+            },
+            createdAt: new Date().toISOString(),
+            updatedAt: new Date().toISOString(),
+          });
+          collItems.unshift(doc);
+          recordActivity('created', doc);
+          return jsonResponse(201, doc);
+        }
         const item: Item = makeItem({
           id: `item-${counter++}`,
           type: COLLECTION_TYPE[collection],
@@ -358,14 +854,19 @@ export function installMockFetch(): MockController {
           priority: typeof body?.priority === 'number' ? body.priority : null,
           projectId: typeof body?.projectId === 'string' ? body.projectId : null,
           parentId: typeof body?.parentId === 'string' ? body.parentId : null,
+          startAt: typeof body?.startAt === 'string' ? body.startAt : null,
+          endAt: typeof body?.endAt === 'string' ? body.endAt : null,
           startDate: typeof body?.startDate === 'string' ? body.startDate : null,
           dueDate: typeof body?.dueDate === 'string' ? body.dueDate : null,
+          amountMinor: typeof body?.amountMinor === 'number' ? body.amountMinor : null,
+          currency: typeof body?.currency === 'string' ? body.currency : null,
           pinned: body?.pinned === true,
           tags: Array.isArray(body?.tags) ? (body.tags as string[]) : [],
           createdAt: new Date().toISOString(),
           updatedAt: new Date().toISOString(),
         });
         collItems.unshift(item);
+        recordActivity('created', item);
         return jsonResponse(201, item);
       }
     }
@@ -386,13 +887,14 @@ export function installMockFetch(): MockController {
       }
       if (body?.version !== item.version) return conflict(item);
       if (collection === 'notes') snapshotRevision(item);
-      for (const key of ['title', 'body', 'status', 'priority', 'projectId', 'parentId', 'startDate', 'dueDate', 'startAt', 'endAt', 'pinned', 'tags', 'data', 'archivedAt'] as const) {
+      for (const key of ['title', 'body', 'status', 'priority', 'projectId', 'parentId', 'startDate', 'dueDate', 'startAt', 'endAt', 'amountMinor', 'currency', 'pinned', 'tags', 'data', 'archivedAt'] as const) {
         if (body && key in body) {
           (item as unknown as Record<string, unknown>)[key] = body[key];
         }
       }
       item.version += 1;
       item.updatedAt = new Date().toISOString();
+      recordActivity('updated', item);
       return jsonResponse(200, item);
     }
 
@@ -400,6 +902,7 @@ export function installMockFetch(): MockController {
       if (body?.version !== undefined && body.version !== item.version) return conflict(item);
       item.deletedAt = new Date().toISOString();
       item.version += 1;
+      recordActivity('deleted', item);
       return jsonResponse(200, item);
     }
 
@@ -407,6 +910,7 @@ export function installMockFetch(): MockController {
       if (body?.version !== undefined && body.version !== item.version) return conflict(item);
       item.deletedAt = null;
       item.version += 1;
+      recordActivity('restored', item);
       return jsonResponse(200, item);
     }
 

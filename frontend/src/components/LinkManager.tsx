@@ -4,18 +4,13 @@ import { api } from '../api/client';
 import { qk } from '../api/hooks';
 import type { Item } from '../api/types';
 import { errorMessage } from '../lib/format';
+import { viewForType } from '../views/registry';
 import { btnGhost, btnPrimary, inputCls, labelCls } from './ui';
 
 export const RELATIONS = ['related', 'references', 'depends_on', 'supersedes'] as const;
 
 export function routeForType(type: string): string {
-  switch (type) {
-    case 'task': return '/tasks';
-    case 'note': return '/notes';
-    case 'project': return '/projects';
-    case 'inbox': return '/inbox';
-    default: return '/search';
-  }
+  return viewForType(type)?.route ?? '/search';
 }
 
 export function LinkManager({
