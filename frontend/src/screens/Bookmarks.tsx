@@ -7,8 +7,8 @@ import type { Item, ItemInput } from '../api/types';
 import { ItemForm, type ItemFormValues } from '../components/ItemForm';
 import { LinkManager } from '../components/LinkManager';
 import { ConfirmDialog } from '../components/Dialog';
-import { EmptyState, ErrorState, LoadingState, NoWorkspaceState, PageHeader } from '../components/States';
-import { badgeCls, btnDanger, btnGhost, btnPrimary, cardCls, inputCls, labelCls } from '../components/ui';
+import { EmptyState, ErrorState, ListDetail, LoadingState, NoWorkspaceState, PageHeader, Toast, Toolbar, ToolbarField } from '../components/States';
+import { badgeCls, btnDanger, btnGhost, btnPrimary, cardCls, inputCls, labelCls, listCls, sectionHeadingCls } from '../components/ui';
 import { errorMessage } from '../lib/format';
 import { isSafeUrl, normalizeUrlForDuplicate, urlHost, validateSafeUrl } from '../lib/urls';
 import { useSelectedId } from '../lib/useSelectedId';
@@ -36,9 +36,6 @@ function BookmarkFields({
         placeholder="https://example.com/article"
         inputMode="url"
       />
-      <p className="mt-1 text-xs text-zinc-500 dark:text-zinc-400">
-        Only http:// and https:// links can be saved. Akashi never fetches the page for you.
-      </p>
     </div>
   );
 }
@@ -51,6 +48,7 @@ export default function Bookmarks() {
   const [showForm, setShowForm] = useState(false);
   const [selectedId, setSelectedId] = useSelectedId(params.get('open'));
   const [message, setMessage] = useState<string | null>(null);
+  const [undoItem, setUndoItem] = useState<Item | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [q, setQ] = useState('');
@@ -88,6 +86,7 @@ export default function Bookmarks() {
     },
     onSuccess: (created) => {
       if (workspaceId) invalidate(workspaceId, 'bookmarks');
+      setUndoItem(null);
       setShowForm(false);
       setDupWarning(null);
       setPending(null);
@@ -117,10 +116,24 @@ export default function Bookmarks() {
       if (!workspaceId) throw new Error('No workspace selected');
       return api.deleteItem(workspaceId, 'bookmarks', item.id, item.version);
     },
-    onSuccess: (_r, item) => {
+    onSuccess: (r, item) => {
       setConfirmDelete(false);
       setSelectedId(null);
+      setUndoItem(r);
       setMessage(`Deleted “${item.title}”. Find it in Trash to restore.`);
+      if (workspaceId) invalidate(workspaceId, 'bookmarks');
+    },
+    onError: (e) => setMessage(errorMessage(e)),
+  });
+
+  const restoreMut = useMutation({
+    mutationFn: (item: Item) => {
+      if (!workspaceId) throw new Error('No workspace selected');
+      return api.restoreItem(workspaceId, 'bookmarks', item.id, item.version);
+    },
+    onSuccess: (restored) => {
+      setUndoItem(null);
+      setMessage(`Restored “${restored.title}”.`);
       if (workspaceId) invalidate(workspaceId, 'bookmarks');
     },
     onError: (e) => setMessage(errorMessage(e)),
@@ -162,7 +175,6 @@ export default function Bookmarks() {
     <div>
       <PageHeader
         title="Bookmarks"
-        description="Saved links with tags and projects. Only http(s) URLs open, and Akashi never fetches pages automatically."
         actions={
           <button
             type="button"
@@ -178,16 +190,17 @@ export default function Bookmarks() {
           </button>
         }
       />
-      {message ? (
-        <p role="status" className="mb-4 rounded-md border border-zinc-200 bg-white px-3 py-2 text-sm dark:border-zinc-800 dark:bg-zinc-900">
-          {message}
-        </p>
-      ) : null}
+      <Toast
+        message={message}
+        onDismiss={() => { setMessage(null); setUndoItem(null); }}
+        onUndo={undoItem ? () => restoreMut.mutate(undoItem) : undefined}
+      />
 
-      <div className="mb-4 max-w-sm">
-        <label htmlFor="bookmark-search" className={labelCls}>Search bookmarks</label>
-        <input id="bookmark-search" className={inputCls} value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search title, description, or URL…" />
-      </div>
+      <Toolbar ariaLabel="Bookmark filters">
+        <ToolbarField label="Search bookmarks" htmlFor="bookmark-search">
+          <input id="bookmark-search" className={inputCls} value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search title, description, or URL…" />
+        </ToolbarField>
+      </Toolbar>
 
       {dupWarning ? (
         <div role="alert" className="mb-4 rounded-lg border border-amber-500/60 bg-amber-50 px-4 py-3 text-sm text-amber-900 dark:bg-amber-950/40 dark:text-amber-200">
@@ -207,8 +220,8 @@ export default function Bookmarks() {
       ) : null}
 
       {showForm ? (
-        <section aria-label="New bookmark" className={`${cardCls} mb-5 p-4`}>
-          <h2 className="mb-3 font-semibold">New bookmark</h2>
+        <section aria-label="New bookmark" className={`${cardCls} mb-4 max-w-[640px] p-4`}>
+          <h2 className={`${sectionHeadingCls} mb-3`}>New bookmark</h2>
           <ItemForm
             defaultStatus="unread"
             statuses={['unread', 'reading', 'saved']}
@@ -237,49 +250,45 @@ export default function Bookmarks() {
           }
         />
       ) : (
-        <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(320px,440px)]">
-          <ul className="space-y-2" aria-label="Bookmarks">
+        <ListDetail
+          hasSelection={Boolean(selected)}
+          onBack={() => setSelectedId(null)}
+          backLabel="Back to bookmarks"
+          list={
+          <ul className={`${listCls} h-full divide-y divide-zinc-200 overflow-y-auto dark:divide-zinc-800`} aria-label="Bookmarks">
             {bookmarks.map((b) => {
               const url = typeof b.data.url === 'string' ? b.data.url : '';
               const safe = isSafeUrl(url);
               return (
-                <li key={b.id} className={`${cardCls} px-3.5 py-3 ${selectedId === b.id ? 'ring-2 ring-amber-600 dark:ring-amber-500' : ''}`}>
-                  <div className="flex items-start justify-between gap-2">
-                    <button type="button" className="min-w-0 text-left" onClick={() => { setSelectedId(b.id); setUrlText(url); }}>
-                      <span className="block truncate font-medium text-zinc-900 dark:text-zinc-50">{b.title || '(untitled)'}</span>
-                    </button>
-                    {safe ? (
-                      <a
-                        href={url}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="shrink-0 text-sm font-medium text-amber-700 underline dark:text-amber-400"
-                        aria-label={`Open ${b.title || 'bookmark'} in a new tab`}
-                      >
-                        Open
-                      </a>
-                    ) : (
-                      <span className="shrink-0 text-xs font-medium text-red-600 dark:text-red-400">Unsafe link</span>
-                    )}
-                  </div>
-                  <p className="mt-0.5 truncate text-xs text-zinc-500 dark:text-zinc-400">{urlHost(url) || url}</p>
-                  <div className="mt-1.5 flex flex-wrap gap-1.5 text-xs text-zinc-500 dark:text-zinc-400">
-                    <span className={badgeCls}>{b.status ?? 'unread'}</span>
-                    {projectName(b.projectId) ? <span className={badgeCls}>{projectName(b.projectId)}</span> : null}
-                    {b.tags.map((t) => (
-                      <span key={t} className={badgeCls}>#{t}</span>
-                    ))}
-                  </div>
-                  {b.body ? <p className="mt-1 line-clamp-2 text-sm text-zinc-500 dark:text-zinc-400">{b.body}</p> : null}
+                <li key={b.id} className={`flex min-h-11 items-center gap-2 px-3 py-2 md:min-h-9 ${selectedId === b.id ? 'bg-amber-50 dark:bg-amber-950/30' : ''}`} aria-current={selectedId === b.id ? 'true' : undefined}>
+                  <button type="button" className="min-w-0 flex-1 truncate text-left text-sm font-medium text-zinc-900 dark:text-zinc-50" onClick={() => { setSelectedId(b.id); setUrlText(url); }}>
+                    {b.title || '(untitled)'}
+                  </button>
+                  <span className="max-w-28 truncate text-xs text-zinc-500 min-[640px]:max-w-40 dark:text-zinc-400">{urlHost(url) || ''}</span>
+                  {b.status && b.status !== 'unread' ? <span className={`${badgeCls} hidden sm:inline-flex`}>{b.status}</span> : null}
+                  {projectName(b.projectId) ? <span className={`${badgeCls} hidden md:inline-flex`}>{projectName(b.projectId)}</span> : null}
+                  {safe ? (
+                    <a
+                      href={url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="shrink-0 text-sm font-medium text-amber-700 underline dark:text-amber-400"
+                      aria-label={`Open ${b.title || 'bookmark'} in a new tab`}
+                    >
+                      Open
+                    </a>
+                  ) : (
+                    <span className="shrink-0 text-xs font-medium text-red-600 dark:text-red-400">Unsafe link</span>
+                  )}
                 </li>
               );
             })}
           </ul>
-
-          {selected ? (
-            <section aria-label="Bookmark details" className={`${cardCls} space-y-5 p-4`}>
+          }
+          detail={selected ? (
+            <section aria-label="Bookmark details" className={`${cardCls} space-y-4 p-4 lg:h-full lg:overflow-y-auto`}>
               <div>
-                <h2 className="font-semibold text-zinc-950 dark:text-zinc-50">{selected.title || '(untitled bookmark)'}</h2>
+                <h2 className="text-base font-semibold text-zinc-950 dark:text-zinc-50">{selected.title || '(untitled bookmark)'}</h2>
                 <p className="mt-1 truncate text-sm text-zinc-500 dark:text-zinc-400">
                   {typeof selected.data.url === 'string' ? selected.data.url : 'No URL saved'}
                 </p>
@@ -304,10 +313,8 @@ export default function Bookmarks() {
                 />
               ) : null}
             </section>
-          ) : (
-            <p className="text-sm text-zinc-500 dark:text-zinc-400">Select a bookmark to edit its title, URL, tags, or project.</p>
-          )}
-        </div>
+          ) : null}
+        />
       )}
 
       <ConfirmDialog

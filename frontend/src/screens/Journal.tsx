@@ -5,10 +5,10 @@ import { api } from '../api/client';
 import { useInvalidateItems, useItems, useUpdateCachedItem } from '../api/hooks';
 import type { Item } from '../api/types';
 import { ConfirmDialog } from '../components/Dialog';
-import { ItemList } from '../components/ItemList';
+import { ItemList, isDefaultStatus } from '../components/ItemList';
 import { LinkManager } from '../components/LinkManager';
-import { EmptyState, ErrorState, LoadingState, NoWorkspaceState, PageHeader } from '../components/States';
-import { badgeCls, btnDanger, btnPrimary, cardCls, inputCls, labelCls } from '../components/ui';
+import { EmptyState, ErrorState, ListDetail, LoadingState, NoWorkspaceState, PageHeader, Toast, Toolbar, ToolbarField } from '../components/States';
+import { badgeCls, btnDanger, btnPrimary, cardCls, inputCls, labelCls, sectionHeadingCls } from '../components/ui';
 import { isValidISODate } from '../lib/dates';
 import { errorMessage, formatDate, todayInTz } from '../lib/format';
 import { useSelectedId } from '../lib/useSelectedId';
@@ -137,6 +137,7 @@ export default function Journal() {
   const [showForm, setShowForm] = useState(false);
   const [selectedId, setSelectedId] = useSelectedId(params.get('open'));
   const [message, setMessage] = useState<string | null>(null);
+  const [undoItem, setUndoItem] = useState<Item | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [q, setQ] = useState('');
 
@@ -169,6 +170,7 @@ export default function Journal() {
     },
     onSuccess: (created) => {
       if (workspaceId) invalidate(workspaceId, 'journal');
+      setUndoItem(null);
       setShowForm(false);
       setSelectedId(created.id);
       setMessage(`Journal entry for ${created.startDate ?? ''} saved.`);
@@ -201,10 +203,24 @@ export default function Journal() {
       if (!workspaceId) throw new Error('No workspace selected');
       return api.deleteItem(workspaceId, 'journal', item.id, item.version);
     },
-    onSuccess: (_r, item) => {
+    onSuccess: (r, item) => {
       setConfirmDelete(false);
       setSelectedId(null);
+      setUndoItem(r);
       setMessage(`Deleted “${item.title}”. Find it in Trash to restore.`);
+      if (workspaceId) invalidate(workspaceId, 'journal');
+    },
+    onError: (e) => setMessage(errorMessage(e)),
+  });
+
+  const restoreMut = useMutation({
+    mutationFn: (item: Item) => {
+      if (!workspaceId) throw new Error('No workspace selected');
+      return api.restoreItem(workspaceId, 'journal', item.id, item.version);
+    },
+    onSuccess: (restored) => {
+      setUndoItem(null);
+      setMessage(`Restored “${restored.title}”.`);
       if (workspaceId) invalidate(workspaceId, 'journal');
     },
     onError: (e) => setMessage(errorMessage(e)),
@@ -216,27 +232,27 @@ export default function Journal() {
     <div>
       <PageHeader
         title="Journal"
-        description={`Daily entries by local date in ${tz}. New entries default to today (${today}).`}
         actions={
           <button type="button" className={btnPrimary} onClick={() => setShowForm((s) => !s)}>
             {showForm ? 'Close' : 'New entry'}
           </button>
         }
       />
-      {message ? (
-        <p role="status" className="mb-4 rounded-md border border-zinc-200 bg-white px-3 py-2 text-sm dark:border-zinc-800 dark:bg-zinc-900">
-          {message}
-        </p>
-      ) : null}
+      <Toast
+        message={message}
+        onDismiss={() => { setMessage(null); setUndoItem(null); }}
+        onUndo={undoItem ? () => restoreMut.mutate(undoItem) : undefined}
+      />
 
-      <div className="mb-4 max-w-sm">
-        <label htmlFor="journal-search" className={labelCls}>Search entries</label>
-        <input id="journal-search" className={inputCls} value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search title or text…" />
-      </div>
+      <Toolbar ariaLabel="Journal filters">
+        <ToolbarField label="Search entries" htmlFor="journal-search">
+          <input id="journal-search" className={inputCls} value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search title or text…" />
+        </ToolbarField>
+      </Toolbar>
 
       {showForm ? (
-        <section aria-label="New journal entry" className={`${cardCls} mb-5 p-4`}>
-          <h2 className="mb-3 font-semibold">New journal entry</h2>
+        <section aria-label="New journal entry" className={`${cardCls} mb-4 max-w-[640px] p-4`}>
+          <h2 className={`${sectionHeadingCls} mb-3`}>New journal entry</h2>
           <JournalForm
             defaultDate={today}
             submitLabel="Save entry"
@@ -261,26 +277,27 @@ export default function Journal() {
           }
         />
       ) : (
-        <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(320px,440px)]">
-          <div>
+        <ListDetail
+          hasSelection={Boolean(selected)}
+          onBack={() => setSelectedId(null)}
+          backLabel="Back to journal"
+          list={
             <ItemList
               items={entries}
               timezone="UTC"
               selectedId={selectedId}
               onSelect={(i) => setSelectedId(i.id)}
               label="Journal entries"
+              showBodyPreview
             />
-            <p className="mt-2 text-xs text-zinc-500 dark:text-zinc-400">
-              Dates are calendar dates in {tz}; UTC formatting keeps the written date unchanged.
-            </p>
-          </div>
-          {selected ? (
-            <section aria-label="Journal entry details" className={`${cardCls} space-y-5 p-4`}>
+          }
+          detail={selected ? (
+            <section aria-label="Journal entry details" className={`${cardCls} space-y-4 p-4 lg:h-full lg:overflow-y-auto`}>
               <div>
-                <h2 className="font-semibold text-zinc-950 dark:text-zinc-50">{selected.title || '(untitled entry)'}</h2>
-                <p className="mt-1 flex flex-wrap gap-1.5 text-xs text-zinc-500">
+                <h2 className="text-base font-semibold text-zinc-950 dark:text-zinc-50">{selected.title || '(untitled entry)'}</h2>
+                <p className="mt-2 flex flex-wrap gap-2 text-xs text-zinc-500">
                   <span className={badgeCls}>{selected.startDate ? formatDate(selected.startDate, 'UTC') : 'No date'}</span>
-                  <span className={badgeCls}>{selected.status ?? 'draft'}</span>
+                  {!isDefaultStatus(selected) ? <span className={badgeCls}>{selected.status ?? 'draft'}</span> : null}
                   {typeof selected.data.template === 'string' && selected.data.template !== 'none' ? (
                     <span className={badgeCls}>Template: {selected.data.template}</span>
                   ) : null}
@@ -307,10 +324,8 @@ export default function Journal() {
                 />
               ) : null}
             </section>
-          ) : (
-            <p className="text-sm text-zinc-500 dark:text-zinc-400">Select an entry to edit it or link it to a task or note.</p>
-          )}
-        </div>
+          ) : null}
+        />
       )}
 
       <ConfirmDialog

@@ -11,7 +11,7 @@ export function LogoMark({ className = 'h-9 w-9' }: { className?: string }) {
 
 export function BrandLockup({ compact = false }: { compact?: boolean }) {
   return (
-    <span className="flex items-center gap-2.5">
+    <span className="flex items-center gap-2">
       <LogoMark className={compact ? 'h-7 w-7 shrink-0' : 'h-9 w-9 shrink-0'} />
       <span className="flex flex-col leading-tight">
         <span className="text-sm font-bold tracking-[0.22em]">AKASHI</span>

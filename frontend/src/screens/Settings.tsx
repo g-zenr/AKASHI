@@ -5,8 +5,8 @@ import { useAuth, clearLocalCaches } from '../auth/AuthContext';
 import { api } from '../api/client';
 import { qk } from '../api/hooks';
 import { ConfirmDialog } from '../components/Dialog';
-import { LoadingState, PageHeader } from '../components/States';
-import { btnGhost, btnPrimary, cardCls, inputCls, labelCls } from '../components/ui';
+import { LoadingState, PageHeader, Toast } from '../components/States';
+import { btnGhost, btnPrimary, cardCls, inputCls, labelCls, sectionHeadingCls } from '../components/ui';
 import { downloadBlob } from '../lib/csv';
 import { errorMessage } from '../lib/format';
 import { useOffline } from '../offline/OfflineContext';
@@ -180,21 +180,18 @@ export default function Settings() {
   }
 
   return (
-    <div className="space-y-6">
-      <PageHeader title="Settings" description="Account, workspaces, timezone, theme, and local cache controls." />
-      {message ? (
-        <p role="status" className="rounded-md border border-zinc-200 bg-white px-3 py-2 text-sm dark:border-zinc-800 dark:bg-zinc-900">
-          {message}
-        </p>
-      ) : null}
+    <div>
+      <PageHeader title="Settings" />
+      <Toast message={message} onDismiss={() => setMessage(null)} />
       {meQuery.isError ? (
         <p role="alert" className="text-sm text-red-600 dark:text-red-400">
           Could not load your profile ({errorMessage(meQuery.error)}). Workspace and theme settings below still apply on this device.
         </p>
       ) : null}
 
+      <div className="grid items-start gap-4 lg:grid-cols-2">
       <section aria-label="Profile" className={`${cardCls} p-4`}>
-        <h2 className="mb-2 font-semibold">Profile</h2>
+        <h2 className={`${sectionHeadingCls} mb-2`}>Profile</h2>
         <p className="text-sm text-zinc-600 dark:text-zinc-300">
           Signed in as <span className="font-medium">{meQuery.data?.email ?? user?.email ?? 'account'}</span>
           {workspace ? <> · Active workspace: <span className="font-medium">{workspace.name}</span></> : null}
@@ -207,31 +204,30 @@ export default function Settings() {
       </section>
 
       <section aria-label="Appearance" className={`${cardCls} p-4`}>
-        <h2 className="mb-3 font-semibold">Theme</h2>
+        <h2 className={`${sectionHeadingCls} mb-3`}>Theme</h2>
         <fieldset>
           <legend className="sr-only">Theme preference</legend>
           <div className="flex flex-wrap gap-4">
             {(['dark', 'light', 'system'] as ThemePref[]).map((t) => (
               <label key={t} className="flex items-center gap-2 text-sm capitalize">
-                <input type="radio" name="theme" className="h-4 w-4 accent-amber-700" checked={pref === t} onChange={() => applyTheme(t)} />
+                <input type="radio" name="theme" className="h-5 w-5 accent-amber-700" checked={pref === t} onChange={() => applyTheme(t)} />
                 {t === 'dark' ? 'Dark' : t === 'light' ? 'Light' : 'System'}
               </label>
             ))}
           </div>
         </fieldset>
-        <p className="mt-2 text-xs text-zinc-500 dark:text-zinc-400">Dark is the default on first visit. Your choice is saved on this device and to your account.</p>
       </section>
 
       <section aria-label="Locale and timezone" className={`${cardCls} space-y-4 p-4`}>
-        <h2 className="font-semibold">Locale &amp; timezone</h2>
-        <form onSubmit={saveLocale} className="flex flex-wrap items-end gap-2">
+        <h2 className={sectionHeadingCls}>Locale &amp; timezone</h2>
+        <form onSubmit={saveLocale} className="flex max-w-[640px] flex-wrap items-end gap-2">
           <div className="min-w-52 flex-1">
             <label htmlFor="settings-locale" className={labelCls}>Locale</label>
             <input id="settings-locale" className={inputCls} value={effectiveLocale} onChange={(e) => setLocale(e.target.value)} placeholder="en-PH" />
           </div>
           <button type="submit" className={btnGhost} disabled={localeMut.isPending}>Save locale</button>
         </form>
-        <form onSubmit={saveTz} className="flex flex-wrap items-end gap-2">
+        <form onSubmit={saveTz} className="flex max-w-[640px] flex-wrap items-end gap-2">
           <div className="min-w-52 flex-1">
             <label htmlFor="settings-timezone" className={labelCls}>Workspace timezone</label>
             <select id="settings-timezone" className={inputCls} value={effectiveTz} onChange={(e) => setTzDraft(e.target.value)}>
@@ -242,15 +238,14 @@ export default function Settings() {
           </div>
           <button type="submit" className={btnGhost} disabled={tzMut.isPending || !workspaceId}>Save timezone</button>
         </form>
-        <p className="text-xs text-zinc-500 dark:text-zinc-400">Today, due dates, and timestamps use the active workspace timezone (default Asia/Manila).</p>
       </section>
 
       <section aria-label="Workspaces" className={`${cardCls} space-y-4 p-4`}>
-        <h2 className="font-semibold">Workspaces</h2>
+        <h2 className={sectionHeadingCls}>Workspaces</h2>
         {workspaces.length === 0 ? (
           <p className="text-sm text-zinc-500 dark:text-zinc-400">No workspaces yet. Create one below.</p>
         ) : (
-          <ul className="space-y-2">
+          <ul className="max-h-96 space-y-2 overflow-y-auto pr-1">
             {workspaces.map((w) => (
               <li key={w.id} className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-zinc-200 px-3 py-2 text-sm dark:border-zinc-800">
                 <span>
@@ -259,7 +254,7 @@ export default function Settings() {
                   {w.id === workspaceId ? <span className="ml-2 text-amber-700 dark:text-amber-400">active</span> : null}
                   {w.id === meQuery.data?.defaultWorkspaceId ? <span className="ml-2 text-zinc-500 dark:text-zinc-400">default</span> : null}
                 </span>
-                <span className="flex gap-1.5">
+                <span className="flex gap-2">
                   {w.id !== workspaceId ? (
                     <button type="button" className={btnGhost} onClick={() => setWorkspaceId(w.id)}>Switch</button>
                   ) : null}
@@ -271,7 +266,7 @@ export default function Settings() {
             ))}
           </ul>
         )}
-        <form onSubmit={createWs} className="grid gap-2 border-t border-zinc-200 pt-4 sm:grid-cols-2 dark:border-zinc-800">
+        <form onSubmit={createWs} className="grid max-w-[640px] gap-2 border-t border-zinc-200 pt-4 sm:grid-cols-2 dark:border-zinc-800">
           <div>
             <label htmlFor="ws-name" className={labelCls}>New workspace name</label>
             <input id="ws-name" className={inputCls} required value={wsName} onChange={(e) => setWsName(e.target.value)} placeholder="Personal" />
@@ -305,7 +300,7 @@ export default function Settings() {
       </section>
 
       <section aria-label="Keyboard shortcuts" className={`${cardCls} p-4`}>
-        <h2 className="mb-2 font-semibold">Keyboard shortcuts</h2>
+        <h2 className={`${sectionHeadingCls} mb-2`}>Keyboard shortcuts</h2>
         <ul className="space-y-1 text-sm text-zinc-600 dark:text-zinc-300">
           <li><kbd className="rounded border border-zinc-300 px-1 dark:border-zinc-700">Ctrl</kbd>+<kbd className="rounded border border-zinc-300 px-1 dark:border-zinc-700">K</kbd> — command palette (also Cmd+K on macOS)</li>
           <li><kbd className="rounded border border-zinc-300 px-1 dark:border-zinc-700">C</kbd> — quick capture (when not typing)</li>
@@ -315,10 +310,9 @@ export default function Settings() {
       </section>
 
       <section aria-label="Export and import" className={`${cardCls} space-y-4 p-4`}>
-        <h2 className="font-semibold">Export &amp; import</h2>
+        <h2 className={sectionHeadingCls}>Export &amp; import</h2>
         <p className="text-sm text-zinc-600 dark:text-zinc-300">
-          Export downloads a ZIP archive (manifest, items, links, notes, and files) for the active workspace.
-          Importing the same export twice changes nothing — already-present items are skipped.
+          Export downloads a ZIP of the active workspace.
         </p>
         <div className="flex flex-wrap items-end gap-2">
           <button type="button" className={btnGhost} disabled={exportMut.isPending || !workspaceId} onClick={() => exportMut.mutate()}>
@@ -356,24 +350,26 @@ export default function Settings() {
       </section>
 
       <section aria-label="Offline" className={`${cardCls} space-y-2 p-4`}>
-        <h2 className="font-semibold">Offline &amp; install</h2>
-        <p className="text-sm text-zinc-600 dark:text-zinc-300">
-          Per-workspace offline opt-in for tasks and notes, no-cache mode for shared devices, pending changes and conflict review.
-          {unsyncedCount > 0 ? ` ${unsyncedCount} unsynced or conflicted change${unsyncedCount === 1 ? '' : 's'} on this device.` : ''}
-        </p>
+        <h2 className={sectionHeadingCls}>Offline &amp; install</h2>
+        {unsyncedCount > 0 ? (
+          <p className="text-sm text-zinc-600 dark:text-zinc-300">
+            {unsyncedCount} unsynced or conflicted change{unsyncedCount === 1 ? '' : 's'} on this device.
+          </p>
+        ) : null}
         <Link to="/settings/offline" className={btnGhost}>Open offline settings</Link>
       </section>
 
       <section aria-label="Local data" className={`${cardCls} p-4`}>
-        <h2 className="mb-2 font-semibold">Local data &amp; sign-out</h2>
+        <h2 className={`${sectionHeadingCls} mb-2`}>Local data &amp; sign-out</h2>
         <p className="text-sm text-zinc-600 dark:text-zinc-300">
-          Signing out clears cached server data, offline caches and any preserved note drafts in this browser. Clearing the cache keeps you signed in but drops cached pages, offline data and drafts.
+          Clearing removes cached data on this device. Sign out also clears it.
         </p>
         <div className="mt-3 flex flex-wrap gap-2">
           <button type="button" className={btnGhost} onClick={() => setConfirmCache(true)}>Clear cached data</button>
           <button type="button" className={btnGhost} onClick={() => setConfirmLogout(true)}>Sign out</button>
         </div>
       </section>
+      </div>
 
       <ConfirmDialog
         open={confirmCache}

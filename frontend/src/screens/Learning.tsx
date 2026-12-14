@@ -6,10 +6,10 @@ import { useInvalidateItems, useItems, useUpdateCachedItem } from '../api/hooks'
 import type { Item } from '../api/types';
 import { ConfirmDialog } from '../components/Dialog';
 import { ItemForm, type ItemFormValues } from '../components/ItemForm';
-import { ItemList } from '../components/ItemList';
+import { ItemList, isDefaultStatus } from '../components/ItemList';
 import { LinkManager } from '../components/LinkManager';
-import { EmptyState, ErrorState, LoadingState, NoWorkspaceState, PageHeader } from '../components/States';
-import { badgeCls, btnDanger, btnGhost, btnPrimary, cardCls, inputCls, labelCls } from '../components/ui';
+import { EmptyState, ErrorState, ListDetail, LoadingState, NoWorkspaceState, PageHeader, Toast } from '../components/States';
+import { badgeCls, btnDanger, btnGhost, btnPrimary, cardCls, inputCls, labelCls, sectionHeadingCls } from '../components/ui';
 import { isValidISODate } from '../lib/dates';
 import { errorMessage, todayInTz } from '../lib/format';
 import { useSelectedId } from '../lib/useSelectedId';
@@ -87,6 +87,7 @@ export default function Learning() {
   const [showForm, setShowForm] = useState(false);
   const [selectedId, setSelectedId] = useSelectedId(params.get('open'));
   const [message, setMessage] = useState<string | null>(null);
+  const [undo, setUndo] = useState<{ kind: 'learning' | 'session'; item: Item } | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [sessTitle, setSessTitle] = useState('');
   const [sessDate, setSessDate] = useState(today);
@@ -187,7 +188,8 @@ export default function Learning() {
       if (!workspaceId) throw new Error('No workspace selected');
       return api.deleteItem(workspaceId, 'sessions', s.id, s.version);
     },
-    onSuccess: (_r, s) => {
+    onSuccess: (r, s) => {
+      setUndo({ kind: 'session', item: r });
       setMessage(`Session “${s.title}” deleted.`);
       refresh();
     },
@@ -199,10 +201,37 @@ export default function Learning() {
       if (!workspaceId) throw new Error('No workspace selected');
       return api.deleteItem(workspaceId, 'learning', item.id, item.version);
     },
-    onSuccess: (_r, item) => {
+    onSuccess: (r, item) => {
       setConfirmDelete(false);
       setSelectedId(null);
+      setUndo({ kind: 'learning', item: r });
       setMessage(`Deleted “${item.title}”. Find it in Trash to restore.`);
+      refresh();
+    },
+    onError: (e) => setMessage(errorMessage(e)),
+  });
+
+  const restoreLearningMut = useMutation({
+    mutationFn: (item: Item) => {
+      if (!workspaceId) throw new Error('No workspace selected');
+      return api.restoreItem(workspaceId, 'learning', item.id, item.version);
+    },
+    onSuccess: (restored) => {
+      setUndo(null);
+      setMessage(`Restored “${restored.title}”.`);
+      refresh();
+    },
+    onError: (e) => setMessage(errorMessage(e)),
+  });
+
+  const restoreSessionMut = useMutation({
+    mutationFn: (item: Item) => {
+      if (!workspaceId) throw new Error('No workspace selected');
+      return api.restoreItem(workspaceId, 'sessions', item.id, item.version);
+    },
+    onSuccess: (restored) => {
+      setUndo(null);
+      setMessage(`Restored “${restored.title}”.`);
       refresh();
     },
     onError: (e) => setMessage(errorMessage(e)),
@@ -229,22 +258,21 @@ export default function Learning() {
     <div>
       <PageHeader
         title="Learning"
-        description="Skills and resources with study sessions. Totals are exact minute counts from your sessions."
         actions={
           <button type="button" className={btnPrimary} onClick={() => setShowForm((s) => !s)}>
             {showForm ? 'Close' : 'New learning item'}
           </button>
         }
       />
-      {message ? (
-        <p role="status" className="mb-4 rounded-md border border-zinc-200 bg-white px-3 py-2 text-sm dark:border-zinc-800 dark:bg-zinc-900">
-          {message}
-        </p>
-      ) : null}
+      <Toast
+        message={message}
+        onDismiss={() => { setMessage(null); setUndo(null); }}
+        onUndo={undo ? () => (undo.kind === 'learning' ? restoreLearningMut.mutate(undo.item) : restoreSessionMut.mutate(undo.item)) : undefined}
+      />
 
       {showForm ? (
-        <section aria-label="New learning item" className={`${cardCls} mb-5 p-4`}>
-          <h2 className="mb-3 font-semibold">New learning item</h2>
+        <section aria-label="New learning item" className={`${cardCls} mb-4 max-w-[640px] p-4`}>
+          <h2 className={`${sectionHeadingCls} mb-3`}>New learning item</h2>
           <LearningEditor
             projects={projects}
             submitLabel="Create item"
@@ -269,14 +297,17 @@ export default function Learning() {
           }
         />
       ) : (
-        <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(320px,460px)]">
-          <ItemList items={items} timezone={tz} selectedId={selectedId} onSelect={(i) => setSelectedId(i.id)} label="Learning items" />
-          {selected ? (
-            <section aria-label="Learning details" className={`${cardCls} space-y-5 p-4`}>
+        <ListDetail
+          hasSelection={Boolean(selected)}
+          onBack={() => setSelectedId(null)}
+          backLabel="Back to learning"
+          list={<ItemList items={items} timezone={tz} selectedId={selectedId} onSelect={(i) => setSelectedId(i.id)} label="Learning items" />}
+          detail={selected ? (
+            <section aria-label="Learning details" className={`${cardCls} space-y-4 p-4 lg:h-full lg:overflow-y-auto`}>
               <div>
-                <h2 className="font-semibold text-zinc-950 dark:text-zinc-50">{selected.title || '(untitled item)'}</h2>
-                <div className="mt-1.5 flex flex-wrap gap-1.5 text-xs text-zinc-500">
-                  <span className={badgeCls}>{selected.status ?? 'planned'}</span>
+                <h2 className="text-base font-semibold text-zinc-950 dark:text-zinc-50">{selected.title || '(untitled item)'}</h2>
+                <div className="mt-2 flex flex-wrap gap-2 text-xs text-zinc-500">
+                  {!isDefaultStatus(selected) ? <span className={badgeCls}>{selected.status ?? 'planned'}</span> : null}
                   <span className={badgeCls}>{String(selected.data.kind ?? 'course')}</span>
                   <span className={badgeCls}>{progress}% complete</span>
                   <span className={badgeCls}>{totalMinutes} minutes studied</span>
@@ -295,13 +326,13 @@ export default function Learning() {
               </div>
 
               <section aria-label="Study sessions">
-                <h3 className="font-semibold text-zinc-900 dark:text-zinc-50">
-                  Sessions <span className="text-sm font-normal text-zinc-500">({totalMinutes} minutes total)</span>
+                <h3 className={sectionHeadingCls}>
+                  Sessions <span className="font-normal text-zinc-500">({totalMinutes} minutes total)</span>
                 </h3>
                 {sessionsQuery.isLoading ? (
                   <p className="mt-1 text-sm text-zinc-500">Loading sessions…</p>
                 ) : sessions.length ? (
-                  <ul className="mt-2 space-y-1.5">
+                  <ul className="mt-2 space-y-2">
                     {sessions.map((s) => (
                       <li key={s.id} className="flex items-center gap-2 rounded-md border border-zinc-200 px-3 py-2 text-sm dark:border-zinc-800">
                         <span className="min-w-0 flex-1">
@@ -358,10 +389,8 @@ export default function Learning() {
                 <LinkManager wsId={workspaceId} itemId={selected.id} targets={targets} heading="Linked notes & projects" onOpenItem={() => undefined} />
               ) : null}
             </section>
-          ) : (
-            <p className="text-sm text-zinc-500 dark:text-zinc-400">Select an item to log study sessions and see totals.</p>
-          )}
-        </div>
+          ) : null}
+        />
       )}
 
       <ConfirmDialog

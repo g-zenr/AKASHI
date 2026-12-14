@@ -7,6 +7,13 @@ async function section(page: Page, label: string) {
   return page.locator(`section[aria-label="${label}"]`);
 }
 
+// Below 1024px the detail pane replaces the list (DESIGN.md); go back to the
+// list before using list-row controls. No-op on wider viewports.
+async function backToList(page: Page) {
+  const back = page.getByRole('button', { name: /^Back to / }).first();
+  if (await back.isVisible().catch(() => false)) await back.click();
+}
+
 async function createTask(page: Page, title: string, opts: { dueDate?: string; projectLabel?: string; recurrence?: string } = {}) {
   await page.goto('/tasks');
   await page.getByRole('button', { name: 'New task', exact: true }).first().click();
@@ -47,7 +54,7 @@ async function createProject(page: Page, title: string) {
 test('E2E-01 owner day: capture, schedule, complete, journal, today', async ({ authed, page }) => {
   const today = todayInTz();
   const taskTitle = uniq('Day task');
-  const captureButton = page.getByRole('button', { name: 'Quick capture', exact: true }).first();
+  const captureButton = page.getByRole('button', { name: 'Quick capture', exact: true }).filter({ visible: true }).first();
   await captureButton.click();
   const dialog = page.getByRole('dialog', { name: 'Quick capture' });
   await dialog.getByLabel(/What’s on your mind\?/).fill(taskTitle);
@@ -194,6 +201,7 @@ test('E2E-03 mobile journey: capture, complete, search, no overflow', async ({ a
   await form.getByLabel('Title', { exact: true }).fill(title);
   await form.getByRole('button', { name: 'Create task' }).click();
   await expect(page.getByText(title).first()).toBeVisible();
+  await backToList(page);
   await page.getByLabel(new RegExp(`Complete ${title}`)).click();
   await expect(page.getByLabel(new RegExp(`Reopen ${title}`))).toBeChecked();
   await page.goto('/search');
@@ -310,7 +318,7 @@ test('E2E-07 calendar recurrence, occurrence exception and recurring task', asyn
   await createTask(page, taskTitle, { dueDate: today, recurrence: 'weekly' });
   const detail = await section(page, 'Task details');
   await detail.getByRole('button', { name: 'Complete task' }).click();
-  await expect(page.getByLabel(new RegExp(`Reopen ${taskTitle}`))).toBeChecked();
+  await expect(detail.getByRole('button', { name: 'Reopen task' })).toBeVisible();
   await page.reload();
   const rows = page.getByRole('button', { name: taskTitle });
   await expect(rows.first()).toBeVisible();
@@ -333,7 +341,7 @@ test('E2E-08 document lifecycle: upload, checksum download, reject, trash restor
   const detail = await section(page, 'Document details');
   await expect(detail.locator('dd').last()).toContainText(expectedSha);
   const downloadPromise = page.waitForEvent('download');
-  await page.getByRole('button', { name: `Download ${title}` }).click();
+  await detail.getByRole('button', { name: `Download ${title}` }).click();
   const download = await downloadPromise;
   const dlPath = await download.path();
   expect(readFileSync(dlPath!, 'utf8')).toContain(token);
@@ -350,8 +358,8 @@ test('E2E-08 document lifecycle: upload, checksum download, reject, trash restor
   const otherWs = await apiRequest('POST', '/api/v1/workspaces', { name: uniq('Other WS'), kind: 'personal', timezone: 'Asia/Manila', currency: 'PHP' });
   const cross = await apiRequest('GET', `/api/v1/workspaces/${otherWs.body.id}/documents/${doc.id}/download`);
   expect(cross.status).toBe(404);
-  // Trash then restore through the UI.
-  await page.getByRole('button', { name: new RegExp(`Move ${title} to trash`) }).click();
+  // Trash then restore through the UI (detail pane action; the list row has the same action).
+  await (await section(page, 'Document details')).getByRole('button', { name: new RegExp(`Move ${title} to trash`) }).click();
   await expect(page.getByText(new RegExp(`Moved “${title}” to trash`))).toBeVisible();
   await page.getByLabel(/Show trash/).check();
   await expect(page.getByRole('button', { name: new RegExp(title) }).first()).toBeVisible();
@@ -466,6 +474,7 @@ test('E2E-10 P2 daily life aggregates are deterministic', async ({ authed, page 
   // One task created and completed; one journal day.
   const taskTitle = uniq('P2 task');
   await createTask(page, taskTitle, { dueDate: today });
+  await backToList(page);
   await page.getByLabel(new RegExp(`Complete ${taskTitle}`)).click();
   await expect(page.getByLabel(new RegExp(`Reopen ${taskTitle}`))).toBeChecked({ timeout: 20_000 });
   await page.goto('/journal');

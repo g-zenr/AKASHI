@@ -4,8 +4,8 @@ import { api } from '../api/client';
 import { useInvalidateItems, useItems } from '../api/hooks';
 import type { Collection, Item } from '../api/types';
 import { ConfirmDialog } from '../components/Dialog';
-import { EmptyState, ErrorState, LoadingState, NoWorkspaceState, PageHeader } from '../components/States';
-import { btnGhost, cardCls } from '../components/ui';
+import { EmptyState, ErrorState, ListDetail, LoadingState, NoWorkspaceState, PageHeader, Toast } from '../components/States';
+import { btnGhost, listCls } from '../components/ui';
 import { errorMessage, formatDateTime } from '../lib/format';
 import { useWorkspace } from '../workspace/WorkspaceContext';
 import { typeRegistry } from '../views/registry';
@@ -98,12 +98,8 @@ export default function Trash() {
 
   return (
     <div>
-      <PageHeader title="Trash" description="Deleted tasks, notes, projects, and inbox items. Restore them, or permanently delete to purge." />
-      {message ? (
-        <p role="status" className="mb-4 rounded-md border border-zinc-200 bg-white px-3 py-2 text-sm dark:border-zinc-800 dark:bg-zinc-900">
-          {message}
-        </p>
-      ) : null}
+      <PageHeader title="Trash" />
+      <Toast message={message} onDismiss={() => setMessage(null)} />
       {anyLoading ? (
         <LoadingState label="Loading trash" />
       ) : anyError ? (
@@ -111,27 +107,33 @@ export default function Trash() {
       ) : entries.length === 0 ? (
         <EmptyState title="Trash is empty" message="Deleted items land here first so you can restore them. Nothing to clean up." />
       ) : (
-        <ul className="space-y-2">
+        <ListDetail
+          hasSelection={false}
+          onBack={() => undefined}
+          list={
+        <ul className={`${listCls} h-full divide-y divide-zinc-200 overflow-y-auto dark:divide-zinc-800`} aria-label="Trash">
           {entries.map((entry) => (
-            <li key={`${entry.collection}-${entry.item.id}`} className={`${cardCls} flex flex-wrap items-center justify-between gap-3 px-4 py-3`}>
-              <div className="min-w-0">
-                <p className="truncate font-medium text-zinc-900 dark:text-zinc-50">
-                  {entry.item.title || '(untitled)'}{' '}
-                  <span className="text-xs font-normal text-zinc-500">· {entry.typeLabel}</span>
-                </p>
-                <p className="text-xs text-zinc-500 dark:text-zinc-400">Deleted {formatDateTime(entry.item.deletedAt, tz)}</p>
-              </div>
-              <div className="flex gap-2">
+            <li key={`${entry.collection}-${entry.item.id}`} className="flex min-h-11 items-center gap-2 px-3 py-2 md:min-h-9">
+              <p className="min-w-0 flex-1 truncate text-sm font-medium text-zinc-900 dark:text-zinc-50">
+                {entry.item.title || '(untitled)'}
+              </p>
+              <span className="hidden shrink-0 text-xs text-zinc-500 md:block dark:text-zinc-400">
+                {entry.typeLabel} · Deleted {formatDateTime(entry.item.deletedAt, tz)}
+              </span>
+              <span className="flex shrink-0 gap-2">
                 <button type="button" className={btnGhost} disabled={restoreMut.isPending} onClick={() => restoreMut.mutate(entry)}>
                   Restore
                 </button>
                 <button type="button" className={btnGhost} onClick={() => setPurgeTarget(entry)}>
                   Delete permanently
                 </button>
-              </div>
+              </span>
             </li>
           ))}
         </ul>
+          }
+          detail={null}
+        />
       )}
       <ConfirmDialog
         open={Boolean(purgeTarget)}

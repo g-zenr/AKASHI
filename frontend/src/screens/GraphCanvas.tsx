@@ -60,6 +60,8 @@ export default function GraphCanvas({
                 'background-color': (node: { data: (k: string) => string }) => TYPE_COLORS[node.data('kind')] ?? '#71717a',
                 color: '#18181b',
                 'font-size': 11,
+                'text-max-width': 100 as never,
+                'text-wrap': 'ellipsis',
                 'text-valign': 'bottom',
                 'text-outline-color': '#ffffff',
                 'text-outline-width': 2,
@@ -82,7 +84,7 @@ export default function GraphCanvas({
               },
             },
           ],
-          layout: { name: 'cose', animate: false, padding: 24 },
+          layout: { name: 'cose', animate: false, padding: 64, nodeRepulsion: 20000, idealEdgeLength: 180, nodeOverlap: 40 },
         });
         cy = instance as typeof cyRef.current;
         cyRef.current = cy;
@@ -124,7 +126,7 @@ export default function GraphCanvas({
       ref={containerRef}
       role="img"
       aria-label={`Knowledge graph with ${data.nodes.length} items and ${data.edges.length} typed links. Use the item list below to navigate by keyboard.`}
-      className="h-[420px] w-full rounded-lg border border-zinc-200 bg-white dark:border-zinc-800 dark:bg-zinc-900"
+      className="h-[420px] w-full rounded-lg border border-zinc-200 bg-white lg:h-[calc(100dvh-280px)] dark:border-zinc-800 dark:bg-zinc-900"
     />
   );
 }

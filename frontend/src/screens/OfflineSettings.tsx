@@ -2,8 +2,8 @@ import { Download, RefreshCw, Wifi, WifiOff } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ConfirmDialog } from '../components/Dialog';
-import { PageHeader } from '../components/States';
-import { btnGhost, btnPrimary, cardCls } from '../components/ui';
+import { PageHeader, Toast } from '../components/States';
+import { btnGhost, btnPrimary, cardCls, sectionHeadingCls } from '../components/ui';
 import { formatDateTime } from '../lib/format';
 import { useOffline } from '../offline/OfflineContext';
 import { useWorkspace } from '../workspace/WorkspaceContext';
@@ -84,17 +84,14 @@ export default function OfflineSettings() {
   const disableWsName = workspaces.find((w) => w.id === disableWs)?.name ?? '';
 
   return (
-    <div className="space-y-6">
+    <div>
       <PageHeader
         title="Offline"
-        description="Install Akashi, cache tasks and notes for workspaces you choose, and review queued or conflicted changes."
         actions={<Link to="/settings" className={btnGhost}>Back to Settings</Link>}
       />
-      {message ? (
-        <p role="status" className="rounded-md border border-zinc-200 bg-white px-3 py-2 text-sm dark:border-zinc-800 dark:bg-zinc-900">
-          {message}
-        </p>
-      ) : null}
+      <Toast message={message} onDismiss={() => setMessage(null)} />
+
+      <div className="grid items-start gap-4 lg:grid-cols-2">
 
       <section aria-label="Sync status" className={`${cardCls} p-4`}>
         <div className="flex flex-wrap items-center justify-between gap-3">
@@ -122,14 +119,15 @@ export default function OfflineSettings() {
           <div><dt className="inline">Active workspace: </dt><dd className="inline"><strong>{workspace?.name ?? 'none'}</strong></dd></div>
           <div><dt className="inline">No-cache mode: </dt><dd className="inline"><strong>{offline.noCacheMode ? 'on' : 'off'}</strong></dd></div>
         </dl>
-        <p className="mt-3 text-xs text-zinc-500 dark:text-zinc-400">
-          Sync also runs when the app launches, when this tab regains focus, and when the connection returns.
-          {shellCached === null ? '' : shellCached ? ' The app shell is cached by the service worker; API responses are never cached.' : ' The service worker is not active in this browser, so the app shell cannot load offline yet.'}
-        </p>
+        {shellCached === false ? (
+          <p className="mt-3 text-xs text-zinc-500 dark:text-zinc-400">
+            The app cannot load offline in this browser yet.
+          </p>
+        ) : null}
       </section>
 
       <section aria-label="Install app" className={`${cardCls} space-y-3 p-4`}>
-        <h2 className="font-semibold">Installable app</h2>
+        <h2 className={sectionHeadingCls}>Installable app</h2>
         {offline.canInstall ? (
           <button type="button" className={btnPrimary} onClick={() => void offline.installApp()}>
             <Download className="mr-1.5 inline h-4 w-4" aria-hidden /> Install Akashi
@@ -143,11 +141,7 @@ export default function OfflineSettings() {
       </section>
 
       <section aria-label="Per-workspace offline opt-in" className={`${cardCls} space-y-3 p-4`}>
-        <h2 className="font-semibold">Offline for tasks and notes</h2>
-        <p className="text-sm text-zinc-600 dark:text-zinc-300">
-          Offline caching is off until you opt in per workspace. When on, tasks and notes for that workspace are
-          stored in this browser (IndexedDB), edits queue durably, and sync on reconnect. Other workspaces are untouched.
-        </p>
+        <h2 className={sectionHeadingCls}>Offline for tasks and notes</h2>
         {workspaces.length === 0 ? (
           <p className="text-sm text-zinc-500 dark:text-zinc-400">No workspaces yet.</p>
         ) : (
@@ -182,10 +176,9 @@ export default function OfflineSettings() {
       </section>
 
       <section aria-label="No-cache mode" className={`${cardCls} space-y-3 p-4`}>
-        <h2 className="font-semibold">No-cache mode (shared devices)</h2>
+        <h2 className={sectionHeadingCls}>No-cache mode (shared devices)</h2>
         <p className="text-sm text-zinc-600 dark:text-zinc-300">
-          Off by default. Turn it on for a shared or company device: no workspace content is stored in this browser,
-          queued offline changes are cleared, and starting a task or note requires a connection.
+          No workspace content is stored on this device.
         </p>
         <label className="flex items-center gap-2 text-sm text-zinc-800 dark:text-zinc-100">
           <input
@@ -199,7 +192,7 @@ export default function OfflineSettings() {
       </section>
 
       <section aria-label="Pending changes" className={`${cardCls} space-y-3 p-4`}>
-        <h2 className="font-semibold">Pending changes{workspace?.name ? ` — ${workspace.name}` : ''}</h2>
+        <h2 className={sectionHeadingCls}>Pending changes{workspace?.name ? ` — ${workspace.name}` : ''}</h2>
         {offline.queue.length === 0 ? (
           <p className="text-sm text-zinc-500 dark:text-zinc-400">Nothing queued. Offline edits will appear here until they sync.</p>
         ) : (
@@ -220,10 +213,7 @@ export default function OfflineSettings() {
       </section>
 
       <section aria-label="Conflicts" className={`${cardCls} space-y-3 p-4`}>
-        <h2 className="font-semibold">Conflicts{workspace?.name ? ` — ${workspace.name}` : ''}</h2>
-        <p className="text-sm text-zinc-600 dark:text-zinc-300">
-          When the same item changed elsewhere, both versions are kept here. Nothing is overwritten until you choose.
-        </p>
+        <h2 className={sectionHeadingCls}>Conflicts{workspace?.name ? ` — ${workspace.name}` : ''}</h2>
         {offline.conflictList.length === 0 ? (
           <p className="text-sm text-zinc-500 dark:text-zinc-400">No conflicts. Edited-elsewhere items will appear here for review.</p>
         ) : (
@@ -266,7 +256,7 @@ export default function OfflineSettings() {
       </section>
 
       <section aria-label="Clear local offline data" className={`${cardCls} space-y-3 p-4`}>
-        <h2 className="font-semibold">Clear local offline data</h2>
+        <h2 className={sectionHeadingCls}>Clear local offline data</h2>
         <p className="text-sm text-zinc-600 dark:text-zinc-300">
           Removes cached tasks/notes, queued changes, conflicts and sync cursors from this browser.
           {unsynced > 0 ? ` Warning: ${unsynced} unsynced or conflicted change${unsynced === 1 ? '' : 's'} will be lost.` : ''}
@@ -275,6 +265,7 @@ export default function OfflineSettings() {
           Clear cached offline data
         </button>
       </section>
+      </div>
 
       <ConfirmDialog
         open={Boolean(disableWs)}

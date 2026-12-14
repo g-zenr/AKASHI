@@ -8,8 +8,8 @@ import { ConfirmDialog } from '../components/Dialog';
 import { ItemForm, type ItemFormValues } from '../components/ItemForm';
 import { ItemList } from '../components/ItemList';
 import { LinkManager } from '../components/LinkManager';
-import { EmptyState, ErrorState, LoadingState, NoWorkspaceState, PageHeader, VersionConflictBanner } from '../components/States';
-import { btnDanger, btnGhost, btnPrimary, cardCls, inputCls, labelCls } from '../components/ui';
+import { EmptyState, ErrorState, ListDetail, LoadingState, NoWorkspaceState, PageHeader, Toast, Toolbar, ToolbarField, VersionConflictBanner } from '../components/States';
+import { btnDanger, btnGhost, btnPrimary, cardCls, inputCls, labelCls, sectionHeadingCls } from '../components/ui';
 import { errorMessage, formatDateTime } from '../lib/format';
 import { useSelectedId } from '../lib/useSelectedId';
 import { submitItemMutation } from '../offline/client';
@@ -76,7 +76,7 @@ function NoteDetail({
   timezone: string;
   targets: Item[];
   onUpdated: (item: Item) => void;
-  onDeleted: () => void;
+  onDeleted: (item: Item) => void;
   onOpenItem: (item: Item) => void;
 }) {
   const qc = useQueryClient();
@@ -251,7 +251,7 @@ function NoteDetail({
         workspaceId: wsId, collection: 'notes', type: 'note', op: 'delete', id: note.id,
         baseVersion: versionRef.current, baseItem: { ...note, version: versionRef.current }, patch: {},
       }),
-    onSuccess: () => onDeleted(),
+    onSuccess: (result) => onDeleted(result.item),
     onError: (e) => setMessage(errorMessage(e)),
   });
 
@@ -289,7 +289,7 @@ function NoteDetail({
               : 'All changes saved';
 
   return (
-    <section aria-label="Note details" className="space-y-5">
+    <section aria-label="Note details" className="space-y-4">
       <div>
         <label htmlFor="note-title" className={labelCls}>Title</label>
         <input
@@ -299,7 +299,7 @@ function NoteDetail({
           onChange={(e) => onTitleChange(e.target.value)}
           placeholder="Note title"
         />
-        <p role="status" className="mt-1.5 text-xs text-zinc-500 dark:text-zinc-400">{statusText}</p>
+        <p role="status" className="mt-2 text-xs text-zinc-500 dark:text-zinc-400">{statusText}</p>
         {error ? (
           <p role="alert" className="mt-1 text-sm text-red-600 dark:text-red-400">{error}</p>
         ) : null}
@@ -334,7 +334,6 @@ function NoteDetail({
         <Suspense fallback={<p className="text-sm text-zinc-500">Loading editor…</p>}>
           <NoteEditor key={editorKey} content={content} onChange={onEditorChange} ariaLabel="Note body" />
         </Suspense>
-        <p className="mt-1 text-xs text-zinc-500 dark:text-zinc-400">Autosaves as you type. If the note changed elsewhere, your draft is preserved instead of being overwritten.</p>
       </div>
 
       <div className="flex flex-wrap items-center gap-2">
@@ -362,15 +361,15 @@ function NoteDetail({
       <LinkManager wsId={wsId} itemId={note.id} targets={targets} heading="Links and backlinks" onOpenItem={onOpenItem} />
 
       <section aria-label="Revision history">
-        <h3 className="font-semibold text-zinc-900 dark:text-zinc-50">Revisions</h3>
+        <h3 className={sectionHeadingCls}>Revisions</h3>
         {revisionsQuery.isLoading ? (
           <p className="mt-1 text-sm text-zinc-500">Loading revisions…</p>
         ) : revisionsQuery.isError ? (
           <p role="alert" className="mt-1 text-sm text-red-600 dark:text-red-400">{errorMessage(revisionsQuery.error)}</p>
         ) : (revisionsQuery.data?.length ?? 0) === 0 ? (
-          <p className="mt-1 text-sm text-zinc-500 dark:text-zinc-400">No revisions yet. Editing this note creates revision history on the server.</p>
+          <p className="mt-1 text-sm text-zinc-500 dark:text-zinc-400">No revisions yet.</p>
         ) : (
-          <ul className="mt-2 space-y-1.5">
+          <ul className="mt-2 space-y-2">
             {(revisionsQuery.data ?? []).map((r) => (
               <li key={r.id} className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-zinc-200 px-3 py-2 text-sm dark:border-zinc-800">
                 <span>
@@ -423,6 +422,7 @@ export default function Notes() {
   const [showForm, setShowForm] = useState(false);
   const [selectedId, setSelectedId] = useSelectedId(params.get('open'));
   const [message, setMessage] = useState<string | null>(null);
+  const [undoItem, setUndoItem] = useState<Item | null>(null);
 
   useEffect(() => {
     const t = window.setTimeout(() => setQ(qInput.trim()), 300);
@@ -486,39 +486,56 @@ export default function Notes() {
       .catch((e: unknown) => setMessage(errorMessage(e)));
   };
 
+  const restoreMut = useMutation({
+    mutationFn: (item: Item) => {
+      if (!workspaceId) throw new Error('No workspace selected');
+      return submitItemMutation({
+        workspaceId, collection: 'notes', type: 'note', op: 'restore', id: item.id,
+        baseVersion: item.version, baseItem: item, patch: {},
+      });
+    },
+    onSuccess: (result) => {
+      setUndoItem(null);
+      setMessage('Note restored.');
+      if (workspaceId) {
+        updateCached(workspaceId, 'notes', result.item);
+        invalidate(workspaceId, 'notes');
+      }
+    },
+    onError: (e) => setMessage(errorMessage(e)),
+  });
+
   if (!workspaceId && !notesQuery.isLoading) return <NoWorkspaceState />;
 
   return (
     <div>
       <PageHeader
         title="Notes"
-        description="Rich-text notes with autosave, tags, pinning, links, backlinks, and revision history."
         actions={
           <button type="button" className={btnPrimary} onClick={() => setShowForm((s) => !s)}>
             {showForm ? 'Close' : 'New note'}
           </button>
         }
       />
-      {message ? (
-        <p role="status" className="mb-4 rounded-md border border-zinc-200 bg-white px-3 py-2 text-sm dark:border-zinc-800 dark:bg-zinc-900">
-          {message}
-        </p>
-      ) : null}
+      <Toast
+        message={message}
+        onDismiss={() => { setMessage(null); setUndoItem(null); }}
+        onUndo={undoItem ? () => restoreMut.mutate(undoItem) : undefined}
+      />
 
-      <div className="mb-4 flex flex-wrap items-end gap-3">
-        <div className="min-w-52 flex-1">
-          <label htmlFor="notes-search" className={labelCls}>Search notes</label>
+      <Toolbar ariaLabel="Note filters">
+        <ToolbarField label="Search notes" htmlFor="notes-search">
           <input id="notes-search" className={inputCls} value={qInput} onChange={(e) => setQInput(e.target.value)} placeholder="Search title and body…" />
-        </div>
-        <label className="flex items-center gap-2 pb-2 text-sm text-zinc-700 dark:text-zinc-300">
-          <input type="checkbox" className="h-4 w-4 accent-amber-700" checked={pinnedOnly} onChange={(e) => setPinnedOnly(e.target.checked)} />
+        </ToolbarField>
+        <label className="flex items-center gap-2 text-sm text-zinc-700 dark:text-zinc-300">
+          <input type="checkbox" className="h-5 w-5 accent-amber-700" checked={pinnedOnly} onChange={(e) => setPinnedOnly(e.target.checked)} />
           Pinned only
         </label>
-      </div>
+      </Toolbar>
 
       {showForm ? (
-        <section aria-label="New note" className={`${cardCls} mb-5 p-4`}>
-          <h2 className="mb-3 font-semibold">New note</h2>
+        <section aria-label="New note" className={`${cardCls} mb-4 max-w-[640px] p-4`}>
+          <h2 className={`${sectionHeadingCls} mb-3`}>New note</h2>
           <ItemForm
             defaultStatus="active"
             statuses={['draft', 'active']}
@@ -537,7 +554,7 @@ export default function Notes() {
       ) : notes.length === 0 && !selected ? (
         <EmptyState
           title="No notes yet"
-          message="Create your first note. It autosaves as you write, and conflicts keep both versions."
+          message="Create your first note."
           action={
             <button type="button" className={btnPrimary} onClick={() => setShowForm(true)}>
               New note
@@ -545,7 +562,11 @@ export default function Notes() {
           }
         />
       ) : (
-        <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(320px,460px)]">
+        <ListDetail
+          hasSelection={Boolean(selected && workspaceId)}
+          onBack={() => setSelectedId(null)}
+          backLabel="Back to notes"
+          list={
           <ItemList
             items={notes}
             timezone={tz}
@@ -554,8 +575,9 @@ export default function Notes() {
             onTogglePin={togglePinFilter}
             label="Notes"
           />
-          {selected && workspaceId ? (
-            <div className={`${cardCls} p-4`}>
+          }
+          detail={selected && workspaceId ? (
+            <div className={`${cardCls} p-4 lg:h-full lg:overflow-y-auto`}>
               <NoteDetail
                 key={selected.id}
                 note={selected}
@@ -563,18 +585,17 @@ export default function Notes() {
                 timezone={tz}
                 targets={targets}
                 onUpdated={(updated) => updateCached(workspaceId, 'notes', updated)}
-                onDeleted={() => {
+                onDeleted={(deleted) => {
                   setSelectedId(null);
+                  setUndoItem(deleted);
                   setMessage('Note moved to Trash.');
                   invalidate(workspaceId, 'notes');
                 }}
                 onOpenItem={(i) => navigate(routeForItem(i.type, i.id))}
               />
             </div>
-          ) : (
-            <p className="text-sm text-zinc-500 dark:text-zinc-400">Select a note to edit it.</p>
-          )}
-        </div>
+          ) : null}
+        />
       )}
     </div>
   );

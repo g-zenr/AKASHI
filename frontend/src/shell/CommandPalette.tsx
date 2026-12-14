@@ -116,7 +116,7 @@ export function CommandPalette({
           <li key={a.id} id={`palette-${a.id}`} role="option" aria-selected={i === active}>
             <button
               type="button"
-              className={`flex w-full items-center justify-between rounded-md px-3 py-2.5 text-left text-sm ${i === active ? 'bg-zinc-100 text-zinc-900 dark:bg-zinc-800 dark:text-zinc-50' : 'text-zinc-700 dark:text-zinc-200'}`}
+              className={`flex w-full items-center justify-between rounded-md px-3 py-2 text-left text-sm ${i === active ? 'bg-zinc-100 text-zinc-900 dark:bg-zinc-800 dark:text-zinc-50' : 'text-zinc-700 dark:text-zinc-200'}`}
               onMouseEnter={() => setActive(i)}
               onClick={() => a.run()}
             >
@@ -127,7 +127,6 @@ export function CommandPalette({
         ))}
         {filtered.length === 0 ? <li className="px-3 py-4 text-sm text-zinc-500">No matching commands.</li> : null}
       </ul>
-      <p className="mt-3 text-xs text-zinc-500 dark:text-zinc-400">↑↓ to move, Enter to run, Esc to close.</p>
     </Dialog>
   );
 }

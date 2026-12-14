@@ -10,8 +10,8 @@ import { api } from '../api/client';
 import { useCalendar } from '../api/hooks';
 import type { CalendarEntry, Item } from '../api/types';
 import { Dialog } from '../components/Dialog';
-import { EmptyState, ErrorState, LoadingState, NoWorkspaceState, PageHeader } from '../components/States';
-import { badgeCls, btnGhost, btnPrimary, cardCls, inputCls, labelCls } from '../components/ui';
+import { EmptyState, ErrorState, LoadingState, NoWorkspaceState, PageHeader, Toast, Toolbar } from '../components/States';
+import { badgeCls, btnGhost, btnPrimary, cardCls, inputCls, labelCls, listCls, sectionHeadingCls } from '../components/ui';
 import { addDaysISO, rangeDayCount } from '../lib/dates';
 import { errorMessage, formatDate, formatDateTime, todayInTz } from '../lib/format';
 import { utcToZonedWall, zonedWallToUtc } from '../lib/dates';
@@ -302,31 +302,26 @@ export default function CalendarScreen() {
     <div>
       <PageHeader
         title="Calendar"
-        description={`Events and task due dates in ${tz}. Click a day to create an event; recurring events can be edited once or for the whole series.`}
         actions={
-          <>
-            <div className="flex rounded-md border border-zinc-300 dark:border-zinc-700" role="group" aria-label="Calendar view">
-              <button type="button" aria-pressed={view === 'timeGridDay'} className={`px-3 py-2 text-sm ${view === 'timeGridDay' ? 'bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900' : ''}`} onClick={() => changeView('timeGridDay')}>
-                Day
-              </button>
-              <button type="button" aria-pressed={view === 'timeGridWeek'} className={`px-3 py-2 text-sm ${view === 'timeGridWeek' ? 'bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900' : ''}`} onClick={() => changeView('timeGridWeek')}>
-                Week
-              </button>
-              <button type="button" aria-pressed={view === 'dayGridMonth'} className={`px-3 py-2 text-sm ${view === 'dayGridMonth' ? 'bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900' : ''}`} onClick={() => changeView('dayGridMonth')}>
-                Month
-              </button>
-            </div>
-            <button type="button" className={btnPrimary} onClick={() => openCreate(`${today}T09:00`, false)}>
-              New event
-            </button>
-          </>
+          <button type="button" className={btnPrimary} onClick={() => openCreate(`${today}T09:00`, false)}>
+            New event
+          </button>
         }
       />
-      {message ? (
-        <p role="status" className="mb-4 rounded-md border border-zinc-200 bg-white px-3 py-2 text-sm dark:border-zinc-800 dark:bg-zinc-900">
-          {message}
-        </p>
-      ) : null}
+      <Toast message={message} onDismiss={() => setMessage(null)} />
+      <Toolbar ariaLabel="Calendar filters">
+        <div className="flex rounded-md border border-zinc-300 dark:border-zinc-700" role="group" aria-label="Calendar view">
+          <button type="button" aria-pressed={view === 'timeGridDay'} className={`px-3 py-2 text-sm ${view === 'timeGridDay' ? 'bg-amber-700 text-white' : ''}`} onClick={() => changeView('timeGridDay')}>
+            Day
+          </button>
+          <button type="button" aria-pressed={view === 'timeGridWeek'} className={`px-3 py-2 text-sm ${view === 'timeGridWeek' ? 'bg-amber-700 text-white' : ''}`} onClick={() => changeView('timeGridWeek')}>
+            Week
+          </button>
+          <button type="button" aria-pressed={view === 'dayGridMonth'} className={`px-3 py-2 text-sm ${view === 'dayGridMonth' ? 'bg-amber-700 text-white' : ''}`} onClick={() => changeView('dayGridMonth')}>
+            Month
+          </button>
+        </div>
+      </Toolbar>
 
       {calendarQuery.isLoading ? (
         <LoadingState label="Loading calendar" />
@@ -334,7 +329,9 @@ export default function CalendarScreen() {
         <ErrorState message={errorMessage(calendarQuery.error)} onRetry={() => void calendarQuery.refetch()} />
       ) : (
         <>
-          <div ref={calendarWrapRef} className={`${cardCls} overflow-hidden p-2 sm:p-3`}>
+          <div ref={calendarWrapRef} className={`${cardCls} flex min-h-0 flex-col overflow-hidden p-2 sm:p-3 lg:h-[calc(100dvh-190px)]`}>
+            {/* eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- scrollable region must be keyboard-focusable */}
+            <div className="min-h-0 flex-1 overflow-y-auto" tabIndex={0} role="region" aria-label="Calendar, scrollable">
             <FullCalendar
               key={view}
               ref={calendarRef}
@@ -352,12 +349,13 @@ export default function CalendarScreen() {
               nowIndicator
               locale={undefined}
             />
+            </div>
           </div>
 
           {selected ? (
             <section aria-label="Selected calendar entry" className={`${cardCls} mt-4 p-4`}>
-              <h2 className="font-semibold text-zinc-950 dark:text-zinc-50">{selected.title}</h2>
-              <div className="mt-1.5 flex flex-wrap gap-1.5 text-xs text-zinc-500">
+              <h2 className="text-base font-semibold text-zinc-950 dark:text-zinc-50">{selected.title}</h2>
+              <div className="mt-2 flex flex-wrap gap-2 text-xs text-zinc-500">
                 <span className={badgeCls}>{selected.type === 'task' ? 'Task due date' : 'Event'}</span>
                 <span className={badgeCls}>
                   {selected.allDay
@@ -393,32 +391,29 @@ export default function CalendarScreen() {
             </section>
           ) : null}
 
-          <section aria-label="Agenda list" className="mt-5">
-            <h2 className="mb-2 font-semibold text-zinc-900 dark:text-zinc-50">
-              Agenda <span className="text-sm font-normal text-zinc-500 dark:text-zinc-400">({range.from} to {range.to})</span>
+          <section aria-label="Agenda list" className="mt-4">
+            <h2 className={`${sectionHeadingCls} mb-2`}>
+              Agenda <span className="font-normal text-zinc-500 dark:text-zinc-400">({range.from} to {range.to})</span>
             </h2>
             {entries.length === 0 ? (
-              <EmptyState title="Nothing scheduled in this range" message="Events and tasks with due dates will appear here and on the calendar. Click a day or use New event to add one." />
+              <EmptyState title="Nothing scheduled in this range" message="Use New event to add one." />
             ) : (
-              <ul className="space-y-2">
+              <ul className={`${listCls} divide-y divide-zinc-200 dark:divide-zinc-800`}>
                 {entries.map((e) => (
                   <li key={`${e.itemId}:${e.occurrence}`}>
                     <button
                       type="button"
-                      className={`${cardCls} flex w-full items-center justify-between gap-3 px-3.5 py-2.5 text-left ${selected?.itemId === e.itemId && selected?.occurrence === e.occurrence ? 'ring-2 ring-amber-600 dark:ring-amber-500' : ''}`}
+                      className={`flex min-h-11 w-full items-center gap-2 px-3 py-2 text-left md:min-h-9 ${selected?.itemId === e.itemId && selected?.occurrence === e.occurrence ? 'bg-amber-50 dark:bg-amber-950/30' : ''}`}
                       onClick={() => setSelected(e)}
                       aria-pressed={selected?.itemId === e.itemId && selected?.occurrence === e.occurrence}
                     >
-                      <span className="min-w-0">
-                        <span className="block truncate font-medium text-zinc-900 dark:text-zinc-50">{e.title}</span>
-                        <span className="text-xs text-zinc-500 dark:text-zinc-400">
-                          {e.allDay
-                            ? formatDate(e.startDate ?? e.occurrence, 'UTC')
-                            : formatDateTime(e.startAt, tz)}
-                          {e.recurring ? ` · repeats (${e.occurrence})` : ''}
-                        </span>
+                      <span className="min-w-0 flex-1 truncate text-sm font-medium text-zinc-900 dark:text-zinc-50">{e.title}</span>
+                      <span className="hidden shrink-0 text-xs text-zinc-500 sm:block dark:text-zinc-400">
+                        {e.allDay
+                          ? formatDate(e.startDate ?? e.occurrence, 'UTC')
+                          : formatDateTime(e.startAt, tz)}
                       </span>
-                      <span className={badgeCls}>{e.type === 'task' ? 'Task' : 'Event'}</span>
+                      <span className={`${badgeCls} shrink-0`}>{e.type === 'task' ? 'Task' : 'Event'}</span>
                     </button>
                   </li>
                 ))}
@@ -440,7 +435,7 @@ export default function CalendarScreen() {
             <input id="cal-title" data-autofocus required className={inputCls} value={form.title} onChange={(e) => setForm((f) => ({ ...f, title: e.target.value }))} />
           </div>
           <label className="flex items-center gap-2 text-sm text-zinc-700 dark:text-zinc-300">
-            <input type="checkbox" className="h-4 w-4 accent-amber-700" checked={form.allDay} onChange={(e) => toggleAllDay(e.target.checked)} />
+            <input type="checkbox" className="h-5 w-5 accent-amber-700" checked={form.allDay} onChange={(e) => toggleAllDay(e.target.checked)} />
             All day
           </label>
           <div className="grid grid-cols-2 gap-3">

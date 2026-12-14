@@ -1,8 +1,8 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useActivity } from '../api/hooks';
-import { EmptyState, ErrorState, LoadingState, NoWorkspaceState, PageHeader } from '../components/States';
-import { badgeCls, btnGhost, cardCls, inputCls, labelCls } from '../components/ui';
+import { EmptyState, ErrorState, ListDetail, LoadingState, NoWorkspaceState, PageHeader, Toolbar, ToolbarField } from '../components/States';
+import { badgeCls, btnGhost, inputCls, listCls } from '../components/ui';
 import { errorMessage, formatDateTime } from '../lib/format';
 import { routeForItem, typeRegistry } from '../views/registry';
 import { useWorkspace } from '../workspace/WorkspaceContext';
@@ -36,14 +36,10 @@ export default function ActivityScreen() {
 
   return (
     <div>
-      <PageHeader
-        title="Activity"
-        description="A history of changes by module and date. Operational history only — it never stores item content."
-      />
+      <PageHeader title="Activity" />
 
-      <div className="mb-5 grid gap-2 sm:grid-cols-3">
-        <div>
-          <label htmlFor="activity-type" className={labelCls}>Module</label>
+      <Toolbar ariaLabel="Activity filters">
+        <ToolbarField grow label="Module" htmlFor="activity-type">
           <select
             id="activity-type"
             className={inputCls}
@@ -57,16 +53,14 @@ export default function ActivityScreen() {
               </option>
             ))}
           </select>
-        </div>
-        <div>
-          <label htmlFor="activity-from" className={labelCls}>From</label>
+        </ToolbarField>
+        <ToolbarField grow label="From" htmlFor="activity-from">
           <input id="activity-from" type="date" className={inputCls} value={from} onChange={(e) => resetAnd(() => setFrom(e.target.value))} />
-        </div>
-        <div>
-          <label htmlFor="activity-to" className={labelCls}>To</label>
+        </ToolbarField>
+        <ToolbarField grow label="To" htmlFor="activity-to">
           <input id="activity-to" type="date" className={inputCls} value={to} onChange={(e) => resetAnd(() => setTo(e.target.value))} />
-        </div>
-      </div>
+        </ToolbarField>
+      </Toolbar>
 
       {query.isLoading && items.length === 0 ? (
         <LoadingState label="Loading activity" />
@@ -79,26 +73,28 @@ export default function ActivityScreen() {
         />
       ) : (
         <>
-          <ul className="space-y-2" aria-label="Activity">
+        <ListDetail
+          hasSelection={false}
+          onBack={() => undefined}
+          list={
+          <ul className={`${listCls} h-full divide-y divide-zinc-200 overflow-y-auto dark:divide-zinc-800`} aria-label="Activity">
             {items.map((a) => (
-              <li key={a.id} className={`${cardCls} flex flex-wrap items-center justify-between gap-3 px-4 py-3`}>
-                <div className="min-w-0">
-                  <p className="truncate text-sm text-zinc-800 dark:text-zinc-100">
-                    <span className="font-medium capitalize">{a.action}</span>{' '}
-                    {a.title ? (
-                      <span className="font-medium">{a.title}</span>
-                    ) : (
-                      <span className="text-zinc-500">(deleted item)</span>
-                    )}
-                  </p>
-                  <p className="mt-0.5 text-xs text-zinc-500 dark:text-zinc-400">
-                    {typeRegistry[a.itemType]?.singular ?? a.itemType} · {formatDateTime(a.at, tz)}
-                  </p>
-                </div>
+              <li key={a.id} className="flex min-h-11 items-center gap-2 px-3 py-2 md:min-h-9">
+                <p className="min-w-0 flex-1 truncate text-sm text-zinc-800 dark:text-zinc-100">
+                  <span className="font-medium capitalize">{a.action}</span>{' '}
+                  {a.title ? (
+                    <span className="font-medium">{a.title}</span>
+                  ) : (
+                    <span className="text-zinc-500">(deleted item)</span>
+                  )}
+                  <span className="hidden text-xs font-normal text-zinc-500 sm:inline dark:text-zinc-400">
+                    {' '}· {typeRegistry[a.itemType]?.singular ?? a.itemType} · {formatDateTime(a.at, tz)}
+                  </span>
+                </p>
                 <span className="flex shrink-0 items-center gap-2">
                   {a.deleted ? <span className={badgeCls}>Deleted target</span> : null}
                   {!a.deleted && a.itemId ? (
-                    <Link to={routeForItem(a.itemType, a.itemId)} className={`${btnGhost} px-2.5 py-1.5 text-xs`}>
+                    <Link to={routeForItem(a.itemType, a.itemId)} className={`${btnGhost} px-2 py-1 text-xs`}>
                       Open
                     </Link>
                   ) : null}
@@ -106,6 +102,9 @@ export default function ActivityScreen() {
               </li>
             ))}
           </ul>
+          }
+          detail={null}
+        />
           <div className="mt-4 flex flex-wrap gap-2">
             {nextCursor ? (
               <button type="button" className={btnGhost} disabled={query.isFetching} onClick={() => setCursor(nextCursor)}>

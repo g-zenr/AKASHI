@@ -6,10 +6,10 @@ import { useInvalidateItems, useItems, useUpdateCachedItem } from '../api/hooks'
 import type { Item } from '../api/types';
 import { ConfirmDialog } from '../components/Dialog';
 import { ItemForm, type ItemFormValues } from '../components/ItemForm';
-import { ItemList } from '../components/ItemList';
+import { ItemList, isDefaultStatus } from '../components/ItemList';
 import { LinkManager } from '../components/LinkManager';
-import { EmptyState, ErrorState, LoadingState, NoWorkspaceState, PageHeader } from '../components/States';
-import { badgeCls, btnDanger, btnGhost, btnPrimary, cardCls, inputCls, labelCls } from '../components/ui';
+import { EmptyState, ErrorState, ListDetail, LoadingState, NoWorkspaceState, PageHeader, Toast } from '../components/States';
+import { badgeCls, btnDanger, btnGhost, btnPrimary, cardCls, inputCls, labelCls, sectionHeadingCls } from '../components/ui';
 import { isValidISODate } from '../lib/dates';
 import { errorMessage, formatDate, todayInTz } from '../lib/format';
 import { useSelectedId } from '../lib/useSelectedId';
@@ -174,6 +174,7 @@ export default function Decisions() {
   const [showForm, setShowForm] = useState(false);
   const [selectedId, setSelectedId] = useSelectedId(params.get('open'));
   const [message, setMessage] = useState<string | null>(null);
+  const [undoItem, setUndoItem] = useState<Item | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [showSupersede, setShowSupersede] = useState(false);
   const [newTitle, setNewTitle] = useState('');
@@ -282,10 +283,24 @@ export default function Decisions() {
       if (!workspaceId) throw new Error('No workspace selected');
       return api.deleteItem(workspaceId, 'decisions', item.id, item.version);
     },
-    onSuccess: (_r, item) => {
+    onSuccess: (r, item) => {
       setConfirmDelete(false);
       setSelectedId(null);
+      setUndoItem(r);
       setMessage(`Deleted “${item.title}”. Find it in Trash to restore.`);
+      if (workspaceId) invalidate(workspaceId, 'decisions');
+    },
+    onError: (e) => setMessage(errorMessage(e)),
+  });
+
+  const restoreMut = useMutation({
+    mutationFn: (item: Item) => {
+      if (!workspaceId) throw new Error('No workspace selected');
+      return api.restoreItem(workspaceId, 'decisions', item.id, item.version);
+    },
+    onSuccess: (restored) => {
+      setUndoItem(null);
+      setMessage(`Restored “${restored.title}”.`);
       if (workspaceId) invalidate(workspaceId, 'decisions');
     },
     onError: (e) => setMessage(errorMessage(e)),
@@ -306,22 +321,21 @@ export default function Decisions() {
     <div>
       <PageHeader
         title="Decisions"
-        description="Record alternatives, rationale, and outcomes. Superseding creates a new decision linked to the old one — history is never rewritten."
         actions={
           <button type="button" className={btnPrimary} onClick={() => setShowForm((s) => !s)}>
             {showForm ? 'Close' : 'New decision'}
           </button>
         }
       />
-      {message ? (
-        <p role="status" className="mb-4 rounded-md border border-zinc-200 bg-white px-3 py-2 text-sm dark:border-zinc-800 dark:bg-zinc-900">
-          {message}
-        </p>
-      ) : null}
+      <Toast
+        message={message}
+        onDismiss={() => { setMessage(null); setUndoItem(null); }}
+        onUndo={undoItem ? () => restoreMut.mutate(undoItem) : undefined}
+      />
 
       {showForm ? (
-        <section aria-label="New decision" className={`${cardCls} mb-5 p-4`}>
-          <h2 className="mb-3 font-semibold">New decision</h2>
+        <section aria-label="New decision" className={`${cardCls} mb-4 max-w-[640px] p-4`}>
+          <h2 className={`${sectionHeadingCls} mb-3`}>New decision</h2>
           <DecisionEditor
             projects={projects}
             submitLabel="Record decision"
@@ -346,14 +360,17 @@ export default function Decisions() {
           }
         />
       ) : (
-        <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(320px,460px)]">
-          <ItemList items={decisions} timezone={tz} selectedId={selectedId} onSelect={(i) => setSelectedId(i.id)} label="Decisions" />
-          {selected ? (
-            <section aria-label="Decision details" className={`${cardCls} space-y-5 p-4`}>
+        <ListDetail
+          hasSelection={Boolean(selected)}
+          onBack={() => setSelectedId(null)}
+          backLabel="Back to decisions"
+          list={<ItemList items={decisions} timezone={tz} selectedId={selectedId} onSelect={(i) => setSelectedId(i.id)} label="Decisions" />}
+          detail={selected ? (
+            <section aria-label="Decision details" className={`${cardCls} space-y-4 p-4 lg:h-full lg:overflow-y-auto`}>
               <div>
-                <h2 className="font-semibold text-zinc-950 dark:text-zinc-50">{selected.title || '(untitled decision)'}</h2>
-                <div className="mt-1.5 flex flex-wrap gap-1.5 text-xs text-zinc-500">
-                  <span className={badgeCls}>{selected.status ?? 'proposed'}</span>
+                <h2 className="text-base font-semibold text-zinc-950 dark:text-zinc-50">{selected.title || '(untitled decision)'}</h2>
+                <div className="mt-2 flex flex-wrap gap-2 text-xs text-zinc-500">
+                  {!isDefaultStatus(selected) ? <span className={badgeCls}>{selected.status ?? 'proposed'}</span> : null}
                   {typeof selected.data.reviewDate === 'string' && selected.data.reviewDate ? (
                     <span className={badgeCls}>Review {selected.data.reviewDate}</span>
                   ) : null}
@@ -366,10 +383,7 @@ export default function Decisions() {
 
               {selected.status !== 'superseded' ? (
                 <div className="space-y-3 rounded-md border border-zinc-200 p-3 dark:border-zinc-800">
-                  <h3 className="font-semibold text-zinc-900 dark:text-zinc-50">Supersede this decision</h3>
-                  <p className="text-sm text-zinc-600 dark:text-zinc-300">
-                    Creates a new decision that supersedes this one. This decision’s own wording stays exactly as recorded.
-                  </p>
+                  <h3 className={sectionHeadingCls}>Supersede this decision</h3>
                   {showSupersede ? (
                     <form onSubmit={submitSupersede} className="space-y-3">
                       <div>
@@ -426,10 +440,8 @@ export default function Decisions() {
                 />
               ) : null}
             </section>
-          ) : (
-            <p className="text-sm text-zinc-500 dark:text-zinc-400">Select a decision to see its alternatives, rationale, outcome, and review date.</p>
-          )}
-        </div>
+          ) : null}
+        />
       )}
 
       <ConfirmDialog

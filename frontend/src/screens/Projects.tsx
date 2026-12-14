@@ -6,10 +6,10 @@ import { useInvalidateItems, useItems, useUpdateCachedItem } from '../api/hooks'
 import type { Item } from '../api/types';
 import { ConfirmDialog } from '../components/Dialog';
 import { ItemForm, type ItemFormValues } from '../components/ItemForm';
-import { ItemList, humanStatus } from '../components/ItemList';
+import { ItemList, humanStatus, isDefaultStatus } from '../components/ItemList';
 import { LinkManager } from '../components/LinkManager';
-import { EmptyState, ErrorState, LoadingState, NoWorkspaceState, PageHeader } from '../components/States';
-import { badgeCls, btnGhost, btnPrimary, cardCls } from '../components/ui';
+import { EmptyState, ErrorState, ListDetail, LoadingState, NoWorkspaceState, PageHeader, Toast } from '../components/States';
+import { badgeCls, btnDanger, btnGhost, btnPrimary, cardCls, listCls, sectionHeadingCls } from '../components/ui';
 import { errorMessage, isDone } from '../lib/format';
 import { submitItemMutation } from '../offline/client';
 import { useSelectedId } from '../lib/useSelectedId';
@@ -41,6 +41,7 @@ export default function Projects() {
   const [showForm, setShowForm] = useState(false);
   const [selectedId, setSelectedId] = useSelectedId(params.get('open'));
   const [message, setMessage] = useState<string | null>(null);
+  const [undo, setUndo] = useState<{ kind: 'restore' | 'unarchive' | 'toggleTask'; item: Item } | null>(null);
   const [confirmArchive, setConfirmArchive] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
 
@@ -69,6 +70,7 @@ export default function Projects() {
     },
     onSuccess: (created) => {
       if (workspaceId) invalidate(workspaceId, 'projects');
+      setUndo(null);
       setShowForm(false);
       setSelectedId(created.id);
       setMessage(`Project “${created.title}” created.`);
@@ -83,6 +85,7 @@ export default function Projects() {
     },
     onSuccess: (updated) => {
       if (workspaceId) updateCached(workspaceId, 'projects', updated);
+      setUndo(null);
       setMessage(`Saved “${updated.title}”.`);
       if (workspaceId) invalidate(workspaceId, 'projects');
     },
@@ -96,6 +99,7 @@ export default function Projects() {
     },
     onSuccess: (updated) => {
       setConfirmArchive(false);
+      setUndo({ kind: 'unarchive', item: updated });
       if (workspaceId) updateCached(workspaceId, 'projects', updated);
       setMessage(`Archived “${updated.title}”.`);
       if (workspaceId) invalidate(workspaceId, 'projects');
@@ -108,11 +112,41 @@ export default function Projects() {
       if (!workspaceId) throw new Error('No workspace selected');
       return api.deleteItem(workspaceId, 'projects', item.id, item.version);
     },
-    onSuccess: (_r, item) => {
+    onSuccess: (r, item) => {
       setConfirmDelete(false);
       setSelectedId(null);
+      setUndo({ kind: 'restore', item: r });
       setMessage(`Deleted “${item.title}”. Find it in Trash to restore.`);
       if (workspaceId) invalidate(workspaceId, 'projects');
+    },
+    onError: (e) => setMessage(errorMessage(e)),
+  });
+
+  const restoreMut = useMutation({
+    mutationFn: (item: Item) => {
+      if (!workspaceId) throw new Error('No workspace selected');
+      return api.restoreItem(workspaceId, 'projects', item.id, item.version);
+    },
+    onSuccess: (restored) => {
+      setUndo(null);
+      setMessage(`Restored “${restored.title}”.`);
+      if (workspaceId) invalidate(workspaceId, 'projects');
+    },
+    onError: (e) => setMessage(errorMessage(e)),
+  });
+
+  const unarchiveMut = useMutation({
+    mutationFn: (item: Item) => {
+      if (!workspaceId) throw new Error('No workspace selected');
+      return api.patchItem(workspaceId, 'projects', item.id, { archivedAt: null, version: item.version });
+    },
+    onSuccess: (updated) => {
+      setUndo(null);
+      setMessage(`Restored “${updated.title}”.`);
+      if (workspaceId) {
+        updateCached(workspaceId, 'projects', updated);
+        invalidate(workspaceId, 'projects');
+      }
     },
     onError: (e) => setMessage(errorMessage(e)),
   });
@@ -131,9 +165,10 @@ export default function Projects() {
         updateCached(workspaceId, 'tasks', result.item);
         invalidate(workspaceId, 'tasks');
       }
-      if (result.queued) {
-        setMessage(`“${result.item.title}” ${isDone(result.item.status) ? 'completed' : 'reopened'} on this device — pending sync.`);
-      }
+      setUndo(isDone(result.item.status) ? { kind: 'toggleTask', item: result.item } : null);
+      setMessage(result.queued
+        ? `“${result.item.title}” ${isDone(result.item.status) ? 'completed' : 'reopened'} on this device — pending sync.`
+        : `“${result.item.title}” ${isDone(result.item.status) ? 'completed' : 'reopened'}.`);
     },
     onError: (e) => setMessage(errorMessage(e)),
   });
@@ -144,22 +179,21 @@ export default function Projects() {
     <div>
       <PageHeader
         title="Projects"
-        description="Group tasks and notes, follow links, and see progress from completed tasks."
         actions={
           <button type="button" className={btnPrimary} onClick={() => setShowForm((s) => !s)}>
             {showForm ? 'Close' : 'New project'}
           </button>
         }
       />
-      {message ? (
-        <p role="status" className="mb-4 rounded-md border border-zinc-200 bg-white px-3 py-2 text-sm dark:border-zinc-800 dark:bg-zinc-900">
-          {message}
-        </p>
-      ) : null}
+      <Toast
+        message={message}
+        onDismiss={() => { setMessage(null); setUndo(null); }}
+        onUndo={undo ? () => (undo.kind === 'restore' ? restoreMut.mutate(undo.item) : undo.kind === 'unarchive' ? unarchiveMut.mutate(undo.item) : toggleTaskMut.mutate(undo.item)) : undefined}
+      />
 
       {showForm ? (
-        <section aria-label="New project" className={`${cardCls} mb-5 p-4`}>
-          <h2 className="mb-3 font-semibold">New project</h2>
+        <section aria-label="New project" className={`${cardCls} mb-4 max-w-[640px] p-4`}>
+          <h2 className={`${sectionHeadingCls} mb-3`}>New project</h2>
           <ItemForm defaultStatus="planning" statuses={STATUSES} submitLabel="Create project" isPending={createMut.isPending} onSubmit={(v) => createMut.mutate(v)} />
         </section>
       ) : null}
@@ -179,23 +213,25 @@ export default function Projects() {
           }
         />
       ) : (
-        <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(320px,460px)]">
-          <ItemList items={projects} timezone={tz} selectedId={selectedId} onSelect={(i) => setSelectedId(i.id)} label="Projects" />
-          {selected ? (
-            <section aria-label="Project details" className={`${cardCls} space-y-5 p-4`}>
+        <ListDetail
+          hasSelection={Boolean(selected)}
+          onBack={() => setSelectedId(null)}
+          backLabel="Back to projects"
+          list={<ItemList items={projects} timezone={tz} selectedId={selectedId} onSelect={(i) => setSelectedId(i.id)} label="Projects" />}
+          detail={selected ? (
+            <section aria-label="Project details" className={`${cardCls} space-y-4 p-4 lg:h-full lg:overflow-y-auto`}>
               <div>
-                <h2 className="font-semibold text-zinc-950 dark:text-zinc-50">{selected.title || '(untitled project)'}</h2>
-                <div className="mt-1.5 flex flex-wrap gap-1.5 text-xs text-zinc-500">
-                  <span className={badgeCls}>{humanStatus(selected.status)}</span>
+                <h2 className="text-base font-semibold text-zinc-950 dark:text-zinc-50">{selected.title || '(untitled project)'}</h2>
+                <div className="mt-2 flex flex-wrap gap-2 text-xs text-zinc-500">
+                  {!isDefaultStatus(selected) ? <span className={badgeCls}>{humanStatus(selected.status)}</span> : null}
                   {selected.dueDate ? <span className={badgeCls}>Target {selected.dueDate}</span> : null}
                 </div>
               </div>
 
-              <div aria-label="Project progress" className="rounded-md border border-zinc-200 px-3 py-2.5 dark:border-zinc-800">
+              <div aria-label="Project progress" className="rounded-md border border-zinc-200 px-3 py-2 dark:border-zinc-800">
                 <p className="text-sm font-medium text-zinc-800 dark:text-zinc-100">
                   Progress: {progress === null ? 'no linked tasks yet' : `${progress}% (${doneCount}/${linkedTasks.length} tasks done)`}
                 </p>
-                <p className="mt-0.5 text-xs text-zinc-500 dark:text-zinc-400">Progress is completed linked tasks divided by all linked tasks.</p>
                 {progress !== null ? (
                   <div className="mt-2 h-2 overflow-hidden rounded-full bg-zinc-200 dark:bg-zinc-800" role="progressbar" aria-valuenow={progress} aria-valuemin={0} aria-valuemax={100} aria-label="Tasks completed">
                     <div className="h-full bg-amber-600" style={{ width: `${progress}%` }} />
@@ -218,13 +254,13 @@ export default function Projects() {
                     Archive project
                   </button>
                 ) : null}
-                <button type="button" className="inline-flex items-center rounded-md bg-red-700 px-3 py-2 text-sm font-medium text-white hover:bg-red-800" onClick={() => setConfirmDelete(true)}>
+                <button type="button" className={btnDanger} onClick={() => setConfirmDelete(true)}>
                   Delete project
                 </button>
               </div>
 
               <section aria-label="Linked tasks">
-                <h3 className="font-semibold text-zinc-900 dark:text-zinc-50">Tasks in this project ({linkedTasks.length})</h3>
+                <h3 className={sectionHeadingCls}>Tasks in this project ({linkedTasks.length})</h3>
                 {linkedTasksQuery.isLoading ? (
                   <p className="mt-1 text-sm text-zinc-500">Loading tasks…</p>
                 ) : linkedTasks.length ? (
@@ -243,13 +279,13 @@ export default function Projects() {
               </section>
 
               <section aria-label="Linked notes">
-                <h3 className="font-semibold text-zinc-900 dark:text-zinc-50">Notes in this project ({linkedNotes.length})</h3>
+                <h3 className={sectionHeadingCls}>Notes in this project ({linkedNotes.length})</h3>
                 {linkedNotesQuery.isLoading ? (
                   <p className="mt-1 text-sm text-zinc-500">Loading notes…</p>
                 ) : linkedNotes.length ? (
-                  <ul className="mt-2 space-y-1.5">
+                  <ul className={listCls + " mt-2 divide-y divide-zinc-200 dark:divide-zinc-800"}>
                     {linkedNotes.map((n) => (
-                      <li key={n.id} className="rounded-md border border-zinc-200 px-3 py-2 text-sm dark:border-zinc-800">
+                      <li key={n.id} className="px-3 py-2 text-sm">
                         <button type="button" className="font-medium hover:underline" onClick={() => navigate(routeForItem('note', n.id))}>
                           {n.title || '(untitled note)'}
                         </button>
@@ -271,10 +307,8 @@ export default function Projects() {
                 />
               ) : null}
             </section>
-          ) : (
-            <p className="text-sm text-zinc-500 dark:text-zinc-400">Select a project to see its tasks, notes, links, and progress.</p>
-          )}
-        </div>
+          ) : null}
+        />
       )}
 
       <ConfirmDialog

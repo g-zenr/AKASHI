@@ -202,7 +202,6 @@ export function CaptureDialog({
             <button type="button" className={btnGhost} onClick={onClose}>
               Cancel
             </button>
-            <span className="text-xs text-zinc-500 dark:text-zinc-400">Shortcut: C anywhere</span>
           </div>
         </form>
       )}

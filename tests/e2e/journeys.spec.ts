@@ -5,6 +5,13 @@ async function section(page: Page, label: string) {
   return page.locator(`section[aria-label="${label}"]`);
 }
 
+// Below 1024px the detail pane replaces the list (DESIGN.md); go back to the
+// list before using list-row controls. No-op on wider viewports.
+async function backToList(page: Page) {
+  const back = page.getByRole('button', { name: /^Back to / }).first();
+  if (await back.isVisible().catch(() => false)) await back.click();
+}
+
 async function openForm(page: Page, buttonName: string): Promise<void> {
   await page.getByRole('button', { name: buttonName, exact: true }).first().click();
 }
@@ -127,7 +134,7 @@ test('F03 tasks create, subtask, complete and reload', async ({ authed, page }) 
   await detail.getByRole('button', { name: 'Add', exact: true }).click();
   await expect(detail.locator('section[aria-label="Subtasks"]').getByRole('button', { name: 'Book the room' })).toBeVisible();
   await detail.getByRole('button', { name: 'Complete task' }).click();
-  await expect(page.getByLabel(new RegExp(`Reopen ${title}`))).toBeChecked();
+  await expect(detail.getByRole('button', { name: 'Reopen task' })).toBeVisible();
   await page.reload();
   await expect(page.getByText(title)).toBeVisible();
   await expect(page.getByLabel(new RegExp(`Reopen ${title}`))).toBeChecked();
@@ -263,6 +270,7 @@ test('F11 bookmarks save a URL and reload', async ({ authed, page }) => {
   await form.getByLabel('URL').fill(`https://example.com/${token}`);
   await form.getByRole('button', { name: 'Save bookmark' }).click();
   await expect(page.getByText(new RegExp(`Bookmark “${title}” saved`))).toBeVisible();
+  await backToList(page);
   await expect(page.getByText('example.com', { exact: true })).toBeVisible();
   await page.reload();
   await expect(page.getByRole('button', { name: new RegExp(title) }).first()).toBeVisible();
@@ -424,6 +432,7 @@ test('F19 learning session totals survive reload', async ({ authed, page }) => {
 test('F20 analytics reflects created and completed task', async ({ authed, page }) => {
   const title = uniq('Analytics task');
   await createTask(page, title, { dueDate: todayInTz() });
+  await backToList(page);
   await page.getByLabel(new RegExp(`Complete ${title}`)).click();
   await expect(page.getByLabel(new RegExp(`Reopen ${title}`))).toBeChecked();
   await createJournalEntry(page, uniq('Analytics journal'), 'a day');

@@ -5,7 +5,7 @@ import { qk } from '../api/hooks';
 import type { Item } from '../api/types';
 import { errorMessage } from '../lib/format';
 import { viewForType } from '../views/registry';
-import { btnGhost, btnPrimary, inputCls, labelCls } from './ui';
+import { btnGhost, btnPrimary, inputCls, labelCls, sectionHeadingCls } from './ui';
 
 export const RELATIONS = ['related', 'references', 'depends_on', 'supersedes'] as const;
 
@@ -85,7 +85,7 @@ export function LinkManager({
 
   return (
     <section aria-label={heading} className="space-y-3">
-      <h3 className="font-semibold text-zinc-900 dark:text-zinc-50">{heading}</h3>
+      <h3 className={sectionHeadingCls}>{heading}</h3>
       {linksQuery.isLoading ? <p className="text-sm text-zinc-500">Loading links…</p> : null}
       {linksQuery.isError ? (
         <p role="alert" className="text-sm text-red-600 dark:text-red-400">{errorMessage(linksQuery.error)}</p>
@@ -96,7 +96,7 @@ export function LinkManager({
           <h4 className="text-sm font-medium text-zinc-700 dark:text-zinc-300">
             {fixedRelation === 'depends_on' ? 'Depends on' : 'Outgoing links'}
           </h4>
-          <ul className="mt-1.5 space-y-1.5">
+          <ul className="mt-2 space-y-2">
             {shownOutgoing.map((l) => (
               <li key={l.id} className="flex items-center justify-between gap-2 rounded-md border border-zinc-200 px-3 py-2 text-sm dark:border-zinc-800">
                 <span className="min-w-0">
@@ -129,7 +129,7 @@ export function LinkManager({
       {!fixedRelation && incoming.length > 0 ? (
         <div>
           <h4 className="text-sm font-medium text-zinc-700 dark:text-zinc-300">Backlinks</h4>
-          <ul className="mt-1.5 space-y-1.5">
+          <ul className="mt-2 space-y-2">
             {incoming.map((l) => (
               <li key={l.id} className="flex items-center justify-between gap-2 rounded-md border border-zinc-200 px-3 py-2 text-sm dark:border-zinc-800">
                 <span className="min-w-0">

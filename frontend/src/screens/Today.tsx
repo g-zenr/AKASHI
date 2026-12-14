@@ -4,8 +4,8 @@ import { Link, useNavigate } from 'react-router-dom';
 import { useDashboard, useInvalidateItems, useUpdateCachedItem } from '../api/hooks';
 import type { Item } from '../api/types';
 import { ItemList } from '../components/ItemList';
-import { EmptyState, ErrorState, LoadingState, NoWorkspaceState, PageHeader } from '../components/States';
-import { badgeCls, cardCls } from '../components/ui';
+import { EmptyState, ErrorState, LoadingState, NoWorkspaceState, PageHeader, Toast } from '../components/States';
+import { listCls, sectionHeadingCls } from '../components/ui';
 import { isDone, todayInTz } from '../lib/format';
 import { submitItemMutation } from '../offline/client';
 import { useWorkspace } from '../workspace/WorkspaceContext';
@@ -19,6 +19,7 @@ export default function Today() {
   const invalidate = useInvalidateItems();
   const updateCached = useUpdateCachedItem();
   const [message, setMessage] = useState<string | null>(null);
+  const [undoItem, setUndoItem] = useState<Item | null>(null);
   const dash = useDashboard(workspaceId);
   const navigate = useNavigate();
   const openItem = (i: Item) => navigate(routeForItem(i.type || 'task', i.id));
@@ -38,10 +39,13 @@ export default function Today() {
         invalidate(workspaceId);
       }
       void qc.invalidateQueries({ queryKey: ['dashboard', workspaceId] });
+      const done = isDone(result.item.status);
+      setUndoItem(done ? result.item : null);
       setMessage(result.queued
-        ? `“${result.item.title}” ${isDone(result.item.status) ? 'completed' : 'reopened'} on this device — pending sync.`
-        : null);
+        ? `“${result.item.title}” ${done ? 'completed' : 'reopened'} on this device — pending sync.`
+        : `“${result.item.title}” ${done ? 'completed' : 'reopened'}.`);
     },
+    onError: (e) => setMessage(errorMessage(e)),
   });
 
   if (!workspaceId && !dash.isLoading) return <NoWorkspaceState />;
@@ -52,8 +56,6 @@ export default function Today() {
   if (!d) return <EmptyState title="Nothing here yet" message="Your dashboard is empty." />;
 
   const hasAny = d.today.length + d.overdue.length + d.upcoming.length + d.activeProjects.length + d.pinnedNotes.length > 0;
-  // WP12 PERF-07: render bounded previews (10/section) instead of up to
-  // 250 items; full paginated lists live on the collection screens.
   const PREVIEW = 10;
   const moreLink = (label: string, to: string, total: number) =>
     total > PREVIEW ? (
@@ -64,104 +66,77 @@ export default function Today() {
       </p>
     ) : null;
 
+  const taskSection = (label: string, heading: string, items: Item[], emptyText: string) => (
+    <section aria-label={label} className="space-y-2">
+      {items.length ? (
+        <>
+          <h2 className={sectionHeadingCls}>{heading} ({items.length})</h2>
+          <ItemList items={items.slice(0, PREVIEW)} timezone={tz} onToggleComplete={(i) => toggleMut.mutate(i)} onSelect={openItem} label={label} />
+          {moreLink('tasks', '/tasks', items.length)}
+        </>
+      ) : (
+        <p className="flex items-center justify-between gap-2 rounded-lg border border-zinc-200 px-3 py-2 text-sm text-zinc-500 dark:border-zinc-800 dark:text-zinc-400">
+          <span className={sectionHeadingCls}>{heading}</span><span>{emptyText}</span>
+        </p>
+      )}
+    </section>
+  );
+
+  const linkList = (label: string, heading: string, items: Item[], emptyText: string, fallback: string, to: string) => (
+    <section aria-label={label} className="space-y-2">
+      {items.length ? (
+        <>
+          <h2 className={sectionHeadingCls}>{heading} ({items.length})</h2>
+          <ul className={`${listCls} divide-y divide-zinc-200 dark:divide-zinc-800`}>
+            {items.slice(0, PREVIEW).map((p) => (
+              <li key={p.id} className="flex min-h-11 items-center gap-2 px-3 py-2 md:min-h-9">
+                <Link to={routeForItem(p.type || 'project', p.id)} className="min-w-0 flex-1 truncate text-sm font-medium text-zinc-900 hover:underline dark:text-zinc-50">
+                  {p.title || fallback}
+                </Link>
+                {p.body ? <span className="hidden max-w-[45%] truncate text-sm text-zinc-500 md:block dark:text-zinc-400">{p.body}</span> : null}
+              </li>
+            ))}
+          </ul>
+          {moreLink(label === 'Active projects' ? 'projects' : 'notes', to, items.length)}
+        </>
+      ) : (
+        <p className="flex items-center justify-between gap-2 rounded-lg border border-zinc-200 px-3 py-2 text-sm text-zinc-500 dark:border-zinc-800 dark:text-zinc-400">
+          <span>{heading}</span><span>{emptyText}</span>
+        </p>
+      )}
+    </section>
+  );
+
   return (
     <div>
-      <PageHeader
-        title="Today"
-        description={`${todayInTz(tz)} · ${workspace?.name ?? ''}`}
-        actions={
-          <Link to="/inbox" className={badgeCls}>
-            Inbox: {d.inboxCount} waiting
-          </Link>
-        }
-      />
+      <PageHeader title="Today" description={todayInTz(tz)} />
       {toggleMut.isError ? (
         <p role="alert" className="mb-4 text-sm text-red-600 dark:text-red-400">{errorMessage(toggleMut.error)}</p>
       ) : null}
-      {message ? (
-        <p role="status" className="mb-4 rounded-md border border-zinc-200 bg-white px-3 py-2 text-sm dark:border-zinc-800 dark:bg-zinc-900">{message}</p>
-      ) : null}
+      <Toast
+        message={message}
+        onDismiss={() => { setMessage(null); setUndoItem(null); }}
+        onUndo={undoItem ? () => toggleMut.mutate(undoItem) : undefined}
+      />
       {!hasAny && d.inboxCount === 0 ? (
-        <EmptyState title="A clear day" message="Nothing due today. Capture something with the + button or press C." />
+        <EmptyState title="A clear day" message="Nothing due today. Capture something new." />
       ) : (
-        <div className="grid gap-6 lg:grid-cols-2">
-          <section aria-label="Overdue tasks" className="space-y-2">
-            <h2 className="font-semibold text-zinc-900 dark:text-zinc-50">Overdue ({d.overdue.length})</h2>
-            {d.overdue.length ? (
-              <>
-                <ItemList items={d.overdue.slice(0, PREVIEW)} timezone={tz} onToggleComplete={(i) => toggleMut.mutate(i)} onSelect={openItem} label="Overdue tasks" />
-                {moreLink('tasks', '/tasks', d.overdue.length)}
-              </>
-            ) : (
-              <p className="text-sm text-zinc-500 dark:text-zinc-400">Nothing overdue.</p>
-            )}
-          </section>
-          <section aria-label="Today tasks" className="space-y-2">
-            <h2 className="font-semibold text-zinc-900 dark:text-zinc-50">Today ({d.today.length})</h2>
-            {d.today.length ? (
-              <>
-                <ItemList items={d.today.slice(0, PREVIEW)} timezone={tz} onToggleComplete={(i) => toggleMut.mutate(i)} onSelect={openItem} label="Today tasks" />
-                {moreLink('tasks', '/tasks', d.today.length)}
-              </>
-            ) : (
-              <p className="text-sm text-zinc-500 dark:text-zinc-400">Nothing scheduled for today.</p>
-            )}
-          </section>
-          <section aria-label="Upcoming tasks" className="space-y-2">
-            <h2 className="font-semibold text-zinc-900 dark:text-zinc-50">Upcoming ({d.upcoming.length})</h2>
-            {d.upcoming.length ? (
-              <>
-                <ItemList items={d.upcoming.slice(0, PREVIEW)} timezone={tz} onToggleComplete={(i) => toggleMut.mutate(i)} onSelect={openItem} label="Upcoming tasks" />
-                {moreLink('tasks', '/tasks', d.upcoming.length)}
-              </>
-            ) : (
-              <p className="text-sm text-zinc-500 dark:text-zinc-400">Nothing upcoming.</p>
-            )}
-          </section>
-          <section aria-label="Active projects" className="space-y-2">
-            <h2 className="font-semibold text-zinc-900 dark:text-zinc-50">Active projects ({d.activeProjects.length})</h2>
-            {d.activeProjects.length ? (
-              <ul className="space-y-2">
-                {d.activeProjects.slice(0, PREVIEW).map((p) => (
-                  <li key={p.id} className={`${cardCls} px-3.5 py-3`}>
-                    <Link to={routeForItem(p.type || 'project', p.id)} className="font-medium text-zinc-900 hover:underline dark:text-zinc-50">
-                      {p.title || '(untitled project)'}
-                    </Link>
-                    {p.body ? <p className="mt-1 line-clamp-2 text-sm text-zinc-500 dark:text-zinc-400">{p.body}</p> : null}
-                  </li>
-                ))}
-              </ul>
-            ) : (
-              <p className="text-sm text-zinc-500 dark:text-zinc-400">No active projects.</p>
-            )}
-            {d.activeProjects.length ? moreLink('projects', '/projects', d.activeProjects.length) : null}
-          </section>
-          <section aria-label="Pinned notes" className="space-y-2 lg:col-span-2">
-            <h2 className="font-semibold text-zinc-900 dark:text-zinc-50">Pinned notes ({d.pinnedNotes.length})</h2>
-            {d.pinnedNotes.length ? (
-              <ul className="grid gap-2 sm:grid-cols-2">
-                {d.pinnedNotes.slice(0, PREVIEW).map((n) => (
-                  <li key={n.id} className={`${cardCls} px-3.5 py-3`}>
-                    <Link to={routeForItem(n.type || 'note', n.id)} className="font-medium text-zinc-900 hover:underline dark:text-zinc-50">
-                      {n.title || '(untitled note)'}
-                    </Link>
-                    {n.body ? <p className="mt-1 line-clamp-3 text-sm text-zinc-500 dark:text-zinc-400">{n.body}</p> : null}
-                  </li>
-                ))}
-              </ul>
-            ) : (
-              <p className="text-sm text-zinc-500 dark:text-zinc-400">No pinned notes. Pin a note to keep it here.</p>
-            )}
-            {d.pinnedNotes.length ? moreLink('notes', '/notes', d.pinnedNotes.length) : null}
-          </section>
-          <section aria-label="Inbox" className="lg:col-span-2">
-            <div className={`${cardCls} flex flex-wrap items-center justify-between gap-3 px-4 py-3`}>
-              <p className="text-sm text-zinc-700 dark:text-zinc-200">
-                <span className="font-semibold">{d.inboxCount}</span> item{d.inboxCount === 1 ? '' : 's'} waiting in your inbox to be classified.
+        <div className="grid items-start gap-4 lg:grid-cols-[2fr_1fr]">
+          <div className="min-w-0 space-y-4">
+            {taskSection('Overdue tasks', 'Overdue', d.overdue, 'Nothing overdue')}
+            {taskSection('Today tasks', 'Today', d.today, 'Nothing scheduled')}
+            {taskSection('Upcoming tasks', 'Upcoming', d.upcoming, 'Nothing upcoming')}
+          </div>
+          <div className="min-w-0 space-y-4">
+            {linkList('Active projects', 'Active projects', d.activeProjects, 'None', '(untitled project)', '/projects')}
+            {linkList('Pinned notes', 'Pinned notes', d.pinnedNotes, 'None pinned', '(untitled note)', '/notes')}
+            <section aria-label="Inbox">
+              <p className="flex items-center justify-between gap-2 rounded-lg border border-zinc-200 px-3 py-2 text-sm text-zinc-700 dark:border-zinc-800 dark:text-zinc-200">
+                <span className="min-w-0 truncate">Inbox: {d.inboxCount} waiting</span>
+                <Link to="/inbox" className="shrink-0 font-medium text-amber-700 hover:underline dark:text-amber-400">Open inbox</Link>
               </p>
-              <Link to="/inbox" className="text-sm font-medium text-amber-700 hover:underline dark:text-amber-400">Open inbox</Link>
-            </div>
-          </section>
+            </section>
+          </div>
         </div>
       )}
     </div>

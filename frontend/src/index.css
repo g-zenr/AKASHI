@@ -46,6 +46,10 @@ table { overflow-wrap: normal; }
 .dark .fc-col-header-cell-cushion,
 .dark .fc-daygrid-day-number { color: #e4e4e7; }
 
+.sidebar-nav { scrollbar-width: thin; scrollbar-color: #a1a1aa transparent; }
+.sidebar-nav::-webkit-scrollbar { width: 6px; }
+.sidebar-nav::-webkit-scrollbar-thumb { background: #a1a1aa; border-radius: 3px; }
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
 }

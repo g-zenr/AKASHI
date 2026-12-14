@@ -83,3 +83,39 @@ At 1440x900, 1024x768, 390x844 and 320x700, in dark and light:
 - the primary action is obvious;
 - axe reports no violations and the browser tests pass;
 - fresh screenshots are saved in `docs/screenshots/`.
+
+## Task board
+
+Tasks opens on a kanban board; the list view stays one click away and the choice is remembered.
+
+**Workflow:** `backlog` → `todo` → `in_progress` → `in_review` → `done`, plus `cancelled`. New tasks start in `todo`. Any status can move to any other. Moving into `done` completes the task (completion time, recurrence); moving out reopens it. The server enforces the status set; the UI never invents one.
+
+**Board**
+- One column per status with its count. `cancelled` is hidden behind a toggle. Columns fill the viewport height and scroll on their own; on phones, one column at a time with a status switcher.
+- Drag and drop between and within columns with mouse and touch, and the same moves by keyboard. A "Move to" menu on every card does it without dragging.
+- Order inside a column is saved and survives reload.
+- A card shows title, priority, due date (red when overdue), tags, project, subtask progress and a Blocked marker when a dependency is unfinished. Only what exists.
+- Add a task from the top of any column by typing a title and pressing Enter.
+- Clicking a card opens its detail in a side drawer; the board stays visible behind it.
+- Filters: search, project, priority, tag. They apply to the board and the list.
+- Moving a blocked task to `done` asks first. Every move shows Undo and works offline through the sync queue.
+
+## Calendar
+
+**Everything dated appears on its date:** events, tasks (due and start dates), journal entries, goals and milestones, decision review dates, learning sessions, expenses and project dates. Each type has an icon and label (not colour alone), a show/hide filter that is remembered, and opens its item on click. Choosing a day lists all of it and offers to add a task or event on that date. Dragging a task or event to another day reschedules it, with Undo.
+
+**Philippine holidays** are shown on their dates, marked as *Regular holiday* or *Special non-working day*, and can be switched off. The data ships with the app (no calls to outside services). Every year's list names its official source; dates not yet proclaimed are not guessed.
+
+## Projects
+
+**Workflow:** `planning` → `active` → `completed`, with `on_hold` and `cancelled`. The current status and the next sensible action are visible on the project (Start, Put on hold, Resume, Complete, Reopen, Cancel). Completing a project with unfinished tasks asks first and says how many. Status changes show Undo.
+
+**Tasks and projects:** a task's project is optional. Set, change or clear it from the task form, the board card and the task drawer. Tasks without a project are normal, never an error, and can be filtered as "No project".
+
+**Project page:** progress (done ÷ linked tasks), its own task board using the same columns, linked notes and documents, dates, and "Add task" that fills in the project.
+
+**On the calendar:** a project with dates shows as a span from start to due date (a single marker if it has only one), its tasks show on their own dates with the project name, and the calendar can be filtered by project.
+
+## Theme switch
+
+Dark, light and system are all supported. A one-click theme switch sits in the desktop sidebar and the mobile top bar, not only in Settings. Both themes meet the same contrast rules and are screenshot-tested on every screen.

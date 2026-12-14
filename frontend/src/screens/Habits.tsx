@@ -6,9 +6,9 @@ import { qk, useHabitLogs, useInvalidateItems, useItems, useUpdateCachedItem } f
 import type { HabitLogsData, Item } from '../api/types';
 import { ConfirmDialog } from '../components/Dialog';
 import { ItemForm, type ItemFormValues } from '../components/ItemForm';
-import { ItemList } from '../components/ItemList';
-import { EmptyState, ErrorState, LoadingState, NoWorkspaceState, PageHeader } from '../components/States';
-import { badgeCls, btnDanger, btnPrimary, cardCls, inputCls, labelCls } from '../components/ui';
+import { ItemList, isDefaultStatus } from '../components/ItemList';
+import { EmptyState, ErrorState, ListDetail, LoadingState, NoWorkspaceState, PageHeader, Toast } from '../components/States';
+import { badgeCls, btnDanger, btnPrimary, cardCls, inputCls, labelCls, sectionHeadingCls } from '../components/ui';
 import { addDaysISO } from '../lib/dates';
 import { errorMessage, todayInTz } from '../lib/format';
 import { computeStreaks } from '../lib/habits';
@@ -64,6 +64,7 @@ export default function Habits() {
   const [showForm, setShowForm] = useState(false);
   const [selectedId, setSelectedId] = useSelectedId(params.get('open'));
   const [message, setMessage] = useState<string | null>(null);
+  const [undoItem, setUndoItem] = useState<Item | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
 
   const habitsQuery = useItems(workspaceId, 'habits', { limit: 100 });
@@ -161,10 +162,24 @@ export default function Habits() {
       if (!workspaceId) throw new Error('No workspace selected');
       return api.deleteItem(workspaceId, 'habits', item.id, item.version);
     },
-    onSuccess: (_r, item) => {
+    onSuccess: (r, item) => {
       setConfirmDelete(false);
       setSelectedId(null);
+      setUndoItem(r);
       setMessage(`Deleted “${item.title}”. Find it in Trash to restore.`);
+      if (workspaceId) invalidate(workspaceId, 'habits');
+    },
+    onError: (e) => setMessage(errorMessage(e)),
+  });
+
+  const restoreMut = useMutation({
+    mutationFn: (item: Item) => {
+      if (!workspaceId) throw new Error('No workspace selected');
+      return api.restoreItem(workspaceId, 'habits', item.id, item.version);
+    },
+    onSuccess: (restored) => {
+      setUndoItem(null);
+      setMessage(`Restored “${restored.title}”.`);
       if (workspaceId) invalidate(workspaceId, 'habits');
     },
     onError: (e) => setMessage(errorMessage(e)),
@@ -182,22 +197,21 @@ export default function Habits() {
     <div>
       <PageHeader
         title="Habits"
-        description={`Log completion by local day in ${tz}. A skip neither breaks nor extends a streak.`}
         actions={
           <button type="button" className={btnPrimary} onClick={() => setShowForm((s) => !s)}>
             {showForm ? 'Close' : 'New habit'}
           </button>
         }
       />
-      {message ? (
-        <p role="status" className="mb-4 rounded-md border border-zinc-200 bg-white px-3 py-2 text-sm dark:border-zinc-800 dark:bg-zinc-900">
-          {message}
-        </p>
-      ) : null}
+      <Toast
+        message={message}
+        onDismiss={() => { setMessage(null); setUndoItem(null); }}
+        onUndo={undoItem ? () => restoreMut.mutate(undoItem) : undefined}
+      />
 
       {showForm ? (
-        <section aria-label="New habit" className={`${cardCls} mb-5 p-4`}>
-          <h2 className="mb-3 font-semibold">New habit</h2>
+        <section aria-label="New habit" className={`${cardCls} mb-4 max-w-[640px] p-4`}>
+          <h2 className={`${sectionHeadingCls} mb-3`}>New habit</h2>
           <HabitEditor
             submitLabel="Create habit"
             isPending={createMut.isPending}
@@ -221,14 +235,17 @@ export default function Habits() {
           }
         />
       ) : (
-        <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(320px,460px)]">
-          <ItemList items={habits} timezone={tz} selectedId={selectedId} onSelect={(i) => setSelectedId(i.id)} label="Habits" />
-          {selected ? (
-            <section aria-label="Habit details" className={`${cardCls} space-y-5 p-4`}>
+        <ListDetail
+          hasSelection={Boolean(selected)}
+          onBack={() => setSelectedId(null)}
+          backLabel="Back to habits"
+          list={<ItemList items={habits} timezone={tz} selectedId={selectedId} onSelect={(i) => setSelectedId(i.id)} label="Habits" />}
+          detail={selected ? (
+            <section aria-label="Habit details" className={`${cardCls} space-y-4 p-4 lg:h-full lg:overflow-y-auto`}>
               <div>
-                <h2 className="font-semibold text-zinc-950 dark:text-zinc-50">{selected.title || '(untitled habit)'}</h2>
-                <div className="mt-1.5 flex flex-wrap gap-1.5 text-xs text-zinc-500">
-                  <span className={badgeCls}>{selected.status ?? 'active'}</span>
+                <h2 className="text-base font-semibold text-zinc-950 dark:text-zinc-50">{selected.title || '(untitled habit)'}</h2>
+                <div className="mt-2 flex flex-wrap gap-2 text-xs text-zinc-500">
+                  {!isDefaultStatus(selected) ? <span className={badgeCls}>{selected.status ?? 'active'}</span> : null}
                   <span className={badgeCls}>Schedule: {String(selected.data.frequency ?? 'daily')}</span>
                 </div>
               </div>
@@ -251,11 +268,8 @@ export default function Habits() {
                   </div>
 
                   <div>
-                    <h3 className="mb-2 font-semibold text-zinc-900 dark:text-zinc-50">Last 14 days</h3>
-                    <p className="mb-2 text-xs text-zinc-500 dark:text-zinc-400">
-                      Activate a day to cycle: not logged → done → skip → cleared.
-                    </p>
-                    <div className="flex flex-wrap gap-1.5" role="group" aria-label="Last 14 days">
+                    <h3 className={`${sectionHeadingCls} mb-2`}>Last 14 days</h3>
+                    <div className="flex flex-wrap gap-2" role="group" aria-label="Last 14 days">
                       {last14.map((date) => {
                         const state = logByDate.get(date);
                         const label =
@@ -287,11 +301,10 @@ export default function Habits() {
                         );
                       })}
                     </div>
-                    <p className="mt-1 text-xs text-zinc-500 dark:text-zinc-400">Today is {today}. Ring marks today; solid is done, dashed is skip.</p>
                   </div>
 
                   <div>
-                    <h3 className="mb-2 font-semibold text-zinc-900 dark:text-zinc-50">History</h3>
+                    <h3 className={`${sectionHeadingCls} mb-2`}>History</h3>
                     {logs.length === 0 ? (
                       <p className="text-sm text-zinc-500 dark:text-zinc-400">No days logged yet.</p>
                     ) : (
@@ -319,10 +332,8 @@ export default function Habits() {
                 Delete habit
               </button>
             </section>
-          ) : (
-            <p className="text-sm text-zinc-500 dark:text-zinc-400">Select a habit to log today, see your streak, and browse history.</p>
-          )}
-        </div>
+          ) : null}
+        />
       )}
 
       <ConfirmDialog

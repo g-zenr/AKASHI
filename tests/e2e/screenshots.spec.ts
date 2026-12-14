@@ -73,11 +73,32 @@ test('seed screenshots workspace and capture every main screen', async ({ authed
 
   mkdirSync(shotsDir, { recursive: true });
   const profile = test.info().project.name;
+  // Viewport captures (not full-page) so each file shows exactly the size in
+  // DESIGN.md's "Done means" list.
   for (const route of ROUTES) {
     await page.goto(route.path);
     await expect(page.getByRole('heading', { name: route.heading, exact: true }).first()).toBeVisible({ timeout: 20_000 });
     await page.waitForTimeout(1000);
-    await page.screenshot({ path: join(shotsDir, `${slug(route.path)}-${profile}.png`), fullPage: true });
+    await page.screenshot({ path: join(shotsDir, `${slug(route.path)}-${profile}.png`) });
+  }
+  if (profile === 'desktop') {
+    const extra = ROUTES.filter((r) => ['/today', '/tasks', '/expenses'].includes(r.path));
+    await page.setViewportSize({ width: 1024, height: 768 });
+    for (const route of extra) {
+      await page.goto(route.path);
+      await expect(page.getByRole('heading', { name: route.heading, exact: true }).first()).toBeVisible({ timeout: 20_000 });
+      await page.waitForTimeout(800);
+      await page.screenshot({ path: join(shotsDir, `${slug(route.path)}-1024.png`) });
+    }
+    await page.setViewportSize({ width: 1440, height: 950 });
+    await page.evaluate(() => localStorage.setItem('akashi-theme', 'light'));
+    for (const route of extra) {
+      await page.goto(route.path);
+      await expect(page.getByRole('heading', { name: route.heading, exact: true }).first()).toBeVisible({ timeout: 20_000 });
+      await page.waitForTimeout(800);
+      await page.screenshot({ path: join(shotsDir, `${slug(route.path)}-light-desktop.png`) });
+    }
+    await page.evaluate(() => localStorage.setItem('akashi-theme', 'dark'));
   }
   await page.goto('/login').catch(() => undefined);
 });
@@ -94,6 +115,6 @@ test('320px narrow width has no horizontal overflow on key screens', async ({ au
     await page.waitForTimeout(800);
     await expectNoHorizontalOverflow(page, `${route} @320px`);
     const profile = test.info().project.name;
-    await page.screenshot({ path: join(shotsDir, `${slug(route)}-320-${profile}.png`), fullPage: true });
+    await page.screenshot({ path: join(shotsDir, `${slug(route)}-320-${profile}.png`) });
   }
 });

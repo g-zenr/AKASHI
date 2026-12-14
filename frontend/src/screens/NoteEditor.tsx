@@ -53,7 +53,7 @@ export default function NoteEditor({ content, onChange, ariaLabel = 'Note body' 
     return <p className="text-sm text-zinc-500">Loading editor…</p>;
   }
 
-  const btn = `${btnGhost} px-2.5 py-1.5`;
+  const btn = `${btnGhost} px-2 py-2`;
   const applyLink = () => {
     const url = window.prompt('Link URL (https://…):');
     if (!url) return;
@@ -62,7 +62,7 @@ export default function NoteEditor({ content, onChange, ariaLabel = 'Note body' 
 
   return (
     <div className="rounded-md border border-zinc-300 dark:border-zinc-700">
-      <div className="flex flex-wrap gap-1.5 border-b border-zinc-200 p-2 dark:border-zinc-800" role="toolbar" aria-label="Formatting">
+      <div className="flex flex-wrap gap-2 border-b border-zinc-200 p-2 dark:border-zinc-800" role="toolbar" aria-label="Formatting">
         <button type="button" className={btn} aria-label="Bold" aria-pressed={editor.isActive('bold')} onClick={() => editor.chain().focus().toggleBold().run()}>
           <Bold className="h-4 w-4" aria-hidden />
         </button>

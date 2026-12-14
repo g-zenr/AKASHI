@@ -343,6 +343,9 @@ test('E2E-03 320px viewport: capture/complete work with no overflow and clean ax
   await form.getByLabel('Title', { exact: true }).fill(title);
   await form.getByRole('button', { name: 'Create task' }).click();
   await expect(page.getByText(title).first()).toBeVisible();
+  // Below 1024px the detail replaces the list; go back before the list-row checkbox.
+  const back = page.getByRole('button', { name: /^Back to / }).first();
+  if (await back.isVisible().catch(() => false)) await back.click();
   await page.getByLabel(new RegExp(`Complete ${title}`)).click();
   await expect(page.getByLabel(new RegExp(`Reopen ${title}`))).toBeChecked();
   await expectNoHorizontalOverflow(page, '/tasks @320px');

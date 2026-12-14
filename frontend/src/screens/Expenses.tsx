@@ -5,8 +5,8 @@ import { api } from '../api/client';
 import { useInvalidateItems, useItems, useUpdateCachedItem } from '../api/hooks';
 import type { Item, ItemInput } from '../api/types';
 import { ConfirmDialog } from '../components/Dialog';
-import { EmptyState, ErrorState, LoadingState, NoWorkspaceState, PageHeader } from '../components/States';
-import { badgeCls, btnDanger, btnGhost, btnPrimary, cardCls, inputCls, labelCls } from '../components/ui';
+import { EmptyState, ErrorState, ListDetail, LoadingState, NoWorkspaceState, PageHeader, Toast, Toolbar, ToolbarField } from '../components/States';
+import { badgeCls, btnDanger, btnGhost, btnPrimary, cardCls, inputCls, labelCls, listCls, sectionHeadingCls } from '../components/ui';
 import { downloadText } from '../lib/csv';
 import { isValidISODate, monthRange } from '../lib/dates';
 import { errorMessage, todayInTz } from '../lib/format';
@@ -131,11 +131,7 @@ function ExpenseForm({
             onChange={(e) => setAmountText(e.target.value)}
             placeholder="1,250.50"
             inputMode="decimal"
-            aria-describedby={`${uid}-amount-help`}
           />
-          <p id={`${uid}-amount-help`} className="mt-1 text-xs text-zinc-500 dark:text-zinc-400">
-            Stored exactly in minor units — never as a float.
-          </p>
         </div>
         <div>
           <label htmlFor={`${uid}-currency`} className={labelCls}>Currency</label>
@@ -179,6 +175,7 @@ export default function Expenses() {
   const [showForm, setShowForm] = useState(false);
   const [selectedId, setSelectedId] = useSelectedId(params.get('open'));
   const [message, setMessage] = useState<string | null>(null);
+  const [undoItem, setUndoItem] = useState<Item | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [kindFilter, setKindFilter] = useState('');
   const [categoryFilter, setCategoryFilter] = useState('');
@@ -259,10 +256,24 @@ export default function Expenses() {
       if (!workspaceId) throw new Error('No workspace selected');
       return api.deleteItem(workspaceId, 'expenses', item.id, item.version);
     },
-    onSuccess: (_r, item) => {
+    onSuccess: (r, item) => {
       setConfirmDelete(false);
       setSelectedId(null);
+      setUndoItem(r);
       setMessage(`Deleted “${item.title}”. Find it in Trash to restore.`);
+      if (workspaceId) invalidate(workspaceId, 'expenses');
+    },
+    onError: (e) => setMessage(errorMessage(e)),
+  });
+
+  const restoreMut = useMutation({
+    mutationFn: (item: Item) => {
+      if (!workspaceId) throw new Error('No workspace selected');
+      return api.restoreItem(workspaceId, 'expenses', item.id, item.version);
+    },
+    onSuccess: (restored) => {
+      setUndoItem(null);
+      setMessage(`Restored “${restored.title}”.`);
       if (workspaceId) invalidate(workspaceId, 'expenses');
     },
     onError: (e) => setMessage(errorMessage(e)),
@@ -284,7 +295,7 @@ export default function Expenses() {
       downloadText('expenses.csv', csv, 'text/csv;charset=utf-8');
       return csv;
     },
-    onSuccess: () => setMessage('Expenses exported as CSV. Amounts are in minor units (amount_minor) with exact decimal amounts alongside.'),
+    onSuccess: () => setMessage('Expenses exported as CSV.'),
     onError: (e) => setMessage(errorMessage(e)),
   });
 
@@ -294,7 +305,6 @@ export default function Expenses() {
     <div>
       <PageHeader
         title="Expenses"
-        description="Manual income and expenses. Amounts are stored as exact integer minor units per currency — never floats."
         actions={
           <>
             <button type="button" className={btnGhost} onClick={() => exportMut.mutate()} disabled={exportMut.isPending || baseItems.length === 0}>
@@ -306,66 +316,62 @@ export default function Expenses() {
           </>
         }
       />
-      {message ? (
-        <p role="status" className="mb-4 rounded-md border border-zinc-200 bg-white px-3 py-2 text-sm dark:border-zinc-800 dark:bg-zinc-900">
-          {message}
-        </p>
-      ) : null}
+      <Toast
+        message={message}
+        onDismiss={() => { setMessage(null); setUndoItem(null); }}
+        onUndo={undoItem ? () => restoreMut.mutate(undoItem) : undefined}
+      />
 
-      <div className="mb-4 grid gap-2 sm:grid-cols-4">
-        <div>
-          <label htmlFor="expense-kind-filter" className={labelCls}>Type</label>
+      <Toolbar ariaLabel="Expense filters">
+        <ToolbarField grow label="Type" htmlFor="expense-kind-filter">
           <select id="expense-kind-filter" className={inputCls} value={kindFilter} onChange={(e) => setKindFilter(e.target.value)}>
             <option value="">All types</option>
             <option value="expense">Expenses</option>
             <option value="income">Income</option>
           </select>
-        </div>
-        <div>
-          <label htmlFor="expense-category-filter" className={labelCls}>Category</label>
+        </ToolbarField>
+        <ToolbarField grow label="Category" htmlFor="expense-category-filter">
           <select id="expense-category-filter" className={inputCls} value={categoryFilter} onChange={(e) => setCategoryFilter(e.target.value)}>
             <option value="">All categories</option>
             {categories.map((c) => (
               <option key={c} value={c}>{c}</option>
             ))}
           </select>
-        </div>
-        <div>
-          <label htmlFor="expense-currency-filter" className={labelCls}>Currency</label>
+        </ToolbarField>
+        <ToolbarField grow label="Currency" htmlFor="expense-currency-filter">
           <select id="expense-currency-filter" className={inputCls} value={currencyFilter} onChange={(e) => setCurrencyFilter(e.target.value)}>
             <option value="">All currencies</option>
             {Array.from(new Set([defaultCurrency, ...CURRENCIES])).map((c) => (
               <option key={c} value={c}>{c}</option>
             ))}
           </select>
-        </div>
-        <div>
-          <label htmlFor="expense-month-filter" className={labelCls}>Month</label>
+        </ToolbarField>
+        <ToolbarField grow label="Month" htmlFor="expense-month-filter">
           <input id="expense-month-filter" type="month" className={inputCls} value={month} onChange={(e) => setMonth(e.target.value)} />
-        </div>
-      </div>
+        </ToolbarField>
+      </Toolbar>
 
       {summaries.length ? (
-        <section aria-label="Summaries by currency" className={`${cardCls} mb-5 p-0`}>
+        <section aria-label="Summaries by currency" className={`${cardCls} mb-4 p-0`}>
           {/* eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- scrollable region must be keyboard-focusable */}
           <div role="region" aria-label="Summaries by currency, scrollable" tabIndex={0} className="overflow-x-auto">
           <table className="w-full text-left text-sm">
-            <caption className="px-4 pt-3 text-left font-semibold">Summaries by currency{month ? ` — ${month}` : ''}</caption>
+            <caption className="px-3 pt-3 text-left text-[13px] font-semibold">Summaries by currency{month ? ` — ${month}` : ''}</caption>
             <thead>
               <tr className="border-b border-zinc-200 text-xs text-zinc-600 dark:border-zinc-800 dark:text-zinc-400">
                 <th scope="col" className="px-4 py-2">Currency</th>
-                <th scope="col" className="px-4 py-2">Income</th>
-                <th scope="col" className="px-4 py-2">Expenses</th>
-                <th scope="col" className="px-4 py-2">Net</th>
+                <th scope="col" className="px-3 py-2 text-right">Income</th>
+                <th scope="col" className="px-3 py-2 text-right">Expenses</th>
+                <th scope="col" className="px-3 py-2 text-right">Net</th>
               </tr>
             </thead>
             <tbody>
               {summaries.map((s) => (
                 <tr key={s.currency} className="border-b border-zinc-100 last:border-0 dark:border-zinc-800">
-                  <th scope="row" className="px-4 py-2 font-medium">{s.currency}</th>
-                  <td className="px-4 py-2">{formatMinor(s.incomeMinor, s.currency)}</td>
-                  <td className="px-4 py-2">{formatMinor(s.expenseMinor, s.currency)}</td>
-                  <td className="px-4 py-2 font-medium">{formatMinor(s.incomeMinor - s.expenseMinor, s.currency)}</td>
+                  <th scope="row" className="px-3 py-2 font-medium">{s.currency}</th>
+                  <td className="px-3 py-2 text-right tabular-nums">{formatMinor(s.incomeMinor, s.currency)}</td>
+                  <td className="px-3 py-2 text-right tabular-nums">{formatMinor(s.expenseMinor, s.currency)}</td>
+                  <td className="px-3 py-2 text-right font-medium tabular-nums">{formatMinor(s.incomeMinor - s.expenseMinor, s.currency)}</td>
                 </tr>
               ))}
             </tbody>
@@ -375,8 +381,8 @@ export default function Expenses() {
       ) : null}
 
       {showForm ? (
-        <section aria-label="New expense or income" className={`${cardCls} mb-5 p-4`}>
-          <h2 className="mb-3 font-semibold">New entry</h2>
+        <section aria-label="New expense or income" className={`${cardCls} mb-4 max-w-[640px] p-4`}>
+          <h2 className={`${sectionHeadingCls} mb-3`}>New entry</h2>
           <ExpenseForm
             defaultDate={today}
             defaultCurrency={defaultCurrency}
@@ -403,39 +409,41 @@ export default function Expenses() {
           }
         />
       ) : (
-        <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(320px,440px)]">
-          <ul className="space-y-2" aria-label="Expenses and income">
+        <ListDetail
+          hasSelection={Boolean(selected)}
+          onBack={() => setSelectedId(null)}
+          backLabel="Back to expenses"
+          heightClass="lg:h-[calc(100dvh-264px)]"
+          list={
+          <ul className={`${listCls} h-full divide-y divide-zinc-200 overflow-y-auto dark:divide-zinc-800`} aria-label="Expenses and income">
             {filtered.map((e) => {
               const income = e.data.kind === 'income';
               const amount = e.amountMinor ?? 0;
               return (
-                <li key={e.id} className={`${cardCls} flex items-start justify-between gap-3 px-3.5 py-3 ${selectedId === e.id ? 'ring-2 ring-amber-600 dark:ring-amber-500' : ''}`}>
-                  <button type="button" className="min-w-0 flex-1 text-left" onClick={() => setSelectedId(e.id)}>
-                    <span className="block truncate font-medium text-zinc-900 dark:text-zinc-50">{e.title || '(untitled entry)'}</span>
-                    <span className="mt-1 flex flex-wrap gap-1.5 text-xs text-zinc-500 dark:text-zinc-400">
-                      <span className={badgeCls}>{income ? 'Income' : 'Expense'}</span>
-                      <span className={badgeCls}>{typeof e.data.category === 'string' ? e.data.category : 'Uncategorised'}</span>
-                      <span>{e.startDate ?? ''}</span>
-                      {e.tags.map((t) => (
-                        <span key={t} className={badgeCls}>#{t}</span>
-                      ))}
-                    </span>
+                <li key={e.id} className={`flex min-h-11 items-center gap-2 px-3 py-2 md:min-h-9 ${selectedId === e.id ? 'bg-amber-50 dark:bg-amber-950/30' : ''}`} aria-current={selectedId === e.id ? 'true' : undefined}>
+                  <button type="button" className="min-w-0 flex-1 truncate text-left text-sm font-medium text-zinc-900 dark:text-zinc-50" onClick={() => setSelectedId(e.id)}>
+                    {e.title || '(untitled entry)'}
                   </button>
-                  <p className={`shrink-0 text-sm font-semibold ${income ? 'text-emerald-700 dark:text-emerald-400' : 'text-zinc-800 dark:text-zinc-100'}`}>
+                  <span className="hidden shrink-0 items-center gap-2 text-xs text-zinc-500 md:flex dark:text-zinc-400">
+                    <span className={badgeCls}>{income ? 'Income' : 'Expense'}</span>
+                    <span className={badgeCls}>{typeof e.data.category === 'string' ? e.data.category : 'Uncategorised'}</span>
+                    <span>{e.startDate ?? ''}</span>
+                  </span>
+                  <p className={`shrink-0 text-right text-sm font-semibold tabular-nums ${income ? 'text-emerald-700 dark:text-emerald-400' : 'text-zinc-800 dark:text-zinc-100'}`}>
                     {income ? '+' : '−'}{formatMinor(Math.abs(amount), e.currency ?? defaultCurrency)}
                   </p>
                 </li>
               );
             })}
           </ul>
-
-          {selected ? (
-            <section aria-label="Expense details" className={`${cardCls} space-y-5 p-4`}>
+          }
+          detail={selected ? (
+            <section aria-label="Expense details" className={`${cardCls} space-y-4 p-4 lg:h-full lg:overflow-y-auto`}>
               <div>
-                <h2 className="font-semibold text-zinc-950 dark:text-zinc-50">{selected.title || '(untitled entry)'}</h2>
+                <h2 className="text-base font-semibold text-zinc-950 dark:text-zinc-50">{selected.title || '(untitled entry)'}</h2>
                 <p className="mt-1 text-sm text-zinc-600 dark:text-zinc-300">
                   {selected.data.kind === 'income' ? 'Income' : 'Expense'} · {typeof selected.data.category === 'string' ? selected.data.category : 'Uncategorised'} ·{' '}
-                  {formatMinor(selected.amountMinor ?? 0, selected.currency ?? defaultCurrency)} ({selected.amountMinor ?? 0} minor units)
+                  {formatMinor(selected.amountMinor ?? 0, selected.currency ?? defaultCurrency)}
                 </p>
               </div>
               <ExpenseForm
@@ -452,10 +460,8 @@ export default function Expenses() {
                 Delete entry
               </button>
             </section>
-          ) : (
-            <p className="text-sm text-zinc-500 dark:text-zinc-400">Select an entry to edit it. Summaries above group totals per currency — currencies are never added together.</p>
-          )}
-        </div>
+          ) : null}
+        />
       )}
 
       <ConfirmDialog

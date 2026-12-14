@@ -6,10 +6,10 @@ import { useInvalidateItems, useItems, useUpdateCachedItem } from '../api/hooks'
 import type { Item } from '../api/types';
 import { ConfirmDialog } from '../components/Dialog';
 import { ItemForm, type ItemFormValues } from '../components/ItemForm';
-import { ItemList } from '../components/ItemList';
+import { ItemList, isDefaultStatus } from '../components/ItemList';
 import { LinkManager } from '../components/LinkManager';
-import { EmptyState, ErrorState, LoadingState, NoWorkspaceState, PageHeader } from '../components/States';
-import { badgeCls, btnDanger, btnGhost, btnPrimary, cardCls, inputCls, labelCls } from '../components/ui';
+import { EmptyState, ErrorState, ListDetail, LoadingState, NoWorkspaceState, PageHeader, Toast } from '../components/States';
+import { badgeCls, btnDanger, btnGhost, btnPrimary, cardCls, inputCls, labelCls, sectionHeadingCls } from '../components/ui';
 import { errorMessage } from '../lib/format';
 import { useSelectedId } from '../lib/useSelectedId';
 import { useWorkspace } from '../workspace/WorkspaceContext';
@@ -69,9 +69,6 @@ function GoalEditor({
           value={progressText}
           onChange={(e) => setProgressText(e.target.value)}
         />
-        <p className="mt-1 text-xs text-zinc-500 dark:text-zinc-400">
-          When milestones exist, progress is calculated from done milestones instead.
-        </p>
       </div>
       {error ? (
         <p role="alert" className="text-sm text-red-600 dark:text-red-400">{error}</p>
@@ -89,6 +86,7 @@ export default function Goals() {
   const [showForm, setShowForm] = useState(false);
   const [selectedId, setSelectedId] = useSelectedId(params.get('open'));
   const [message, setMessage] = useState<string | null>(null);
+  const [undo, setUndo] = useState<{ kind: 'goal' | 'toggleMs' | 'restoreMs'; item: Item } | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [msTitle, setMsTitle] = useState('');
   const [msDue, setMsDue] = useState('');
@@ -193,6 +191,7 @@ export default function Goals() {
     },
     onSuccess: (updated) => {
       if (workspaceId) updateCached(workspaceId, 'milestones', updated);
+      setUndo(isAchieved(updated.status) ? { kind: 'toggleMs', item: updated } : null);
       setMessage(`Milestone “${updated.title}” ${isAchieved(updated.status) ? 'done' : 'reopened'}.`);
       refresh();
     },
@@ -204,7 +203,8 @@ export default function Goals() {
       if (!workspaceId) throw new Error('No workspace selected');
       return api.deleteItem(workspaceId, 'milestones', m.id, m.version);
     },
-    onSuccess: (_r, m) => {
+    onSuccess: (r, m) => {
+      setUndo({ kind: 'restoreMs', item: r });
       setMessage(`Milestone “${m.title}” deleted. Find it in Trash to restore.`);
       refresh();
     },
@@ -216,10 +216,37 @@ export default function Goals() {
       if (!workspaceId) throw new Error('No workspace selected');
       return api.deleteItem(workspaceId, 'goals', item.id, item.version);
     },
-    onSuccess: (_r, item) => {
+    onSuccess: (r, item) => {
       setConfirmDelete(false);
       setSelectedId(null);
+      setUndo({ kind: 'goal', item: r });
       setMessage(`Deleted “${item.title}”. Find it in Trash to restore.`);
+      refresh();
+    },
+    onError: (e) => setMessage(errorMessage(e)),
+  });
+
+  const restoreGoalMut = useMutation({
+    mutationFn: (item: Item) => {
+      if (!workspaceId) throw new Error('No workspace selected');
+      return api.restoreItem(workspaceId, 'goals', item.id, item.version);
+    },
+    onSuccess: (restored) => {
+      setUndo(null);
+      setMessage(`Restored “${restored.title}”.`);
+      refresh();
+    },
+    onError: (e) => setMessage(errorMessage(e)),
+  });
+
+  const restoreMsMut = useMutation({
+    mutationFn: (item: Item) => {
+      if (!workspaceId) throw new Error('No workspace selected');
+      return api.restoreItem(workspaceId, 'milestones', item.id, item.version);
+    },
+    onSuccess: (restored) => {
+      setUndo(null);
+      setMessage(`Restored “${restored.title}”.`);
       refresh();
     },
     onError: (e) => setMessage(errorMessage(e)),
@@ -236,22 +263,21 @@ export default function Goals() {
     <div>
       <PageHeader
         title="Goals"
-        description="Measurable goals with milestones. Progress comes from milestones when they exist, otherwise from the percentage you set."
         actions={
           <button type="button" className={btnPrimary} onClick={() => setShowForm((s) => !s)}>
             {showForm ? 'Close' : 'New goal'}
           </button>
         }
       />
-      {message ? (
-        <p role="status" className="mb-4 rounded-md border border-zinc-200 bg-white px-3 py-2 text-sm dark:border-zinc-800 dark:bg-zinc-900">
-          {message}
-        </p>
-      ) : null}
+      <Toast
+        message={message}
+        onDismiss={() => { setMessage(null); setUndo(null); }}
+        onUndo={undo ? () => (undo.kind === 'goal' ? restoreGoalMut.mutate(undo.item) : undo.kind === 'toggleMs' ? toggleMsMut.mutate(undo.item) : restoreMsMut.mutate(undo.item)) : undefined}
+      />
 
       {showForm ? (
-        <section aria-label="New goal" className={`${cardCls} mb-5 p-4`}>
-          <h2 className="mb-3 font-semibold">New goal</h2>
+        <section aria-label="New goal" className={`${cardCls} mb-4 max-w-[640px] p-4`}>
+          <h2 className={`${sectionHeadingCls} mb-3`}>New goal</h2>
           <GoalEditor
             projects={projects}
             submitLabel="Create goal"
@@ -276,14 +302,17 @@ export default function Goals() {
           }
         />
       ) : (
-        <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(320px,460px)]">
-          <ItemList items={goals} timezone={tz} selectedId={selectedId} onSelect={(i) => setSelectedId(i.id)} label="Goals" />
-          {selected ? (
-            <section aria-label="Goal details" className={`${cardCls} space-y-5 p-4`}>
+        <ListDetail
+          hasSelection={Boolean(selected)}
+          onBack={() => setSelectedId(null)}
+          backLabel="Back to goals"
+          list={<ItemList items={goals} timezone={tz} selectedId={selectedId} onSelect={(i) => setSelectedId(i.id)} label="Goals" />}
+          detail={selected ? (
+            <section aria-label="Goal details" className={`${cardCls} space-y-4 p-4 lg:h-full lg:overflow-y-auto`}>
               <div>
-                <h2 className="font-semibold text-zinc-950 dark:text-zinc-50">{selected.title || '(untitled goal)'}</h2>
-                <div className="mt-1.5 flex flex-wrap gap-1.5 text-xs text-zinc-500">
-                  <span className={badgeCls}>{selected.status ?? 'active'}</span>
+                <h2 className="text-base font-semibold text-zinc-950 dark:text-zinc-50">{selected.title || '(untitled goal)'}</h2>
+                <div className="mt-2 flex flex-wrap gap-2 text-xs text-zinc-500">
+                  {!isDefaultStatus(selected) ? <span className={badgeCls}>{selected.status ?? 'active'}</span> : null}
                   {selected.dueDate ? <span className={badgeCls}>Target {selected.dueDate}</span> : null}
                 </div>
               </div>
@@ -302,23 +331,23 @@ export default function Goals() {
                   aria-valuemin={0}
                   aria-valuemax={100}
                   aria-valuenow={progress}
-                  className="mt-1.5 h-3 w-full overflow-hidden rounded-full bg-zinc-200 dark:bg-zinc-800"
+                  className="mt-2 h-3 w-full overflow-hidden rounded-full bg-zinc-200 dark:bg-zinc-800"
                 >
                   <div className="h-full bg-amber-600" style={{ width: `${Math.min(100, Math.max(0, progress))}%` }} />
                 </div>
               </div>
 
               <section aria-label="Milestones">
-                <h3 className="font-semibold text-zinc-900 dark:text-zinc-50">Milestones</h3>
+                <h3 className={sectionHeadingCls}>Milestones</h3>
                 {milestonesQuery.isLoading ? (
                   <p className="mt-1 text-sm text-zinc-500">Loading milestones…</p>
                 ) : milestones.length ? (
-                  <ul className="mt-2 space-y-1.5">
+                  <ul className="mt-2 space-y-2">
                     {milestones.map((m) => (
                       <li key={m.id} className="flex items-center gap-2 rounded-md border border-zinc-200 px-3 py-2 text-sm dark:border-zinc-800">
                         <input
                           type="checkbox"
-                          className="h-4.5 w-4.5 shrink-0 accent-amber-700"
+                          className="h-5 w-5 shrink-0 accent-amber-700"
                           checked={isAchieved(m.status)}
                           onChange={() => toggleMsMut.mutate(m)}
                           aria-label={`${isAchieved(m.status) ? 'Reopen' : 'Complete'} milestone ${m.title}`}
@@ -334,7 +363,7 @@ export default function Goals() {
                     ))}
                   </ul>
                 ) : (
-                  <p className="mt-1 text-sm text-zinc-500 dark:text-zinc-400">No milestones yet. Progress uses the percentage below.</p>
+                  <p className="mt-1 text-sm text-zinc-500 dark:text-zinc-400">No milestones yet.</p>
                 )}
                 <form onSubmit={submitMilestone} className="mt-3 grid gap-2 sm:grid-cols-[1fr_auto_auto] sm:items-end">
                   <div>
@@ -366,10 +395,8 @@ export default function Goals() {
                 <LinkManager wsId={workspaceId} itemId={selected.id} targets={targets} heading="Linked projects & tasks" onOpenItem={() => undefined} />
               ) : null}
             </section>
-          ) : (
-            <p className="text-sm text-zinc-500 dark:text-zinc-400">Select a goal to add milestones and track progress.</p>
-          )}
-        </div>
+          ) : null}
+        />
       )}
 
       <ConfirmDialog
