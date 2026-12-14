@@ -87,3 +87,16 @@ Sign-up is disabled in GoTrue. `AKASHI_OWNER_EMAIL` is the only account the API 
 ## Frontend
 
 React, TypeScript strict, Vite, React Router, TanStack Query, Tailwind with local shadcn-style components, lucide, Tiptap, Cytoscape, FullCalendar, Recharts, Dexie, vite-plugin-pwa. Routes are those in master plan section 16, lazy-loaded. A per-type view registry drives shared list, form and detail components. Dark is the first-visit theme. Offline writes use the same `Mutation` shape, stored in Dexie, replayed in order to `sync/mutations`.
+
+## Response shapes for the later modules
+
+Both lanes build to these.
+
+- `GET …/calendar?from&to` -> `{entries:[{itemId,type:"event"|"task",title,startAt?,endAt?,startDate?,endDate?,allDay,recurring,occurrence:"YYYY-MM-DD",status?}]}`. An exception is a PATCH of the event's `data.recurrence` (`rrule`, `exdates:[date]`, `overrides:{date:{title?,startAt?,endAt?}}`).
+- `GET …/habits/{id}/logs?from&to` -> `{logs:[{date,state}],streak,longestStreak}`; `PUT …/{date}` body `{state:"done"|"skip"}`; a skip neither breaks nor extends a streak.
+- `POST …/documents` multipart fields `file`, `title?`, `projectId?` -> document item with `data:{filename,contentType,size,sha256}`; errors 413 `file_too_large`, 422 `file_type_not_allowed`.
+- `GET …/analytics?from&to` -> `{range:{from,to},tasks:{created,completed,completionRate,byDay:[{date,created,completed}]},journalDays,habits:{done,skipped},learningMinutes,expenses:[{currency,incomeMinor,expenseMinor}]}`. `completionRate` is completed / created in range, null when none were created.
+- `GET …/activity?type&from&to&cursor` -> `{items:[{id,action,itemId,itemType,title,at,deleted}],nextCursor}` (title joined at read time).
+- `GET …/graph` -> `{nodes:[{id,type,title}],edges:[{id,source,target,relation}],truncated}`.
+- `POST …/exports` -> `application/zip` (`manifest.json`, `items.json`, `links.json`, `notes/*.md`, `files/*`). `POST …/imports` multipart `file` -> `{imported,skipped,errors:[]}`; importing the same export twice changes nothing.
+- Minutes for learning sessions are `data.minutes` (integer >= 0); session `parentId` is the learning item. Goal progress is `data.progress` or, when milestones exist, done/total. Milestone `parentId` is the goal.

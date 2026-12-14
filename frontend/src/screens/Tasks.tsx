@@ -1,0 +1,476 @@
+import { useMutation } from '@tanstack/react-query';
+import { useEffect, useMemo, useState, type FormEvent, type KeyboardEvent } from 'react';
+import { useSearchParams } from 'react-router-dom';
+import { api } from '../api/client';
+import { useInvalidateItems, useItems, useUpdateCachedItem } from '../api/hooks';
+import { ApiError, type Item, type ItemInput } from '../api/types';
+import { ItemForm, extractRecurrence, valuesToData, type ItemFormValues } from '../components/ItemForm';
+import { ItemList, humanStatus } from '../components/ItemList';
+import { LinkManager } from '../components/LinkManager';
+import { ConfirmDialog } from '../components/Dialog';
+import { EmptyState, ErrorState, LoadingState, NoWorkspaceState, PageHeader, VersionConflictBanner } from '../components/States';
+import { badgeCls, btnDanger, btnGhost, btnPrimary, cardCls, inputCls, labelCls } from '../components/ui';
+import { errorMessage, isDone, taskBucket } from '../lib/format';
+import { useSelectedId } from '../lib/useSelectedId';
+import { useWorkspace } from '../workspace/WorkspaceContext';
+
+const BUCKETS = [
+  { id: 'todo', label: 'To do', status: 'todo' },
+  { id: 'in_progress', label: 'In progress', status: 'in_progress' },
+  { id: 'done', label: 'Done', status: 'done' },
+] as const;
+
+type BucketId = (typeof BUCKETS)[number]['id'];
+
+function toInput(v: ItemFormValues, baseData: Record<string, unknown>): ItemInput {
+  return {
+    title: v.title,
+    body: v.body,
+    status: v.status,
+    priority: v.priority || null,
+    pinned: v.pinned,
+    dueDate: v.dueDate || null,
+    startDate: v.startDate || null,
+    projectId: v.projectId || null,
+    tags: v.tags,
+    data: valuesToData(v, baseData),
+  };
+}
+
+export default function Tasks() {
+  const { workspaceId, workspace } = useWorkspace();
+  const tz = workspace?.timezone ?? 'Asia/Manila';
+  const [params] = useSearchParams();
+  const invalidate = useInvalidateItems();
+  const updateCached = useUpdateCachedItem();
+
+  const [qInput, setQInput] = useState('');
+  const [q, setQ] = useState('');
+  const [statusFilter, setStatusFilter] = useState<string>('all');
+  const [projectFilter, setProjectFilter] = useState('');
+  const [tagFilter, setTagFilter] = useState('');
+  const [view, setView] = useState<'list' | 'board'>(() => {
+    try {
+      return localStorage.getItem('akashi-tasks-view') === 'board' ? 'board' : 'list';
+    } catch {
+      return 'list';
+    }
+  });
+  const [showForm, setShowForm] = useState(false);
+  const [selectedId, setSelectedId] = useSelectedId(params.get('open'));
+  const [message, setMessage] = useState<string | null>(null);
+  const [conflict, setConflict] = useState<{ current: Item; values: ItemFormValues } | null>(null);
+  const [resetKey, setResetKey] = useState(0);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+
+  useEffect(() => {
+    const t = window.setTimeout(() => setQ(qInput.trim()), 300);
+    return () => window.clearTimeout(t);
+  }, [qInput]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem('akashi-tasks-view', view);
+    } catch {
+      /* ignore */
+    }
+  }, [view]);
+
+  const listParams = useMemo(
+    () => ({
+      ...(q ? { q } : {}),
+      ...(projectFilter ? { projectId: projectFilter } : {}),
+      ...(tagFilter.trim() ? { tag: tagFilter.trim() } : {}),
+      limit: 100,
+    }),
+    [q, projectFilter, tagFilter],
+  );
+  const tasksQuery = useItems(workspaceId, 'tasks', listParams);
+  const allTasksQuery = useItems(workspaceId, 'tasks', { limit: 100 });
+  const projectsQuery = useItems(workspaceId, 'projects', { limit: 100 });
+  const subtasksQuery = useItems(workspaceId, 'tasks', selectedId ? { parentId: selectedId, limit: 100 } : { limit: 1 });
+
+  const projects = (projectsQuery.data?.items ?? []).map((p) => ({ id: p.id, name: p.title || p.id }));
+  const allItems = tasksQuery.data?.items ?? [];
+  const filtered = statusFilter === 'all' ? allItems : allItems.filter((t) => taskBucket(t.status) === statusFilter);
+  const selected = allItems.find((t) => t.id === selectedId) ?? (allTasksQuery.data?.items ?? []).find((t) => t.id === selectedId) ?? null;
+  const subtasks = subtasksQuery.data?.items ?? [];
+
+  const handleError = (e: unknown, values?: ItemFormValues) => {
+    if (e instanceof ApiError && e.isVersionConflict && e.currentItem && values) {
+      setConflict({ current: e.currentItem, values });
+      setMessage(null);
+    } else {
+      setMessage(errorMessage(e));
+    }
+  };
+
+  const createMut = useMutation({
+    mutationFn: (v: ItemFormValues) => {
+      if (!workspaceId) throw new Error('No workspace selected');
+      return api.createItem(workspaceId, 'tasks', { ...toInput(v, {}), data: valuesToData(v, {}) });
+    },
+    onSuccess: (created) => {
+      if (workspaceId) invalidate(workspaceId, 'tasks');
+      setShowForm(false);
+      setSelectedId(created.id);
+      setMessage(`Task “${created.title}” created.`);
+    },
+    onError: (e) => handleError(e),
+  });
+
+  const patchMut = useMutation({
+    mutationFn: ({ item, v, version }: { item: Item; v: ItemFormValues; version: number }) => {
+      if (!workspaceId) throw new Error('No workspace selected');
+      return api.patchItem(workspaceId, 'tasks', item.id, { ...toInput(v, item.data), version });
+    },
+    onSuccess: (updated, vars) => {
+      if (workspaceId) updateCached(workspaceId, 'tasks', updated);
+      setConflict(null);
+      setMessage(`Saved “${vars.item.title || updated.title}”.`);
+      if (workspaceId) invalidate(workspaceId, 'tasks');
+    },
+    onError: (e, vars) => handleError(e, vars.v),
+  });
+
+  const toggleMut = useMutation({
+    mutationFn: async (item: Item) => {
+      if (!workspaceId) throw new Error('No workspace selected');
+      return isDone(item.status) || item.completedAt
+        ? api.reopenTask(workspaceId, item.id, item.version)
+        : api.completeTask(workspaceId, item.id, item.version);
+    },
+    onSuccess: (updated) => {
+      if (workspaceId) {
+        updateCached(workspaceId, 'tasks', updated);
+        invalidate(workspaceId, 'tasks');
+      }
+      setMessage(`“${updated.title}” ${isDone(updated.status) ? 'completed' : 'reopened'}.`);
+    },
+    onError: (e) => handleError(e),
+  });
+
+  const moveMut = useMutation({
+    mutationFn: async ({ item, target }: { item: Item; target: BucketId }) => {
+      if (!workspaceId) throw new Error('No workspace selected');
+      const current = taskBucket(item.status);
+      if (target === 'done' && current !== 'done') return api.completeTask(workspaceId, item.id, item.version);
+      if (target === 'todo' && current === 'done') return api.reopenTask(workspaceId, item.id, item.version);
+      const status = BUCKETS.find((b) => b.id === target)?.status ?? 'todo';
+      return api.patchItem(workspaceId, 'tasks', item.id, { status, version: item.version });
+    },
+    onSuccess: (updated) => {
+      if (workspaceId) {
+        updateCached(workspaceId, 'tasks', updated);
+        invalidate(workspaceId, 'tasks');
+      }
+    },
+    onError: (e) => handleError(e),
+  });
+
+  const deleteMut = useMutation({
+    mutationFn: (item: Item) => {
+      if (!workspaceId) throw new Error('No workspace selected');
+      return api.deleteItem(workspaceId, 'tasks', item.id, item.version);
+    },
+    onSuccess: (_r, item) => {
+      setConfirmDelete(false);
+      setSelectedId(null);
+      setMessage(`Deleted “${item.title}”. Find it in Trash to restore.`);
+      if (workspaceId) invalidate(workspaceId, 'tasks');
+    },
+    onError: (e) => handleError(e),
+  });
+
+  const [subTitle, setSubTitle] = useState('');
+  const subtaskMut = useMutation({
+    mutationFn: () => {
+      if (!workspaceId || !selected) throw new Error('Select a task first');
+      return api.createItem(workspaceId, 'tasks', {
+        title: subTitle.trim(),
+        status: 'todo',
+        parentId: selected.id,
+        projectId: selected.projectId,
+      });
+    },
+    onSuccess: () => {
+      setSubTitle('');
+      if (workspaceId) invalidate(workspaceId, 'tasks');
+    },
+    onError: (e) => handleError(e),
+  });
+
+  const moveBy = (item: Item, delta: 1 | -1) => {
+    const idx = BUCKETS.findIndex((b) => b.id === taskBucket(item.status));
+    const next = Math.min(2, Math.max(0, idx + delta));
+    moveMut.mutate({ item, target: BUCKETS[next].id });
+  };
+
+  const cardKey = (e: KeyboardEvent, item: Item) => {
+    if (!e.altKey) return;
+    if (e.key === 'ArrowRight') {
+      e.preventDefault();
+      moveBy(item, 1);
+    } else if (e.key === 'ArrowLeft') {
+      e.preventDefault();
+      moveBy(item, -1);
+    }
+  };
+
+  if (!workspaceId && !tasksQuery.isLoading) return <NoWorkspaceState />;
+
+  const rec = selected ? extractRecurrence(selected) : null;
+
+  return (
+    <div>
+      <PageHeader
+        title="Tasks"
+        description="List or board. On a board card, focus it and press Alt + arrow keys to move it — buttons do the same for touch and keyboard users."
+        actions={
+          <>
+            <div className="flex rounded-md border border-zinc-300 dark:border-zinc-700" role="group" aria-label="Task view">
+              <button type="button" aria-pressed={view === 'list'} className={`px-3 py-2 text-sm ${view === 'list' ? 'bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900' : ''}`} onClick={() => setView('list')}>
+                List
+              </button>
+              <button type="button" aria-pressed={view === 'board'} className={`px-3 py-2 text-sm ${view === 'board' ? 'bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900' : ''}`} onClick={() => setView('board')}>
+                Board
+              </button>
+            </div>
+            <button type="button" className={btnPrimary} onClick={() => setShowForm((s) => !s)}>
+              {showForm ? 'Close' : 'New task'}
+            </button>
+          </>
+        }
+      />
+
+      {message ? (
+        <p role="status" className="mb-4 rounded-md border border-zinc-200 bg-white px-3 py-2 text-sm dark:border-zinc-800 dark:bg-zinc-900">
+          {message}
+        </p>
+      ) : null}
+      {conflict && selected ? (
+        <div className="mb-4">
+          <VersionConflictBanner
+            current={conflict.current}
+            busy={patchMut.isPending}
+            onUseServer={() => {
+              if (workspaceId) updateCached(workspaceId, 'tasks', conflict.current);
+              setConflict(null);
+              setResetKey((k) => k + 1);
+              if (workspaceId) invalidate(workspaceId, 'tasks');
+            }}
+            onKeepMine={() =>
+              patchMut.mutate({ item: selected, v: conflict.values, version: conflict.current.version })
+            }
+          />
+        </div>
+      ) : null}
+
+      <div className="mb-4 grid gap-2 sm:grid-cols-4">
+        <div>
+          <label htmlFor="task-search" className={labelCls}>Search</label>
+          <input id="task-search" className={inputCls} value={qInput} onChange={(e) => setQInput(e.target.value)} placeholder="Search tasks…" />
+        </div>
+        <div>
+          <label htmlFor="task-status-filter" className={labelCls}>Status</label>
+          <select id="task-status-filter" className={inputCls} value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
+            <option value="all">All statuses</option>
+            {BUCKETS.map((b) => (
+              <option key={b.id} value={b.id}>{b.label}</option>
+            ))}
+          </select>
+        </div>
+        <div>
+          <label htmlFor="task-project-filter" className={labelCls}>Project</label>
+          <select id="task-project-filter" className={inputCls} value={projectFilter} onChange={(e) => setProjectFilter(e.target.value)}>
+            <option value="">All projects</option>
+            {projects.map((p) => (
+              <option key={p.id} value={p.id}>{p.name}</option>
+            ))}
+          </select>
+        </div>
+        <div>
+          <label htmlFor="task-tag-filter" className={labelCls}>Tag</label>
+          <input id="task-tag-filter" className={inputCls} value={tagFilter} onChange={(e) => setTagFilter(e.target.value)} placeholder="tag" />
+        </div>
+      </div>
+
+      {showForm ? (
+        <section aria-label="New task" className={`${cardCls} mb-5 p-4`}>
+          <h2 className="mb-3 font-semibold">New task</h2>
+          <ItemForm
+            defaultStatus="todo"
+            statuses={BUCKETS.map((b) => b.status)}
+            projects={projects}
+            showRecurrence
+            submitLabel="Create task"
+            isPending={createMut.isPending}
+            onSubmit={(v) => createMut.mutate(v)}
+          />
+        </section>
+      ) : null}
+
+      {tasksQuery.isLoading ? (
+        <LoadingState label="Loading tasks" />
+      ) : tasksQuery.isError ? (
+        <ErrorState message={errorMessage(tasksQuery.error)} onRetry={() => void tasksQuery.refetch()} />
+      ) : filtered.length === 0 ? (
+        <EmptyState
+          title="No tasks match"
+          message="Try clearing filters, or create a task."
+          action={
+            <button type="button" className={btnPrimary} onClick={() => setShowForm(true)}>
+              New task
+            </button>
+          }
+        />
+      ) : view === 'list' ? (
+        <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(320px,420px)]">
+          <ItemList
+            items={filtered}
+            timezone={tz}
+            selectedId={selectedId}
+            onSelect={(i) => setSelectedId(i.id)}
+            onToggleComplete={(i) => toggleMut.mutate(i)}
+            label="Tasks"
+          />
+          {selected ? (
+            <section aria-label="Task details" className={`${cardCls} space-y-5 p-4`}>
+              <div>
+                <h2 className="font-semibold text-zinc-950 dark:text-zinc-50">{selected.title || '(untitled task)'}</h2>
+                <div className="mt-1.5 flex flex-wrap gap-1.5 text-xs text-zinc-500">
+                  <span className={badgeCls}>{humanStatus(selected.status)}</span>
+                  {rec && rec.freq !== 'none' ? <span className={badgeCls}>Repeats {rec.freq} every {rec.interval}</span> : null}
+                  {selected.dueDate ? <span className={badgeCls}>Due {selected.dueDate}</span> : null}
+                </div>
+              </div>
+              <ItemForm
+                key={`${selected.id}-${resetKey}-${conflict ? 'conflict' : 'edit'}`}
+                initialItem={selected}
+                defaultStatus="todo"
+                statuses={BUCKETS.map((b) => b.status)}
+                projects={projects}
+                showRecurrence
+                submitLabel="Save changes"
+                isPending={patchMut.isPending}
+                onSubmit={(v) => patchMut.mutate({ item: selected, v, version: selected.version })}
+              />
+              <div className="flex flex-wrap gap-2">
+                <button type="button" className={btnGhost} onClick={() => toggleMut.mutate(selected)}>
+                  {isDone(selected.status) || selected.completedAt ? 'Reopen task' : 'Complete task'}
+                </button>
+                <button type="button" className={btnDanger} onClick={() => setConfirmDelete(true)}>
+                  Delete task
+                </button>
+              </div>
+
+              <section aria-label="Subtasks">
+                <h3 className="font-semibold text-zinc-900 dark:text-zinc-50">Subtasks</h3>
+                {subtasks.length ? (
+                  <ul className="mt-2 space-y-1.5">
+                    {subtasks.map((s) => (
+                      <li key={s.id} className="flex items-center gap-2 rounded-md border border-zinc-200 px-3 py-2 text-sm dark:border-zinc-800">
+                        <input
+                          type="checkbox"
+                          className="h-4.5 w-4.5 accent-amber-700"
+                          checked={isDone(s.status) || Boolean(s.completedAt)}
+                          onChange={() => toggleMut.mutate(s)}
+                          aria-label={`${isDone(s.status) ? 'Reopen' : 'Complete'} subtask ${s.title}`}
+                        />
+                        <button type="button" className="min-w-0 flex-1 truncate text-left" onClick={() => setSelectedId(s.id)}>
+                          {s.title || '(untitled)'}
+                        </button>
+                        <span className="text-xs text-zinc-500">{humanStatus(s.status)}</span>
+                      </li>
+                    ))}
+                  </ul>
+                ) : (
+                  <p className="mt-1 text-sm text-zinc-500 dark:text-zinc-400">No subtasks yet.</p>
+                )}
+                <form
+                  className="mt-2 flex gap-2"
+                  onSubmit={(e: FormEvent) => {
+                    e.preventDefault();
+                    if (subTitle.trim()) subtaskMut.mutate();
+                  }}
+                >
+                  <label htmlFor="subtask-title" className="sr-only">New subtask title</label>
+                  <input id="subtask-title" className={inputCls} value={subTitle} onChange={(e) => setSubTitle(e.target.value)} placeholder="New subtask…" />
+                  <button type="submit" className={btnGhost} disabled={subtaskMut.isPending || !subTitle.trim()}>
+                    Add
+                  </button>
+                </form>
+              </section>
+
+              {workspaceId ? (
+                <LinkManager
+                  wsId={workspaceId}
+                  itemId={selected.id}
+                  targets={allTasksQuery.data?.items ?? []}
+                  fixedRelation="depends_on"
+                  heading="Dependencies (blocked by)"
+                  onOpenItem={(i) => setSelectedId(i.id)}
+                />
+              ) : null}
+            </section>
+          ) : (
+            <p className="text-sm text-zinc-500 dark:text-zinc-400">Select a task to edit it, add subtasks and dependencies, or set recurrence.</p>
+          )}
+        </div>
+      ) : (
+        <div className="grid gap-3 md:grid-cols-3">
+          {BUCKETS.map((bucket, bi) => {
+            const col = filtered.filter((t) => taskBucket(t.status) === bucket.id);
+            return (
+              <section key={bucket.id} aria-label={`${bucket.label} column`} className="min-w-0">
+                <h2 className="mb-2 truncate font-semibold text-zinc-900 dark:text-zinc-50">
+                  {bucket.label} <span className="text-sm font-normal text-zinc-500">({col.length})</span>
+                </h2>
+                <ul className="space-y-2">
+                  {col.map((t) => (
+                    <li key={t.id}>
+                      <article className={`${cardCls} px-3 py-2.5`}>
+                        <button
+                          type="button"
+                          className="block w-full text-left font-medium text-zinc-900 dark:text-zinc-50"
+                          aria-label={`${t.title || 'Untitled task'}. ${bucket.label}. Press Alt plus left or right arrow keys to move.`}
+                          onKeyDown={(e) => cardKey(e, t)}
+                          onClick={() => { setView('list'); setSelectedId(t.id); }}
+                        >
+                          {t.title || '(untitled)'}
+                        </button>
+                        <p className="mt-1 text-xs text-zinc-500 dark:text-zinc-400">
+                          {t.dueDate ? `Due ${t.dueDate} · ` : ''}
+                          {humanStatus(t.status)}
+                        </p>
+                        <div className="mt-2 flex gap-1.5">
+                          <button type="button" className={`${btnGhost} px-2 py-1 text-xs`} disabled={bi === 0} onClick={() => moveBy(t, -1)} aria-label={`Move ${t.title} back`}>
+                            ← Back
+                          </button>
+                          <button type="button" className={`${btnGhost} px-2 py-1 text-xs`} disabled={bi === 2} onClick={() => moveBy(t, 1)} aria-label={`Move ${t.title} forward`}>
+                            Forward →
+                          </button>
+                        </div>
+                      </article>
+                    </li>
+                  ))}
+                  {col.length === 0 ? <li className="text-sm text-zinc-500 dark:text-zinc-400">No tasks here.</li> : null}
+                </ul>
+              </section>
+            );
+          })}
+        </div>
+      )}
+
+      <ConfirmDialog
+        open={confirmDelete && Boolean(selected)}
+        title="Delete this task?"
+        message={`“${selected?.title ?? ''}” will move to Trash. You can restore it from Trash.`}
+        confirmLabel="Delete task"
+        busy={deleteMut.isPending}
+        onCancel={() => setConfirmDelete(false)}
+        onConfirm={() => selected && deleteMut.mutate(selected)}
+      />
+    </div>
+  );
+}

@@ -1,0 +1,174 @@
+import { useMutation } from '@tanstack/react-query';
+import { useId, useState, type FormEvent } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { api } from '../api/client';
+import { useInvalidateItems } from '../api/hooks';
+import type { Item } from '../api/types';
+import { Dialog } from '../components/Dialog';
+import { btnGhost, btnPrimary, inputCls, labelCls } from '../components/ui';
+import { errorMessage } from '../lib/format';
+import { useWorkspace } from '../workspace/WorkspaceContext';
+import { registryTypes, routeForItem, viewForType } from '../views/registry';
+
+export function CaptureDialog({
+  open,
+  initialType = 'inbox',
+  onClose,
+}: {
+  open: boolean;
+  initialType?: string;
+  onClose: () => void;
+}) {
+  const { workspaceId } = useWorkspace();
+  const invalidate = useInvalidateItems();
+  const navigate = useNavigate();
+  const uid = useId().replace(/:/g, '');
+  const [title, setTitle] = useState('');
+  const [body, setBody] = useState('');
+  const [type, setType] = useState(initialType);
+  const [created, setCreated] = useState<Item | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [undone, setUndone] = useState(false);
+
+  // Parents remount this dialog (key change) per opening, so state starts fresh.
+  const createMut = useMutation({
+    mutationFn: () => {
+      if (!workspaceId) throw new Error('Create a workspace in Settings first.');
+      const view = viewForType(type) ?? viewForType('inbox')!;
+      return api.createItem(workspaceId, view.collection, {
+        title: title.trim(),
+        body: body.trim(),
+        status: view.defaultStatus,
+        data: {},
+      });
+    },
+    onSuccess: (item) => {
+      setCreated(item);
+      if (workspaceId) invalidate(workspaceId);
+    },
+    onError: (e) => setError(errorMessage(e)),
+  });
+
+  const undoMut = useMutation({
+    mutationFn: () => {
+      if (!workspaceId || !created) throw new Error('Nothing to undo');
+      const view = viewForType(created.type) ?? viewForType('inbox')!;
+      return api.deleteItem(workspaceId, view.collection, created.id, created.version);
+    },
+    onSuccess: () => {
+      setUndone(true);
+      setCreated(null);
+      if (workspaceId) invalidate(workspaceId);
+    },
+    onError: (e) => setError(errorMessage(e)),
+  });
+
+  const submit = (e: FormEvent) => {
+    e.preventDefault();
+    if (!title.trim()) return;
+    createMut.mutate();
+  };
+
+  const capturedLabel = created
+    ? created.type === 'inbox'
+      ? 'Captured to your inbox.'
+      : `Created ${created.type}.`
+    : '';
+
+  return (
+    <Dialog open={open} title="Quick capture" onClose={onClose}>
+      {created ? (
+        <div className="space-y-4">
+          <p role="status" className="text-sm text-zinc-700 dark:text-zinc-200">
+            {capturedLabel} <span className="font-medium">“{created.title}”</span>
+          </p>
+          {error ? (
+            <p role="alert" className="text-sm text-red-600 dark:text-red-400">{error}</p>
+          ) : null}
+          <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              className={btnPrimary}
+              onClick={() => {
+                onClose();
+                navigate(routeForItem(created.type, created.id));
+              }}
+            >
+              Open item
+            </button>
+            <button
+              type="button"
+              className={btnGhost}
+              onClick={() => {
+                setCreated(null);
+                setTitle('');
+                setBody('');
+              }}
+            >
+              Capture another
+            </button>
+            <button type="button" className={btnGhost} onClick={() => undoMut.mutate()} disabled={undoMut.isPending}>
+              {undoMut.isPending ? 'Undoing…' : 'Undo'}
+            </button>
+            <button type="button" className={btnGhost} onClick={onClose}>
+              Done
+            </button>
+          </div>
+        </div>
+      ) : undone ? (
+        <div className="space-y-4">
+          <p role="status" className="text-sm text-zinc-700 dark:text-zinc-200">Capture undone — item moved to Trash.</p>
+          <button type="button" className={btnPrimary} onClick={onClose}>
+            Done
+          </button>
+        </div>
+      ) : (
+        <form onSubmit={submit} className="space-y-3">
+          {!workspaceId ? (
+            <p role="alert" className="text-sm text-red-600 dark:text-red-400">
+              Create a workspace in Settings before capturing.
+            </p>
+          ) : null}
+          <div>
+            <label htmlFor={`${uid}-title`} className={labelCls}>What’s on your mind?</label>
+            <input
+              id={`${uid}-title`}
+              data-autofocus
+              className={inputCls}
+              value={title}
+              onChange={(e) => setTitle(e.target.value)}
+              required
+              placeholder="Capture a task, idea, link, or note…"
+            />
+          </div>
+          <div>
+            <label htmlFor={`${uid}-body`} className={labelCls}>Details (optional)</label>
+            <textarea id={`${uid}-body`} className={inputCls} rows={3} value={body} onChange={(e) => setBody(e.target.value)} />
+          </div>
+          <div>
+            <label htmlFor={`${uid}-type`} className={labelCls}>Save as</label>
+            <select id={`${uid}-type`} className={inputCls} value={type} onChange={(e) => setType(e.target.value)}>
+              {registryTypes.map((t) => (
+                <option key={t.type} value={t.type}>
+                  {t.type === 'inbox' ? 'Inbox (classify later)' : t.singular}
+                </option>
+              ))}
+            </select>
+          </div>
+          {error ? (
+            <p role="alert" className="text-sm text-red-600 dark:text-red-400">{error}</p>
+          ) : null}
+          <div className="flex flex-wrap items-center gap-2 pt-1">
+            <button type="submit" className={btnPrimary} disabled={createMut.isPending}>
+              {createMut.isPending ? 'Capturing…' : 'Capture'}
+            </button>
+            <button type="button" className={btnGhost} onClick={onClose}>
+              Cancel
+            </button>
+            <span className="text-xs text-zinc-500 dark:text-zinc-400">Shortcut: C anywhere</span>
+          </div>
+        </form>
+      )}
+    </Dialog>
+  );
+}

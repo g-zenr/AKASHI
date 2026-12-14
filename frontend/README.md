@@ -1,0 +1,67 @@
+# Akashi frontend
+
+React + TypeScript (strict) + Vite PWA shell for Akashi — "Everything worth remembering."
+Private personal knowledge and productivity workspace. No AI/LLM dependency anywhere.
+
+## Run
+
+Requires Node 20+ (developed on Node 26 / npm 11, Windows 11 + Git Bash).
+
+```bash
+npm ci            # reproducible install from package-lock.json
+npm run dev       # http://localhost:5173 — proxies /api and /auth to http://localhost:8080
+```
+
+The Go API (port 8080) serves sign-in config at `GET /api/v1/config`; the browser then
+talks to Supabase Auth (GoTrue) directly/`/auth` via `@supabase/auth-js` (`GoTrueClient`).
+Sign-up is disabled server-side; the owner account is provisioned by the backend scripts.
+
+## Checks
+
+```bash
+npm run lint        # ESLint (flat config, jsx-a11y + react-hooks)
+npm run typecheck   # tsc strict, app + node configs
+npm test            # Vitest + Testing Library + axe (contract fetch mock, no backend needed)
+npm run build       # typecheck + production build to dist/
+npm run preview     # serve dist/ locally (same /api + /auth proxy)
+```
+
+## What's here
+
+- **Brand**: original geometric mark (upward + downward triangles, ringed centre dot),
+  AKASHI wordmark, tagline in HTML/manifest/login. Dark theme first visit; light/system in
+  `localStorage` + `PATCH /me`. System font stack only — nothing downloaded.
+- **Shell**: collapsible desktop sidebar with workspace switcher; mobile top bar and bottom
+  bar (Today, Inbox, Tasks, Search, More) with safe-area insets; floating quick-capture
+  button; command palette (`Ctrl/Cmd+K`); quick capture shortcut `C` when not typing;
+  accessible dialogs (Esc, focus containment); loading/empty/error states; lazy routes.
+- **Screens** (all backed by the real API contract in `docs/architecture.md`): Today
+  dashboard, Inbox (+convert to task/note/project, undo), Tasks (list + board, filters,
+  Alt+arrows/button keyboard move, subtasks, `depends_on` dependencies, recurrence in
+  `data.recurrence.rrule` — the server creates the next occurrence on complete), Notes (Tiptap
+  editor lazy-loaded per note, 900ms debounced autosave storing editor JSON in
+  `data.content`/`data.format:"tiptap"` with the plain-text `body` projection, tags, pin,
+  links/backlinks, revisions + restore; version conflicts preserve the local draft in
+  `localStorage` and offer keep-mine/use-server), Projects (linked tasks/notes, progress =
+  completed ÷ total linked tasks), Search, Settings (profile, theme, locale, workspace
+  timezone, workspace create/switch/default, cache clear, sign-out), Trash (restore/purge).
+- **Type registry** (`src/views/registry.ts`): `task`, `note`, `project`, `inbox` entries
+  drive the shared list/form/detail components. Later modules (calendar, journal, graph,
+  bookmarks, documents, decisions, habits, goals, learning, expenses, analytics) are added
+  as a registry entry + lazy route — they have no nav entries or placeholder pages yet.
+- **API client** (`src/api/client.ts`): typed per the contract, `Idempotency-Key` on
+  mutations, `version` on PATCH/DELETE, structured `ApiError` with `version_conflict`
+  current-item support. Response normalizers tolerate wrapped envelopes, but the plain
+  contract shapes are what tests exercise.
+- **Offline/sync is a later task**: no Dexie queue or service worker yet. The manifest +
+  icons are in place; logout already clears query cache and preserved drafts.
+- **Tests** (`src/__tests__`): capture, task completion + board keyboard move, note
+  autosave conflict preservation, login via a mocked `@supabase/auth-js`, shell navigation
+  + command palette, and axe checks — all against an in-memory fetch mock
+  (`src/test/mockApi.ts`) implementing the contract (version conflicts, convert
+  idempotency, recurrence on complete, soft-delete/restore/purge, links, revisions).
+
+## Bundle
+
+Route-level code splitting keeps Tiptap (notes editor) out of the initial route.
+See the build report for measured gzip sizes of the initial chunk.

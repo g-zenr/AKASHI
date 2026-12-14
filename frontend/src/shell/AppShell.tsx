@@ -1,0 +1,334 @@
+import {
+  CheckSquare,
+  ChevronLeft,
+  ChevronRight,
+  FileText,
+  FolderKanban,
+  Home,
+  Inbox as InboxIcon,
+  LogOut,
+  MoreHorizontal,
+  Plus,
+  Search,
+  Settings as SettingsIcon,
+  Trash2,
+  type LucideIcon,
+} from 'lucide-react';
+import { useCallback, useEffect, useState, type ReactNode } from 'react';
+import { Link, NavLink, Outlet } from 'react-router-dom';
+import { useDashboard } from '../api/hooks';
+import { useAuth } from '../auth/AuthContext';
+import { BrandLockup, LogoMark } from '../components/Brand';
+import { Dialog } from '../components/Dialog';
+import { btnGhost, inputCls } from '../components/ui';
+import { useWorkspace } from '../workspace/WorkspaceContext';
+import { CaptureDialog } from './CaptureDialog';
+import { CommandPalette } from './CommandPalette';
+
+interface NavItem {
+  to: string;
+  label: string;
+  icon: LucideIcon;
+}
+
+const SIDEBAR_NAV: NavItem[] = [
+  { to: '/today', label: 'Today', icon: Home },
+  { to: '/inbox', label: 'Inbox', icon: InboxIcon },
+  { to: '/tasks', label: 'Tasks', icon: CheckSquare },
+  { to: '/notes', label: 'Notes', icon: FileText },
+  { to: '/projects', label: 'Projects', icon: FolderKanban },
+  { to: '/search', label: 'Search', icon: Search },
+  { to: '/trash', label: 'Trash', icon: Trash2 },
+  { to: '/settings', label: 'Settings', icon: SettingsIcon },
+];
+
+function isTypingTarget(t: EventTarget | null): boolean {
+  if (!(t instanceof HTMLElement)) return false;
+  const tag = t.tagName;
+  return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || t.isContentEditable;
+}
+
+export function AppShell({ children }: { children?: ReactNode }) {
+  const { workspaces, workspace, workspaceId, setWorkspaceId, error: wsError } = useWorkspace();
+  const { user, signOutUser } = useAuth();
+  const dash = useDashboard(workspaceId);
+  const [collapsed, setCollapsed] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem('akashi-sidebar-collapsed') === '1';
+    } catch {
+      return false;
+    }
+  });
+  const [captureOpen, setCaptureOpen] = useState(false);
+  const [captureType, setCaptureType] = useState('inbox');
+  const [captureKey, setCaptureKey] = useState(0);
+  const [paletteOpen, setPaletteOpen] = useState(false);
+  const [paletteKey, setPaletteKey] = useState(0);
+  const [moreOpen, setMoreOpen] = useState(false);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem('akashi-sidebar-collapsed', collapsed ? '1' : '0');
+    } catch {
+      /* ignore */
+    }
+  }, [collapsed]);
+
+  const openCapture = useCallback((type = 'inbox') => {
+    setCaptureType(type);
+    setCaptureKey((k) => k + 1);
+    setPaletteOpen(false);
+    setMoreOpen(false);
+    setCaptureOpen(true);
+  }, []);
+
+  const openPalette = useCallback(() => {
+    setPaletteKey((k) => k + 1);
+    setCaptureOpen(false);
+    setPaletteOpen(true);
+  }, []);
+
+  useEffect(() => {
+    const onKey = (e: globalThis.KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        if (paletteOpen) {
+          setPaletteOpen(false);
+        } else {
+          openPalette();
+        }
+        return;
+      }
+      if (e.key.toLowerCase() === 'c' && !e.ctrlKey && !e.metaKey && !e.altKey && !isTypingTarget(e.target)) {
+        if (paletteOpen || captureOpen || moreOpen) return;
+        const tag = (e.target as HTMLElement | null)?.tagName;
+        if (tag === 'BUTTON' || tag === 'A') return;
+        e.preventDefault();
+        openCapture('inbox');
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [openCapture, openPalette, paletteOpen, captureOpen, moreOpen]);
+
+  const inboxCount = dash.data?.inboxCount ?? 0;
+
+  const navLinkCls = ({ isActive }: { isActive: boolean }) =>
+    `flex items-center gap-2.5 rounded-md px-2.5 py-2 text-sm font-medium ${
+      isActive
+        ? 'bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900'
+        : 'text-zinc-700 hover:bg-zinc-100 hover:text-zinc-950 dark:text-zinc-300 dark:hover:bg-zinc-800 dark:hover:text-zinc-50'
+    } ${collapsed ? 'justify-center px-2' : ''}`;
+
+  const switcher = (
+    <div>
+      <label htmlFor="workspace-switcher" className="sr-only">Active workspace</label>
+      {workspaces.length > 0 ? (
+        <select
+          id="workspace-switcher"
+          className={`${inputCls} ${collapsed ? 'px-1 text-xs' : ''}`}
+          value={workspaceId ?? ''}
+          onChange={(e) => setWorkspaceId(e.target.value)}
+          aria-label="Active workspace"
+        >
+          {workspaces.map((w) => (
+            <option key={w.id} value={w.id}>{collapsed ? w.name.slice(0, 1) : w.name}</option>
+          ))}
+        </select>
+      ) : (
+        <Link to="/settings" className="block rounded-md border border-dashed border-zinc-300 px-2.5 py-2 text-center text-sm text-zinc-600 hover:bg-zinc-100 dark:border-zinc-700 dark:text-zinc-300 dark:hover:bg-zinc-800">
+          {collapsed ? '+' : 'Create workspace'}
+        </Link>
+      )}
+      {!collapsed && workspace ? (
+        <p className="mt-1 truncate px-0.5 text-xs text-zinc-500 dark:text-zinc-400">{workspace.timezone}</p>
+      ) : null}
+    </div>
+  );
+
+  const bottomItems: { to?: string; label: string; icon: LucideIcon; onClick?: () => void }[] = [
+    { to: '/today', label: 'Today', icon: Home },
+    { to: '/inbox', label: 'Inbox', icon: InboxIcon },
+    { to: '/tasks', label: 'Tasks', icon: CheckSquare },
+    { to: '/search', label: 'Search', icon: Search },
+    { label: 'More', icon: MoreHorizontal, onClick: () => setMoreOpen(true) },
+  ];
+
+  return (
+    <div className="min-h-dvh md:flex">
+      {/* Desktop sidebar */}
+      <aside
+        aria-label="Primary"
+        className={`sticky top-0 hidden h-dvh shrink-0 flex-col gap-4 border-r border-zinc-200 bg-white p-3 md:flex dark:border-zinc-800 dark:bg-zinc-950 ${collapsed ? 'w-[72px]' : 'w-64'}`}
+      >
+        <div className={`flex items-center ${collapsed ? 'justify-center' : 'justify-between'} px-1 pt-1`}>
+          {collapsed ? (
+            <Link to="/today" aria-label="Akashi home" title="AKASHI"><LogoMark className="h-8 w-8" /></Link>
+          ) : (
+            <Link to="/today" aria-label="Akashi home"><BrandLockup compact /></Link>
+          )}
+          <button
+            type="button"
+            onClick={() => setCollapsed((c) => !c)}
+            aria-expanded={!collapsed}
+            aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+            className="rounded-md p-1.5 text-zinc-500 hover:bg-zinc-100 dark:text-zinc-400 dark:hover:bg-zinc-800"
+          >
+            {collapsed ? <ChevronRight className="h-4 w-4" aria-hidden /> : <ChevronLeft className="h-4 w-4" aria-hidden />}
+          </button>
+        </div>
+        {switcher}
+        <nav aria-label="Main navigation">
+          <ul className="space-y-1">
+            {SIDEBAR_NAV.map((item) => {
+              const Icon = item.icon;
+              const showBadge = item.to === '/inbox' && inboxCount > 0;
+              return (
+                <li key={item.to}>
+                  <NavLink to={item.to} className={navLinkCls} title={collapsed ? item.label : undefined} aria-label={collapsed ? item.label : undefined}>
+                    <Icon className="h-5 w-5 shrink-0" aria-hidden />
+                    <span className={collapsed ? 'sr-only' : 'flex-1'}>{item.label}</span>
+                    {showBadge ? (
+                      <span className="rounded-full bg-amber-600 px-1.5 text-xs font-semibold text-white" aria-label={`${inboxCount} waiting`}>
+                        {inboxCount}
+                      </span>
+                    ) : null}
+                  </NavLink>
+                </li>
+              );
+            })}
+          </ul>
+        </nav>
+        <div className="mt-auto space-y-2">
+          <button type="button" onClick={() => openCapture('inbox')} className="flex w-full items-center justify-center gap-2 rounded-md bg-amber-700 px-3 py-2.5 text-sm font-medium text-white hover:bg-amber-800 dark:bg-amber-600 dark:hover:bg-amber-500" aria-label="Quick capture (C)">
+            <Plus className="h-5 w-5" aria-hidden />
+            <span className={collapsed ? 'sr-only' : ''}>Capture</span>
+          </button>
+          <button type="button" onClick={openPalette} className={`${btnGhost} w-full ${collapsed ? 'px-2' : ''}`} aria-label="Open command palette (Control K)">
+            <Search className="h-4 w-4" aria-hidden />
+            <span className={collapsed ? 'sr-only' : ''}>Commands</span>
+          </button>
+          <div className={`flex items-center gap-2 px-1 ${collapsed ? 'justify-center' : ''}`}>
+            <span className="min-w-0 flex-1 truncate text-xs text-zinc-500 dark:text-zinc-400" title={user?.email ?? ''}>
+              {collapsed ? '' : (user?.email ?? '')}
+            </span>
+            <button type="button" onClick={() => void signOutUser()} aria-label="Sign out" title="Sign out" className="rounded-md p-1.5 text-zinc-500 hover:bg-zinc-100 dark:text-zinc-400 dark:hover:bg-zinc-800">
+              <LogOut className="h-4.5 w-4.5" aria-hidden />
+            </button>
+          </div>
+        </div>
+      </aside>
+
+      {/* Mobile top bar */}
+      <header className="sticky top-0 z-40 flex items-center justify-between gap-2 border-b border-zinc-200 bg-white/95 px-3 py-2 backdrop-blur md:hidden dark:border-zinc-800 dark:bg-zinc-950/95">
+        <Link to="/today" aria-label="Akashi home"><BrandLockup compact /></Link>
+        <div className="flex items-center gap-1.5">
+          <select
+            className="max-w-36 rounded-md border border-zinc-300 bg-white px-2 py-1.5 text-sm dark:border-zinc-700 dark:bg-zinc-900"
+            value={workspaceId ?? ''}
+            onChange={(e) => setWorkspaceId(e.target.value)}
+            aria-label="Active workspace"
+          >
+            {workspaces.length === 0 ? <option value="">No workspace</option> : null}
+            {workspaces.map((w) => (
+              <option key={w.id} value={w.id}>{w.name}</option>
+            ))}
+          </select>
+          <button type="button" onClick={openPalette} aria-label="Open command palette" className="rounded-md p-2 text-zinc-600 hover:bg-zinc-100 dark:text-zinc-300 dark:hover:bg-zinc-800">
+            <Search className="h-5 w-5" aria-hidden />
+          </button>
+        </div>
+      </header>
+
+      <div className="min-w-0 flex-1">
+        <main className="mx-auto w-full max-w-6xl px-4 py-5 pb-28 md:py-7 md:pb-12">
+          {wsError && !workspaceId ? (
+            <p role="alert" className="mb-4 rounded-md bg-red-50 px-3 py-2 text-sm text-red-700 dark:bg-red-950/40 dark:text-red-300">
+              Could not load workspaces ({wsError.message}). Check the API is running, then reload.
+            </p>
+          ) : null}
+          {children ?? <Outlet />}
+        </main>
+      </div>
+
+      {/* Mobile capture FAB — one interaction from any main screen */}
+      <button
+        type="button"
+        onClick={() => openCapture('inbox')}
+        aria-label="Quick capture"
+        className="fixed bottom-[calc(4.75rem+env(safe-area-inset-bottom))] right-4 z-40 flex h-12 w-12 items-center justify-center rounded-full bg-amber-700 text-white shadow-lg hover:bg-amber-800 md:bottom-6 dark:bg-amber-600"
+      >
+        <Plus className="h-6 w-6" aria-hidden />
+      </button>
+
+      {/* Mobile bottom bar */}
+      <nav
+        aria-label="Mobile navigation"
+        className="fixed inset-x-0 bottom-0 z-40 border-t border-zinc-200 bg-white pb-[env(safe-area-inset-bottom)] md:hidden dark:border-zinc-800 dark:bg-zinc-950"
+      >
+        <ul className="grid grid-cols-5">
+          {bottomItems.map((item) => {
+            const Icon = item.icon;
+            if (item.to) {
+              return (
+                <li key={item.label}>
+                  <NavLink
+                    to={item.to}
+                    className={({ isActive }) =>
+                      `flex flex-col items-center gap-0.5 px-1 py-2 text-[11px] font-medium ${isActive ? 'text-amber-700 dark:text-amber-400' : 'text-zinc-600 dark:text-zinc-400'}`
+                    }
+                  >
+                    <span className="relative">
+                      <Icon className="h-5 w-5" aria-hidden />
+                      {item.to === '/inbox' && inboxCount > 0 ? (
+                        <span className="absolute -right-2.5 -top-1 rounded-full bg-amber-600 px-1 text-[10px] font-semibold text-white" aria-label={`${inboxCount} waiting`}>{inboxCount}</span>
+                      ) : null}
+                    </span>
+                    {item.label}
+                  </NavLink>
+                </li>
+              );
+            }
+            return (
+              <li key={item.label}>
+                <button type="button" onClick={item.onClick} aria-haspopup="dialog" className="flex w-full flex-col items-center gap-0.5 px-1 py-2 text-[11px] font-medium text-zinc-600 dark:text-zinc-400">
+                  <Icon className="h-5 w-5" aria-hidden />
+                  {item.label}
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+      </nav>
+
+      <Dialog open={moreOpen} title="More" onClose={() => setMoreOpen(false)}>
+        <ul className="space-y-1">
+          {SIDEBAR_NAV.filter((i) => !['/today', '/inbox', '/tasks', '/search'].includes(i.to)).map((item) => {
+            const Icon = item.icon;
+            return (
+              <li key={item.to}>
+                <NavLink to={item.to} onClick={() => setMoreOpen(false)} className="flex items-center gap-3 rounded-md px-3 py-2.5 text-sm font-medium text-zinc-800 hover:bg-zinc-100 dark:text-zinc-100 dark:hover:bg-zinc-800">
+                  <Icon className="h-5 w-5" aria-hidden /> {item.label}
+                </NavLink>
+              </li>
+            );
+          })}
+        </ul>
+        <div className="mt-4 space-y-2 border-t border-zinc-200 pt-4 dark:border-zinc-800">
+          <button type="button" className={`${btnGhost} w-full justify-start`} onClick={() => openCapture('inbox')}>
+            <Plus className="h-4 w-4" aria-hidden /> Quick capture
+          </button>
+          <button type="button" className={`${btnGhost} w-full justify-start`} onClick={() => { setMoreOpen(false); openPalette(); }}>
+            <Search className="h-4 w-4" aria-hidden /> Command palette (Ctrl+K)
+          </button>
+          <button type="button" className={`${btnGhost} w-full justify-start`} onClick={() => void signOutUser()}>
+            <LogOut className="h-4 w-4" aria-hidden /> Sign out{user?.email ? ` (${user.email})` : ''}
+          </button>
+        </div>
+      </Dialog>
+
+      <CaptureDialog key={`${captureKey}-${captureType}`} open={captureOpen} initialType={captureType} onClose={() => setCaptureOpen(false)} />
+      <CommandPalette key={paletteKey} open={paletteOpen} onClose={() => setPaletteOpen(false)} onCapture={openCapture} />
+    </div>
+  );
+}
