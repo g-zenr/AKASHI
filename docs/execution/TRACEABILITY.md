@@ -1,107 +1,129 @@
 # Akashi traceability matrix
 
-Requirement → code → test → evidence → honest status. Sources: Master Plan §3/§4/§10/§16/§17.2/§20.2/§22.3 (`docs/execution/MASTER_PLAN.md`), verified against this tree at commit `14ec6bd` (2026-12-14). **Status vocabulary:** `IMPLEMENTED` = code + named tests exist in-tree (not re-run in this documentation pass — the backend was being edited concurrently by another agent, so no suite was executed here and no pass counts are claimed); `PARTIAL` = some matrix cells unmet or a known defect; `NOT VERIFIED` = no executed evidence in scope; `DEFERRED`/`NOT_APPLICABLE` with reason. `docs/execution/EXECUTION_STATE.json` is stale (shows WP-00 only) and was not used as status evidence.
+Requirement → code → test → evidence → status, refreshed for the closing pass. Sources: Master Plan §3/§4/§10/§16/§17.2/§20.2/§22.3 (`docs/execution/MASTER_PLAN.md`), code/test files inspected in this tree, tested commit `443fec452b23fee303f5139c96aa0f20177e1ff7` (2026-12-15).
+
+**Provenance:** **[OV]** = orchestrator-verified 2026-12-15 at `443fec4` (root lint, typecheck, unit, integration, frontend 78 tests, build, smoke, restore-test PASS; Playwright iPhone profile 39/39; Chromium 38 passed + 1 flaky E2E-01). **[AR]** = agent-reported in a retained file, not re-run by orchestrator/this lane. **[MR]** = run/inspected by this documentation lane (commands in [EVIDENCE.md](EVIDENCE.md)). **Status vocabulary (gate verdicts):** PASS / FAIL / BLOCKED / NOT VERIFIED / NOT_APPLICABLE (reason). `IMPLEMENTED` below means code + named tests exist; it is not a gate PASS by itself. This file supersedes the 2026-12-14 matrix at commit `14ec6bd`: BD-01 is fixed, E2E-06/11/12 now exist as named tests in `tests/e2e/gaps.spec.ts`, PERF has [AR] measurements, and backup/CI/scans have [AR] Dec-14 evidence (freshness limits stated).
 
 ## F01–F20 (functional acceptance, §16)
 
+Gate basis for every row: [OV] iPhone profile 39/39 + [OV] `test-integration` PASS at `443fec4`. BD-01 fix + test: [BACKEND_DEFECTS.md](BACKEND_DEFECTS.md).
+
 | ID | Route | Code | Test(s) naming it | Evidence | Status |
 |---|---|---|---|---|---|
-| F01 | `/today` | `frontend/src/screens/Today.tsx`; `GET …/dashboard` (`handlers_misc.go`) | Playwright `F01 today shows due task and inbox count after reload`; `BD-01 dashboard Today bucket…` (expected-fail); Go `TestSearchDashboardActivityPremium` | `docs/screenshots/today-*.png` | **PARTIAL** — BD-01: date buckets include any dated type, not only tasks |
-| F02 | `/inbox` + capture | `screens/Inbox.tsx`, `shell/CaptureDialog.tsx`; `POST …/inbox/{id}/convert` | Playwright `F02 inbox capture converts once to a task`; Go `TestInboxConvert`; Vitest capture+undo | `inbox-*.png` | IMPLEMENTED |
-| F03 | `/tasks` | `screens/Tasks.tsx`; generic item handlers + `Apply` | Playwright `F03 tasks create, subtask, complete and reload`; Go `TestItemLifecycleAndVersioning`, `TestRecurringTaskCompletesOnce`, `TestParentAndDependencyCycles`; Vitest tasks | `tasks-*.png` | IMPLEMENTED |
-| F04 | `/notes` | `screens/Notes.tsx`, `NoteEditor.tsx` (Tiptap); revisions handlers | Playwright `F04 notes autosave, pin and reload`; Go `TestNoteRevisionsAndRestore`; Vitest autosave-conflict | `notes-*.png` | IMPLEMENTED |
-| F05 | `/projects` | `screens/Projects.tsx` | Playwright `F05 projects create, link task, progress, archive` | `projects-*.png` | IMPLEMENTED |
-| F06 | `/search` | `screens/Search.tsx`; `GET …/search` | Playwright `F06 search finds a created task and respects type filter`; Go search in `TestSearchDashboardActivityPremium` | `search-*.png` | IMPLEMENTED |
-| F07 | `/settings` (+`/login`) | `screens/Settings.tsx`, `Login.tsx`; `GET/PATCH /me`, workspaces | Playwright `F07 settings creates a workspace and saves theme` + sign-in journey; Go `TestMeProvisioningAndSettings`, `TestAuthRejections` | `settings-*.png` | IMPLEMENTED |
-| F08 | `/graph` | `screens/Graph.tsx`, `GraphCanvas.tsx`; `GET …/graph`, links | Playwright `F08 graph creates a typed link visible after reload`; Go `TestLinksBacklinksTagsGraph`; Vitest graph | `graph-*.png` | IMPLEMENTED |
-| F09 | `/calendar` | `screens/CalendarScreen.tsx` (FullCalendar); `GET …/calendar` | Playwright `F09 calendar creates timed and all-day events`; Go `TestCalendarRecurrenceDSTExceptionsIntegration`; Vitest calendar | `calendar-*.png` | IMPLEMENTED |
-| F10 | `/journal` | `screens/Journal.tsx`; journal type + date unique index | Playwright `F10 journal creates an entry for today and reloads`; Vitest journal | `journal-*.png` | IMPLEMENTED |
-| F11 | `/library/bookmarks` | `screens/Bookmarks.tsx`; bookmark validation | Playwright `F11 bookmarks save a URL and reload`; Vitest bookmarks (safe-open, dup warning) | `library-bookmarks-*.png` | IMPLEMENTED |
-| F12 | `/library/documents` | `screens/Documents.tsx`; `handlers_documents.go`, `storage/s3.go` | Playwright `F12 documents upload shows checksum and reloads`; Go `TestDocumentsLifecycleStorageWorkerIntegration`; Vitest documents | `library-documents-*.png` | IMPLEMENTED |
-| F13 | `/decisions` | `screens/Decisions.tsx`; decision type | Playwright `F13 decisions record alternatives rationale and outcome`; Vitest decisions (supersede) | `decisions-*.png` | IMPLEMENTED |
-| F14 | `/activity` | `screens/ActivityScreen.tsx`; `GET …/activity` | Playwright `F14 activity lists a created task after reload`; Go `TestActivityFiltersIntegration`; Vitest activity | `activity-*.png` | IMPLEMENTED |
-| F15 | `/settings/offline` | `screens/OfflineSettings.tsx`, `offline/` engine/db/transport; `POST …/sync/mutations`, `GET …/sync/changes` | Playwright `F15 offline settings opt-in and task persistence` + E2E-04/E2E-05; Vitest offline UI + engine (7 cases) | (no screenshot) | IMPLEMENTED; real-iPhone/Safari behaviour **NOT VERIFIED** (emulation only) |
-| F16 | `/habits` | `screens/Habits.tsx`; `handlers_habits.go` | Playwright `F16 habits log today done and streak survives reload`; Go `TestHabitLogsIntegration`, `TestComputeStreaksRules`; Vitest habits | `habits-*.png` | IMPLEMENTED |
-| F17 | `/goals` | `screens/Goals.tsx`; goal-progress decoration | Playwright `F17 goals milestone completes progress after reload`; Go `TestGoalProgressIntegration`; Vitest goals | `goals-*.png` | IMPLEMENTED |
-| F18 | `/expenses` | `screens/Expenses.tsx`; `handlers_analytics.go` CSV | Playwright `F18 expenses save exact amount and export CSV`; Go `TestExpensesCSVIntegration`; Vitest expenses (JPY/fractional) | `expenses-*.png` | IMPLEMENTED |
-| F19 | `/learning` | `screens/Learning.tsx` (+ sessions) | Playwright `F19 learning session totals survive reload`; Vitest learning | `learning-*.png` | IMPLEMENTED |
-| F20 | `/analytics` | `screens/Analytics.tsx`, `AnalyticsChart.tsx`; `GET …/analytics` | Playwright `F20 analytics reflects created and completed task`; Go `TestAnalyticsIntegration`; Vitest analytics | `analytics-*.png` | IMPLEMENTED |
+| F01 | `/today` | `frontend/src/screens/Today.tsx`; `GET …/dashboard` | Playwright `F01 today shows due task and inbox count after reload`; `BD-01 dashboard Today bucket contains only tasks`; Go `TestSearchDashboardActivityPremium` | `docs/screenshots/today-*.png` | **PASS** [OV] (BD-01 recorded fixed) |
+| F02 | `/inbox` + capture | `screens/Inbox.tsx`, `shell/CaptureDialog.tsx`; `POST …/inbox/{id}/convert` | Playwright `F02 inbox capture converts once to a task`; Go `TestInboxConvert`; Vitest capture+undo | `inbox-*.png` | **PASS** [OV] |
+| F03 | `/tasks` | `screens/Tasks.tsx`; generic item handlers + `Apply` | Playwright `F03 tasks create, subtask, complete and reload`; Go lifecycle/recurrence/cycle suites ([testing.md](../testing.md)) | `tasks-*.png` | **PASS** [OV] |
+| F04 | `/notes` | `screens/Notes.tsx`, `NoteEditor.tsx`; revisions handlers | Playwright `F04 notes autosave, pin and reload`; Go `TestNoteRevisionsAndRestore`; Vitest autosave-conflict | `notes-*.png` | **PASS** [OV] |
+| F05 | `/projects` | `screens/Projects.tsx` | Playwright `F05 projects create, link task, progress, archive` | `projects-*.png` | **PASS** [OV] |
+| F06 | Search `/search` | `screens/Search.tsx`; `GET …/search` | Playwright `F06 search finds a created task and respects type filter`; Go search suites | `search-*.png` | **PASS** [OV] (scale latency: PERF characterisation FAIL, §below) |
+| F07 | `/settings` (+`/login`) | `screens/Settings.tsx`, `Login.tsx`; `GET/PATCH /me` | Playwright `F07 …` + sign-in journey; Go `TestMeProvisioningAndSettings`, `TestAuthRejections` | `settings-*.png` | **PASS** [OV] locally (hosted MFA: ENT-01 BLOCKED) |
+| F08 | `/graph` | `screens/Graph.tsx`, `GraphCanvas.tsx`; `GET …/graph`, links | Playwright `F08 graph creates a typed link visible after reload`; Go `TestLinksBacklinksTagsGraph`; Vitest graph | `graph-*.png` | **PASS** [OV] |
+| F09 | `/calendar` | `screens/CalendarScreen.tsx`; `GET …/calendar` | Playwright `F09 calendar creates timed and all-day events`; Go `TestCalendarRecurrenceDSTExceptionsIntegration`; Vitest calendar | `calendar-*.png` | **PASS** [OV] |
+| F10 | `/journal` | `screens/Journal.tsx`; journal type + date unique index | Playwright `F10 journal creates an entry for today and reloads`; Vitest journal | `journal-*.png` | **PASS** [OV] |
+| F11 | `/library/bookmarks` | `screens/Bookmarks.tsx`; bookmark validation | Playwright `F11 bookmarks save a URL and reload`; Vitest bookmarks | `library-bookmarks-*.png` | **PASS** [OV] |
+| F12 | `/library/documents` | `screens/Documents.tsx`; `handlers_documents.go`, S3 storage | Playwright `F12 documents upload shows checksum and reloads`; Go `TestDocumentsLifecycleStorageWorkerIntegration`; Vitest documents | `library-documents-*.png` | **PASS** [OV] (blob throughput NOT MEASURED, PERF) |
+| F13 | `/decisions` | `screens/Decisions.tsx`; decision type | Playwright `F13 decisions record alternatives rationale and outcome`; Vitest decisions | `decisions-*.png` | **PASS** [OV] |
+| F14 | `/activity` | `screens/ActivityScreen.tsx`; `GET …/activity` | Playwright `F14 activity lists a created task after reload`; Go `TestActivityFiltersIntegration`; Vitest activity | `activity-*.png` | **PASS** [OV] |
+| F15 | `/settings/offline` | `screens/OfflineSettings.tsx`, `offline/` engine; sync routes | Playwright `F15 offline settings opt-in and task persistence` + E2E-04/E2E-05; Vitest offline UI + engine | (no dedicated screenshot) | **PASS** (emulation) [OV]; real-device **BLOCKED** |
+| F16 | `/habits` | `screens/Habits.tsx`; `handlers_habits.go` | Playwright `F16 habits log today done and streak survives reload`; Go habit suites; Vitest habits | `habits-*.png` | **PASS** [OV] |
+| F17 | `/goals` | `screens/Goals.tsx`; goal-progress decoration | Playwright `F17 goals milestone completes progress after reload`; Go `TestGoalProgressIntegration`; Vitest goals | `goals-*.png` | **PASS** [OV] |
+| F18 | `/expenses` | `screens/Expenses.tsx`; CSV handlers | Playwright `F18 expenses save exact amount and export CSV`; Go `TestExpensesCSVIntegration`; Vitest expenses | `expenses-*.png` | **PASS** [OV] |
+| F19 | `/learning` | `screens/Learning.tsx` (+ sessions) | Playwright `F19 learning session totals survive reload`; Vitest learning | `learning-*.png` | **PASS** [OV] |
+| F20 | `/analytics` | `screens/Analytics.tsx`, `AnalyticsChart.tsx`; `GET …/analytics` | Playwright `F20 analytics reflects created and completed task`; Go `TestAnalyticsIntegration`; Vitest analytics | `analytics-*.png` | **PASS** [OV] |
 
-Supporting UX (sidebar/bottom bar, palette `Ctrl+K`, capture `C`, workspace switcher, sync bar, Trash `/trash`, help states): `shell/AppShell.tsx`; Vitest navigation + axe; Playwright axe.spec.ts (login + every authenticated route) and 320px overflow checks. Status: IMPLEMENTED (axe = automated checks only, not WCAG certification).
+Supporting UX (sidebar/bottom bar, palette `Ctrl+K`, capture `C`, workspace switcher, sync bar, Trash `/trash`): `shell/AppShell.tsx`; axe Playwright spec + Vitest (automated checks only, not WCAG certification) [OV] within the iPhone-profile run.
 
 ## WP00–WP14 (work packages, §10)
 
-| WP | Exit gate (short) | Code evidence | Status |
-|---|---|---|---|
-| WP00 | Repo/boundary discovery, native-first plan | `docs/architecture.md`, `docs/adr/ADR-BOUNDARY-001.md`, `ADR-002-item-model.md` | IMPLEMENTED |
-| WP01 | Scaffold, env, CI shape, migrations, health | `compose.yaml`, `database/migrations/00001–00011`, `/healthz`+`/readyz`, `scripts/setup|dev|migrate.mjs` | IMPLEMENTED (BD-02: migrations manual, not on api startup) |
-| WP02 | Auth, isolation, settings, API foundations | `auth/` JWKS verifier, forced RLS, `TestCrossWorkspaceDenialEveryRoute`, `TestRLSNegativeAsAppRole` | IMPLEMENTED |
-| WP03 | Shared item/link/tags/activity/search | `store.Apply`, `registry`, `TestLinksBacklinksTagsGraph`, `TestPaginationFiltersSort` | IMPLEMENTED |
-| WP04 | Tasks/inbox/quick capture/views | Tasks + Inbox screens/handlers, recurrence, cycle tests | IMPLEMENTED |
-| WP05 | Notes/editor/autosave/revisions/projects/backlinks | NoteEditor + revisions, `TestNoteRevisionsAndRestore` | IMPLEMENTED |
-| WP06 | Dashboard/nav/command search/responsive P0 | AppShell, Today, palette; F01–F07 journeys | IMPLEMENTED (except BD-01 bucket contents) |
-| WP07 | Native graph/search; optional connector | Native graph/search shipped; connector absent by design | IMPLEMENTED standalone; connector **DEFERRED** (BND) |
-| WP08 | Calendar/journal/decisions/bookmarks/timeline | Lane-C handlers + screens + integration tests | IMPLEMENTED |
-| WP09 | Private documents/library | Upload/download/finalize + outbox worker + tests | IMPLEMENTED |
-| WP10 | Installable PWA, offline queue, conflicts | `offline/` engine, SW shell-only, conflict UI + tests | IMPLEMENTED; physical-device **NOT VERIFIED** |
-| WP11 | Habits/goals/learning/expenses/analytics | Handlers + screens + deterministic tests | IMPLEMENTED |
-| WP12 | Security/performance/accessibility/observability | `REVIEW_SECURITY_1.md` → fixes `17add4f`; axe suites; **no PERF measurements in scope** | PARTIAL (security fixes in-tree; PERF **NOT VERIFIED**) |
-| WP13 | Backup/restore, export/import, packaging, runbooks | Export/import zip + tests shipped; **no backup/restore scripts in `scripts/` at this commit**; Dockerfile/compose packaging present | PARTIAL |
-| WP14 | Final regression, cross-device QA, acceptance | E2E suites + screenshots shipped; final report owned by qualification lane | PARTIAL (this matrix + suites exist; fresh-clone/release gates **NOT VERIFIED** here) |
+| WP | Exit gate (short) | Status |
+|---|---|---|
+| WP00 | Repo/boundary discovery, native-first plan | **PASS** — `docs/architecture.md`, `docs/adr/ADR-BOUNDARY-001.md` [AR/MR inspection] |
+| WP01 | Scaffold, env, CI shape, migrations, health | **NOT VERIFIED** for “fresh setup” wording — build/health [OV] PASS, fresh-clone not run (B-04) |
+| WP02 | Auth, isolation, settings, API foundations | **PASS** [OV] integration |
+| WP03 | Shared item/link/tags/activity/search | **PASS** [OV] integration |
+| WP04 | Tasks/inbox/quick capture/views | **PASS** [OV] |
+| WP05 | Notes/editor/autosave/revisions/projects/backlinks | **PASS** [OV] |
+| WP06 | Dashboard/nav/command search/responsive P0 | **PASS** [OV] (BD-01 fixed [AR]) |
+| WP07 | Native graph/search; optional connector | **PASS** standalone [OV]; optional connector **BLOCKED/DEFERRED** (BND-05/06) |
+| WP08 | Calendar/journal/decisions/bookmarks/timeline | **PASS** [OV] |
+| WP09 | Private documents/library | **PASS** [OV] |
+| WP10 | Installable PWA, offline queue, conflicts | **PASS** (emulation) [OV]; physical device **BLOCKED** |
+| WP11 | Habits/goals/learning/expenses/analytics | **PASS** [OV] |
+| WP12 | Security/performance/accessibility/observability | **BLOCKED** — PERF daily [AR] PASS, scans [AR] Dec-14 not fresh at `443fec4`, MFA/alert gaps (ENT-01/09) |
+| WP13 | Backup/restore, export/import, packaging, runbooks | **NOT VERIFIED** as a whole — restore-test [OV] PASS + rollback rehearsal [AR] Dec-14; fresh-clone/hosted parts NOT VERIFIED (B-04/B-13) |
+| WP14 | Final regression, cross-device QA, acceptance | **BLOCKED** — E2E-01 Chromium FAIL [OV], no live deployment, GitHub CI NOT VERIFIED; this matrix/report = acceptance evidence present |
 
 ## E2E-01…E2E-14 (§17.2)
 
-| ID | Scenario | Playwright test (as written) | Status |
-|---|---|---|---|
-| E2E-01 | Owner day | `e2e.spec.ts`: "E2E-01 owner day: capture, schedule, complete, journal, today" | IMPLEMENTED (not re-run here) |
-| E2E-02 | Connected knowledge | "E2E-02 connected knowledge: project links, graph and search" | IMPLEMENTED |
-| E2E-03 | Mobile | "E2E-03 mobile journey: capture, complete, search, no overflow" | IMPLEMENTED (emulation viewport) |
-| E2E-04 | Offline | "E2E-04 offline queue replays once and second session sees it" | IMPLEMENTED |
-| E2E-05 | Conflict | "E2E-05 conflict: second session edit surfaces and both versions survive" | IMPLEMENTED |
-| E2E-06 | Access boundary | **No named Playwright test.** Equivalent Go: `TestCrossWorkspaceDenialEveryRoute`, `TestRLSNegativeAsAppRole`, `TestSecurityRLSAsAppRole` | PARTIAL (API-level, not browser) |
-| E2E-07 | Calendar/recurrence | "E2E-07 calendar recurrence, occurrence exception and recurring task" | IMPLEMENTED |
-| E2E-08 | File lifecycle | "E2E-08 document lifecycle: upload, checksum download, reject, trash restore" | IMPLEMENTED |
-| E2E-09 | Recovery | "E2E-09 recovery: delete/restore and export/import round trip" | IMPLEMENTED (backup-restore half: see WP13) |
-| E2E-10 | P2 daily life | "E2E-10 P2 daily life aggregates are deterministic" | IMPLEMENTED |
-| E2E-11 | Resilience | **No named test found** (restart/outage/worker-retry covered only piecemeal: outbox worker tests, readyz) | NOT VERIFIED |
-| E2E-12 | Release (fresh clone/build/migrate/smoke/rollback) | **No spec**; procedure exists (`npm run setup/dev/migrate`, Dockerfiles) | NOT VERIFIED as an automated gate |
-| E2E-13 | Native journey, Memora absent (BND-01) | "E2E-13 native journey records zero non-local requests" | IMPLEMENTED |
-| E2E-14 | Connector disabled/opt-in/revoke (BND-03/04) | **No connector exists** | NOT_APPLICABLE (deferred; see BND) |
+| ID | Playwright test (as written in tree) | Status |
+|---|---|---|
+| E2E-01 | `e2e.spec.ts` “E2E-01 owner day: capture, schedule, complete, journal, today” | **FAIL** (Chromium, [OV] flaky after reload) / PASS (iPhone profile) |
+| E2E-02 | `e2e.spec.ts` “E2E-02 connected knowledge…” | **PASS** [OV] iPhone profile |
+| E2E-03 | `e2e.spec.ts` mobile journey + `gaps.spec.ts` “E2E-03 320px viewport…” | **PASS** (emulation) [OV]; device BLOCKED |
+| E2E-04 | `e2e.spec.ts` “E2E-04 offline queue replays once…” | **PASS** [OV] |
+| E2E-05 | `e2e.spec.ts` “E2E-05 conflict…” | **PASS** [OV] |
+| E2E-06 | `gaps.spec.ts` “E2E-06 access boundary: anon and cross-workspace attacks leak nothing” + Go denial suites | **PASS** [OV] (in-profile + integration) |
+| E2E-07 | `e2e.spec.ts` “E2E-07 calendar recurrence…” | **PASS** [OV] |
+| E2E-08 | `e2e.spec.ts` “E2E-08 document lifecycle…” | **PASS** [OV] |
+| E2E-09 | `e2e.spec.ts` “E2E-09 recovery: delete/restore and export/import round trip” + [OV] `restore-test` | **PASS** [OV] |
+| E2E-10 | `e2e.spec.ts` “E2E-10 P2 daily life aggregates are deterministic” | **PASS** [OV] |
+| E2E-11 | `gaps.spec.ts` “E2E-11 resilience: duplicate delivery applies once and failed sync retries without loss” | **PASS** (named-test scope) [OV]; full outage injection = ENT-05 NOT VERIFIED |
+| E2E-12 | `gaps.spec.ts` “E2E-12 release: production build served, readiness/config healthy, migration rehearsal idempotent” | **NOT VERIFIED** — in-profile part [OV]; fresh-clone/GitHub-CI/hosted-rollback parts not run |
+| E2E-13 | `e2e.spec.ts` “E2E-13 native journey records zero non-local requests” (= BND-01 browser evidence) | **PASS** [OV] |
+| E2E-14 | No connector exists | **NOT_APPLICABLE** (reason: deferred connector) |
 
-Browser matrix caveat: chromium (system Chrome on Windows) + iphone-emulation are the runnable projects on the QA host; firefox/webkit projects currently cannot launch there (Application Control) — `tests/e2e/README.md`. Real-iPhone label: NOT VERIFIED.
+Browser matrix: Chromium [OV, E2E-01 FAIL above]; iPhone-emulation [OV] 39/39; Firefox/WebKit **NOT VERIFIED** ([AR] 39/39 in Playwright Docker image, no retained report handed over, B-06); real iPhone **BLOCKED**.
 
-## PERF-01…PERF-12 (§20.2) — targets only
+## PERF-01…PERF-12 (§20.2) — all [AR]
 
-All rows: **TARGET / NOT MEASURED** in this pass. Measurements belong in `docs/performance.md` (other lane; not assumed, not created here). See [capacity-and-slo.md](../capacity-and-slo.md) for budgets. Nearest in-tree checks (functional, not timings): PERF-04 bounded search (`limit`/`cursor`), PERF-05 graph caps (200/500/depth 3), PERF-09 route code-splitting (lazy Tiptap/Cytoscape/FullCalendar; bundle sizes unmeasured here), PERF-11 Vitest "replays 100 queued mutations without duplicates (PERF-11 budget)" (correctness only, not ≤30 s). PERF-01/02/03/06/07/08/10/12: no executed evidence in scope.
+Evidence: [PERFORMANCE_RESULTS.md](PERFORMANCE_RESULTS.md), [../performance.md](../performance.md), raw files in [perf-raw/](perf-raw/). Commands: `npm run test-performance-smoke`, `npm run test-performance`, `npm run test-soak`, `npm run test-bundle`.
+
+| ID | Verdict | Headline (daily fixture unless noted) |
+|---|---|---|
+| PERF-01 | PASS | List p95 ≤25.8 ms; detail p95 ≤8.5 ms (budgets 200/500) |
+| PERF-02 | PASS | Create p95 19.1 ms, p99 53.2 ms (300/750) |
+| PERF-03 | PASS | Dashboard p95 55.6 ms (300) |
+| PERF-04 | PASS | Search p95 165.1 ms, p99 221.1 ms (400/1000) — daily only |
+| PERF-05 | PASS | Graph p95 39.9 ms, bounded (500) |
+| PERF-06 | PASS | Mandatory 20-session/10-min: 11,521 req, 0 failures (<0.1%) |
+| PERF-07 | PASS | Mobile lab median LCP 2,040 ms, CLS 0.0008 (median ≤2,500 ms, lab only) |
+| PERF-08 | PASS | Warm nav p95 46 ms; capture feedback p95 127 ms (≤200) |
+| PERF-09 | PASS | Initial JS gzip 169.8 KiB; critical JS+CSS 176.2 KiB (250/350) |
+| PERF-10 | PASS | 30-min soak 34,126 req, 0 failures; API RSS max 17.6 MiB (384) |
+| PERF-11 | PASS | 100 queued mutations replayed in 1,170 ms (≤30 s), idempotent |
+| PERF-12 | PASS | Ready 2.75–2.80 s (≤10 s); shutdown ≤30 s |
+| 50-VU (characterisation) | **FAIL latency / PASS correctness** | 0 failures; list p95 229–365 ms, search p95 1,273 ms — budgets missed, plainly ([../performance.md](../performance.md)) |
+| Scale 100k (characterisation) | **FAIL latency / PASS correctness** | 0 failures, 100k items/250k edges; search p50 5,854 ms, dashboard p50 1,403 ms |
+| Attachment throughput | **NOT MEASURED** | Metadata-only fixtures ([../performance.md](../performance.md)) |
 
 ## ENT-01…ENT-10 (§22.3)
 
-| ID | Requirement (short) | Code/test evidence | Status |
-|---|---|---|---|
-| ENT-01 | Owner-only onboarding; token iss/aud/exp/sig/kid-rotation; MFA/recovery proof | `auth.go` verifier (role/email_verified/JWKS-TTL), `TestVerifyRejectsNonAuthenticatedRoleClaims`, `TestJWKSCacheExpiresAndDropsRotatedKeys`, `TestAuthRejections`; MFA: no provider config shipped | PARTIAL (MFA/recovery not evidenced) |
-| ENT-02 | Two-user authorization matrix every endpoint + pooled RLS | `TestCrossWorkspaceDenialEveryRoute`, `TestMemberRoleCanReadWriteButNotPatchWorkspace`, `TestSecurityRLSAsAppRole`, `TestSecurityConcurrentFirstLoginProvisioning` | IMPLEMENTED (not re-run here) |
-| ENT-03 | Injection/XSS/CSRF/unsafe-file/oversize/rate-limit/secrets/headers | `TestSecurityHeadersAndCORS`, `TestBodyLimitAndSecurityHeaders`, snippet/CSV/zip validators, rate-limit units; CSP `script-src 'self'`, no raw HTML | IMPLEMENTED (not re-run here) |
-| ENT-04 | Concurrent deps/conflicts/idempotent replay/outbox crash | `TestSecurityConcurrentDuplicateCreate`, `TestSecuritySyncPaging*`, `TestIdempotencyAndMutationReuse`, `TestSecurityOutboxWorkerRejectsForeignKey` | IMPLEMENTED |
-| ENT-05 | DB/storage/core outages, readiness, bounded retries | `/readyz` (cached ping), outbox backoff/dead-letter; **no outage-injection E2E found** | PARTIAL |
-| ENT-06 | Fresh-clone setup, upgrade, immutable build, restore, rollback | Setup/dev/migrate scripts + Dockerfiles; **no backup/restore scripts at this commit** | PARTIAL / NOT VERIFIED (restore+rollback) |
-| ENT-07 | Full PERF suite + soak + no-AI run | No measurements in scope; no-AI inventory in [technology-stack.md](../technology-stack.md) | NOT VERIFIED (perf); no-AI IMPLEMENTED by inspection |
-| ENT-08 | Chromium/Firefox/WebKit E2E, screenshots, mobile/offline, keyboard/a11y, real iPhone | Playwright projects + axe + screenshots shipped; Firefox/WebKit blocked on QA host; real iPhone absent | PARTIAL |
-| ENT-09 | SBOM, scans, provenance, logs, alert test | Human inventory only ([technology-stack.md](../technology-stack.md)); structured redacted logs shipped; SBOM/scans/alerts owned elsewhere | PARTIAL |
-| ENT-10 | Staging/production smoke + rollback readiness, or blocker + local rehearsal | No authorised deployment in tree; local Compose rehearsal documented | BLOCKED (external: no target/credentials) — local rehearsal IMPLEMENTED |
+| ID | Status | Basis |
+|---|---|---|
+| ENT-01 | **BLOCKED** | Owner-only/token/JWKS suites [OV]; MFA/recovery enablement is an un-done hosted owner action ([../enterprise-readiness.md](../enterprise-readiness.md)) |
+| ENT-02 | **PASS** | [OV] integration (two-user/RLS/pooled-context suites named in [../testing.md](../testing.md)) |
+| ENT-03 | **PASS** (suites) / scans NOT VERIFIED at `443fec4` | [OV] integration+axe; scanners [AR] 2026-12-14 in [../sbom/](../sbom/) |
+| ENT-04 | **PASS** | [OV] integration (concurrency/idempotency/outbox suites) |
+| ENT-05 | **NOT VERIFIED** | Readiness/outbox behaviour documented ([../operations.md](../operations.md)); no outage-injection evidence handed over |
+| ENT-06 | **NOT VERIFIED** | Restore [OV] + rollback rehearsal [AR] ([../deployment.md](../deployment.md)); fresh-clone/upgrade/immutable-at-release-commit not verified |
+| ENT-07 | **PASS** (daily PERF + no-AI) with §PERF characterisation FAILs | [AR] PERF files; no-AI inventory [AR] [../technology-stack.md](../technology-stack.md) + [MR] grep (§4 final report) |
+| ENT-08 | **BLOCKED** | Chromium E2E-01 FAIL; iPhone-emulation PASS [OV]; Firefox/WebKit NOT VERIFIED; real iPhone BLOCKED |
+| ENT-09 | **BLOCKED** | SBOMs/scans [AR] Dec-14; alert delivery defined-not-wired; no signed attestation (SBOM/digest substitute stated) |
+| ENT-10 | **BLOCKED** | No authorised staging/production; local rehearsal [AR] only |
 
 ## BND-01…BND-06 (§5.1) — Memora boundary
 
-| ID | Gate | Evidence | Status |
-|---|---|---|---|
-| BND-01 | Standalone fresh run, zero Memora traffic | E2E-13 zero-non-local-requests test; no `memora` references in code/config (grep-verified this pass); native graph/search/export shipped | IMPLEMENTED (not re-run here) |
-| BND-02 | Independent CI/images/migrations without Memora repo | `compose.yaml`/Dockerfiles/migrations reference Akashi services only; ADR-BOUNDARY-001 | IMPLEMENTED |
-| BND-03 | Connector failure handling (DNS/401/429/5xx…) | **No connector exists to fail** | NOT_APPLICABLE (deferred; N/A per plan for no-connector builds) |
-| BND-04 | Opt-in/revoke/reauth/secret-redaction, no traffic when disabled | **No connector exists**; Akashi makes no external calls in disabled (only) mode | NOT_APPLICABLE (deferred) |
-| BND-05 | Real multi-app isolation vs authorised Memora | No authorised instance/contract available | DEFERRED (optional profile not qualified) |
-| BND-06 | Upgrade/replay with upstream down, independent release | Standalone release independent by construction; upstream absent | DEFERRED (optional profile) |
+| ID | Gate | Status |
+|---|---|---|
+| BND-01 | Standalone run, zero Memora traffic | **PASS** — E2E-13 [OV]; [MR] grep `memora` in `backend/ frontend/src/ compose.yaml .env.example` → no matches; native graph/search/export shipped. Fresh-checkout half is E2E-12 NOT VERIFIED. |
+| BND-02 | Independent CI/images/migrations without Memora repo | **PASS** (inspection) / CI-run **NOT VERIFIED** — [MR] `git remote -v` Akashi-only, no `.gitmodules`; Akashi-only compose/Dockerfiles/migrations ([../memora-integration.md](../memora-integration.md)); `.github/workflows/ci.yml` exists, no run evidenced |
+| BND-03 | Connector failure handling | **NOT_APPLICABLE** — no connector exists |
+| BND-04 | Opt-in/revoke/reauth/redaction, no traffic when disabled | **NOT_APPLICABLE** — no connector; no external traffic in the only (disabled) mode [OV E2E-13] |
+| BND-05 | Real multi-app isolation vs authorised Memora | **BLOCKED** (optional profile) — no authorised instance/contract |
+| BND-06 | Upgrade/replay with upstream down, independent release | **BLOCKED** (optional profile) — standalone independence evidenced by BND-01/02 + restore, not an upstream drill |
 
-Upstream changes: none — the Memora repository was not touched. Akashi never calls Memora. See [memora-integration.md](../memora-integration.md).
+Upstream changes: none — Memora repo untouched ([../memora-integration.md](../memora-integration.md)); this closing pass edited only `docs/` in Akashi.
 
-## Documentation rows (§15, this pass)
+## Documentation (§15)
 
-README (top-line FINAL_ACCEPTANCE_REPORT link — target pending, other lane), CHANGELOG, `docs/README.md`, `product-spec.md`, `technology-stack.md`, `data-model.md`, `api-guide.md`, `ui-ux.md`, `user-guide.md`, `mobile-pwa.md`, `memora-integration.md`, `privacy-data-lifecycle.md`, `development.md`, `testing.md`, `brand.md`, `capacity-and-slo.md`, this file: **IMPLEMENTED** (written this pass; every command/route/link checked against code; screenshots referenced exist in `docs/screenshots/`). Not in this pass's write set (other lanes): `docs/architecture.md` (pre-existing contract), `docs/openapi.yaml`, `docs/performance.md`, `docs/configuration.md`, `docs/deployment.md`, `docs/operations.md`, `docs/backup-restore.md`, `docs/security-threat-model.md`, runbooks, SBOMs, `FINAL_ACCEPTANCE_REPORT.md` — their absence here is scope, not a claim they pass.
+Required-file inventory + internal links: `npm run docs-check` — before this pass exit 1 (5 missing closing files, 2 broken links to the final report); final [MR] result recorded in [EVIDENCE.md](EVIDENCE.md) and [RELEASE_EVIDENCE_MANIFEST.json](RELEASE_EVIDENCE_MANIFEST.json). All §15 files now present, including this refresh, [FINAL_ACCEPTANCE_REPORT.md](FINAL_ACCEPTANCE_REPORT.md), [EVIDENCE.md](EVIDENCE.md), [BLOCKERS.md](BLOCKERS.md), [RESUME.md](RESUME.md), [EXECUTION_STATE.json](EXECUTION_STATE.json), [RELEASE_EVIDENCE_MANIFEST.json](RELEASE_EVIDENCE_MANIFEST.json), [PERFORMANCE_RESULTS.md](PERFORMANCE_RESULTS.md). OpenAPI lint sub-item: **NOT VERIFIED** (no lint result handed over; file present at [../openapi.yaml](../openapi.yaml)). Screenshots present in `docs/screenshots/` [MR inspection].

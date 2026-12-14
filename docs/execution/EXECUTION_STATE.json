@@ -1,1 +1,46 @@
-{"project":"Akashi","current_package":"WP-00","packages":[{"id":"WP-00","status":"IMPLEMENTED","evidence":["docs/architecture.md","docs/adr"],"next_action":"lanes A and B"}],"release_gates":{},"last_verified_commit":null}
+{
+  "project": "Akashi",
+  "current_package": "WP-14",
+  "branch": "main",
+  "last_verified_commit": "443fec452b23fee303f5139c96aa0f20177e1ff7",
+  "last_verified_commit_date": "2026-12-15",
+  "verified_by": "orchestrator (2026-12-15); closing-docs lane re-ran only `npm run docs-check` and read-only git/grep/sha256sum inspections (see EVIDENCE.md)",
+  "overall_verdict": "PARTIAL/BLOCKED",
+  "verdicts": {
+    "local_functional": "PARTIAL/BLOCKED",
+    "enterprise_readiness": "PARTIAL/BLOCKED (provisional only)",
+    "memora_integration_optional": "BLOCKED/DEFERRED",
+    "deployment_live": "BLOCKED",
+    "real_device_iphone": "BLOCKED/NOT VERIFIED"
+  },
+  "packages": [
+    {"id": "WP-00", "status": "VERIFIED", "evidence": ["docs/architecture.md", "docs/adr/ADR-BOUNDARY-001.md"], "blockers": [], "next_action": "none"},
+    {"id": "WP-01", "status": "IMPLEMENTED", "evidence": ["compose.yaml", "database/migrations/", "package.json scripts"], "blockers": ["B-04 fresh-clone NOT VERIFIED"], "next_action": "Run fresh-clone sequence in RESUME.md section 5"},
+    {"id": "WP-02", "status": "VERIFIED", "evidence": ["orchestrator test-integration PASS at 443fec4 (EVIDENCE.md OV)"], "blockers": [], "next_action": "none; hosted MFA is ENT-01/B-08"},
+    {"id": "WP-03", "status": "VERIFIED", "evidence": ["orchestrator test-integration PASS at 443fec4"], "blockers": [], "next_action": "none"},
+    {"id": "WP-04", "status": "VERIFIED", "evidence": ["orchestrator integration + iPhone-profile PASS at 443fec4"], "blockers": [], "next_action": "none"},
+    {"id": "WP-05", "status": "VERIFIED", "evidence": ["orchestrator integration + iPhone-profile PASS at 443fec4"], "blockers": [], "next_action": "none"},
+    {"id": "WP-06", "status": "VERIFIED", "evidence": ["orchestrator PASS at 443fec4", "docs/execution/BACKEND_DEFECTS.md BD-01 fixed"], "blockers": [], "next_action": "none"},
+    {"id": "WP-07", "status": "IMPLEMENTED", "evidence": ["native graph/search shipped", "docs/memora-integration.md"], "blockers": ["B-07 BND-05/06 optional profile BLOCKED"], "next_action": "Standalone done; optional Memora only on owner-provided authorised contract"},
+    {"id": "WP-08", "status": "VERIFIED", "evidence": ["orchestrator integration + iPhone-profile PASS at 443fec4"], "blockers": [], "next_action": "none"},
+    {"id": "WP-09", "status": "VERIFIED", "evidence": ["orchestrator integration + iPhone-profile PASS at 443fec4"], "blockers": [], "next_action": "none; blob throughput NOT MEASURED (B-12)"},
+    {"id": "WP-10", "status": "IMPLEMENTED", "evidence": ["orchestrator iPhone-emulation profile PASS at 443fec4"], "blockers": ["B-03 physical iPhone not tested"], "next_action": "Physical-device checklist in docs/mobile-pwa.md once deployed"},
+    {"id": "WP-11", "status": "VERIFIED", "evidence": ["orchestrator integration + iPhone-profile PASS at 443fec4"], "blockers": [], "next_action": "none"},
+    {"id": "WP-12", "status": "BLOCKED", "evidence": ["docs/execution/PERFORMANCE_RESULTS.md (agent-reported)", "docs/sbom/ dated 2026-12-14"], "blockers": ["B-08 MFA", "B-09 alerting", "B-11 scan freshness"], "next_action": "Refresh scans/SBOM at release commit; owner MFA/alert wiring"},
+    {"id": "WP-13", "status": "IMPLEMENTED", "evidence": ["orchestrator restore-test PASS at 443fec4", "docs/deployment.md local rollback rehearsal (agent-reported 2026-12-14)"], "blockers": ["B-04 fresh clone", "B-13 hosted rollback", "B-10 off-host backup"], "next_action": "Fresh-clone run; hosted rehearsal after deployment is authorised"},
+    {"id": "WP-14", "status": "BLOCKED", "evidence": ["docs/execution/FINAL_ACCEPTANCE_REPORT.md", "docs/execution/TRACEABILITY.md"], "blockers": ["B-01 E2E-01 Chromium flake", "B-02 no deployment", "B-05 no GitHub CI run evidenced"], "next_action": "Fix E2E-01, then B-04/B-05 evidence, then owner deployment actions in BLOCKERS.md"}
+  ],
+  "release_gates": {
+    "F01_F20": "PASS (orchestrator-verified, iPhone profile + integration at 443fec4)",
+    "E2E": "FAIL for E2E-01 Chromium; PASS iPhone-emulation profile; Firefox/WebKit NOT VERIFIED; E2E-12 NOT VERIFIED; E2E-14 NOT_APPLICABLE",
+    "PERF": "PASS PERF-01..12 daily (agent-reported in PERFORMANCE_RESULTS.md); FAIL latency for 50-VU and scale characterisation; attachment throughput NOT MEASURED",
+    "ENT": "ENT-02/03(suites)/04/07 PASS with stated caveats; ENT-01/08/09/10 BLOCKED; ENT-05/06 NOT VERIFIED",
+    "BND": "BND-01 PASS, BND-02 PASS inspection (CI run NOT VERIFIED), BND-03/04 NOT_APPLICABLE (no connector), BND-05/06 BLOCKED deferred optional",
+    "docs_check": "PASS (npm run docs-check exit 0 in closing-docs pass: 43 entries 0 missing, 44 files 0 broken links; see EVIDENCE.md)",
+    "deployment_live": "BLOCKED",
+    "real_iphone": "BLOCKED/NOT VERIFIED"
+  },
+  "blockers": ["docs/execution/BLOCKERS.md"],
+  "next_action": "B-01: reproduce/fix Chromium E2E-01 flake and retain report; then B-04 fresh-clone and B-05 GitHub CI evidence (see RESUME.md)",
+  "updated_at": "2026-12-15"
+}
