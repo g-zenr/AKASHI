@@ -7,9 +7,17 @@
     "setup": "node scripts/setup.mjs",
     "dev": "node scripts/dev.mjs",
     "migrate": "node scripts/migrate.mjs up",
-    "lint": "cd backend && go vet ./... && node --check ../scripts/setup.mjs && node --check ../scripts/dev.mjs && node --check ../scripts/migrate.mjs && node --check ../scripts/test-unit.mjs && node --check ../scripts/test-integration.mjs && node --check ../scripts/env.mjs",
+    "lint": "cd backend && go vet ./... && node --check ../scripts/setup.mjs && node --check ../scripts/dev.mjs && node --check ../scripts/migrate.mjs && node --check ../scripts/test-unit.mjs && node --check ../scripts/test-integration.mjs && node --check ../scripts/env.mjs && node --check ../scripts/backup-lib.mjs && node --check ../scripts/backup.mjs && node --check ../scripts/restore.mjs && node --check ../scripts/restore-test.mjs && node --check ../scripts/smoke.mjs && node --check ../scripts/docs-check.mjs",
+    "typecheck": "npm --prefix frontend run typecheck",
     "test-unit": "node scripts/test-unit.mjs",
     "test-integration": "node scripts/test-integration.mjs",
+    "test-e2e": "npm --prefix tests/e2e run test:chromium",
+    "backup": "node scripts/backup.mjs",
+    "restore": "node scripts/restore.mjs",
+    "restore-test": "node scripts/restore-test.mjs",
+    "smoke": "node scripts/smoke.mjs",
+    "docs-check": "node scripts/docs-check.mjs",
+    "verify": "npm run lint && npm run test-unit && npm run test-integration && npm run restore-test && npm run smoke && npm run docs-check",
     "build": "cd backend && go build ./..."
   },
   "engines": {

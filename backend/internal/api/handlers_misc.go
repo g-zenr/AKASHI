@@ -403,8 +403,11 @@ func (s *Server) handleDashboard(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteError(w, r, httpx.Internal())
 		return true
 	}
-	// today/overdue/upcoming over date + instant fields, excluding completed.
-	notCompleted := `i.status NOT IN ('done','completed','cancelled','achieved','missed','superseded','rejected','failed','abandoned')`
+	// BD-01: today/overdue/upcoming are task buckets (master plan F01
+	// "local-date tasks"); dated items of other types belong to their
+	// own collections, and a complete/reopen control on them would call
+	// the task endpoints. Restrict all three buckets to type='task'.
+	notCompleted := `i.type='task' AND i.status NOT IN ('done','completed','cancelled','achieved','missed','superseded','rejected','failed','abandoned')`
 	dateExpr := `COALESCE(i.due_date, i.start_date)`
 	instantDate := `(i.start_at AT TIME ZONE $3)::date`
 	instantDate2 := `(i.start_at AT TIME ZONE $3)::date`

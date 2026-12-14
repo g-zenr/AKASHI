@@ -324,6 +324,7 @@ func (s *Server) handleExport(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteError(w, r, httpx.Internal())
 		return
 	}
+	s.auditEvent(r.Context(), userID(r), subject(r), &wsID, "workspace.export", wsID, "ok")
 	w.Header().Set("Content-Type", "application/zip")
 	w.Header().Set("Content-Disposition", "attachment; filename=\"akashi-export.zip\"")
 	w.Header().Set("Content-Length", fmt.Sprintf("%d", info.Size()))
@@ -632,6 +633,11 @@ func (s *Server) handleImport(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteError(w, r, httpErr)
 		return
 	}
+	auditResult := "ok"
+	if errs, ok := result["errors"].([]string); ok && len(errs) > 0 {
+		auditResult = "partial"
+	}
+	s.auditEvent(r.Context(), userID(r), subject(r), &wsID, "workspace.import", wsID, auditResult)
 	httpx.WriteJSON(w, r, 200, result)
 }
 

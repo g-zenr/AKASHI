@@ -1,11 +1,19 @@
 # Backend defects found by frontend QA (2026-12-14)
 
 Found by Playwright E2E tests in `tests/e2e/` against the real Docker stack.
-Backend code was not edited by QA per task ownership. Items marked
-"outstanding" still need a backend fix; items marked "frontend fixed" were
-resolved on the frontend and are recorded for traceability.
+Backend code was not edited by QA per task ownership. BD-01 to BD-04 were
+fixed by WP13 (2026-12-14) with tests; resolutions are recorded inline.
+Items marked "frontend fixed" were resolved on the frontend and are
+recorded for traceability.
 
-## BD-01 (outstanding) Dashboard today/overdue/upcoming include non-task items
+## BD-01 (fixed 2026-12-14) Dashboard today/overdue/upcoming include non-task items
+
+Resolution: `handleDashboard` now restricts all three buckets with
+`i.type='task'` (`backend/internal/api/handlers_misc.go`). Covered by
+`TestSearchDashboardActivityPremium`, which creates dated events in all
+three buckets (all-day and timed) and asserts they never appear; the
+test failed before the fix with `BD-01: non-task "Event today" in today
+bucket` and passes after.
 
 - Where: `backend/internal/api/handlers_misc.go` `handleDashboard` — the
   `collect` query for `today`/`overdue`/`upcoming` filters only on
@@ -23,7 +31,18 @@ resolved on the frontend and are recorded for traceability.
 - Suggested fix: restrict the three date buckets to `type='task'` (or document
   and rename the buckets if dated items of all types are intended).
 
-## BD-02 (outstanding) API image does not apply migrations on startup
+## BD-02 (fixed 2026-12-14) API image does not apply migrations on startup
+
+Resolution: compose now gates `api` on the one-shot `migrate` service
+(`depends_on: migrate: condition: service_completed_successfully` in
+`compose.yaml`); the migrator keeps the separate `akashi_owner` role —
+the app runtime never runs DDL. Verified live: `docker compose up -d
+--build api` ran `akashi-migrate-1` to exit 0 (`goose: no migrations to
+run. current version: 11`) before starting `api`, and `/readyz` now
+also checks the schema is migrated (`app_bump_change_seq` exists), so a
+behind-the-code schema reports 503 instead of write 500s. A fresh
+schema is proven by the restore drill, which boots the restored stack
+through the same dependency.
 
 - Where: `infrastructure/api/Dockerfile` / `compose.yaml` `api` service —
   nothing runs goose migrations when the api container starts; migrations run
@@ -41,7 +60,16 @@ resolved on the frontend and are recorded for traceability.
   depend on a successful `migrate` run in compose, and document it in the
   deploy runbook.
 
-## BD-03 (outstanding) Login limiter bucket is shared by password and refresh grants
+## BD-03 (fixed 2026-12-14) Login limiter bucket is shared by password and refresh grants
+
+Resolution: separate buckets in `backend/internal/api/server.go` —
+password grants burst 5/refill 5 per minute per IP, refresh grants
+burst 30/refill 30 per minute (grant detected from the `grant_type`
+query parameter auth-js sends, or the form/JSON body). `Retry-After`
+is computed from the actual refill interval (~12s for login, ~2s for
+refresh) via `AllowWithRetry`. Covered by
+`TestTokenRateLimitSeparatesRefreshGrant` (form and query-param/JSON
+shapes, both buckets, both Retry-After values).
 
 - Where: `backend/internal/api/server.go` `rateLimit` — every
   `POST /auth/v1/token` (password grant *and* `refresh_token` grant) draws
@@ -59,7 +87,13 @@ resolved on the frontend and are recorded for traceability.
 - Suggested fix: separate buckets (or a larger burst) for refresh grants vs
   password grants, and set `Retry-After` from the actual refill interval.
 
-## BD-04 (outstanding, docs) architecture.md convert contract is stale
+## BD-04 (fixed 2026-12-14, docs) architecture.md convert contract is stale
+
+Resolution: `docs/architecture.md` API table now documents
+`POST …/inbox/{id}/convert` as `{type, version}` (version required).
+`docs/openapi.yaml` already required `[type, version]` and was verified
+unchanged in substance. (Frontend had already adapted; no functional
+defect remained.)
 
 - Where: `docs/architecture.md` API table: `POST …/inbox/{id}/convert`
   documented as `{type}`.

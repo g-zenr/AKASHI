@@ -30,7 +30,7 @@ Types and collections: `task/tasks`, `note/notes`, `project/projects`, `inbox/in
 - `revisions(id, workspace_id, item_id, version, title, body, data, actor_id, created_at)`.
 - `habit_logs(workspace_id, habit_id, local_date, state done|skip)` PK `(habit_id, local_date)`.
 - `activity(id, workspace_id, actor_id, action, item_id, item_type, at)` never stores content.
-- `audit_events(id, user_id, workspace_id, action, target, result, at)` insert-only for the runtime role.
+- `audit_events(id, user_id, workspace_id, action, target, result, at)` insert-only for the runtime role (no UPDATE/DELETE grant, SELECT own rows only). Written for: `user.provision`, `item.purge`, `workspace.export`, `workspace.import`, `document.upload`, `document.download`, `metrics.access` (denied). Failed authentication (no identity yet) is recorded in structured logs (`security.auth_failed`/`security.not_provisioned`), not here, because RLS requires an authenticated app user. No content is ever stored.
 - `mutation_receipts(workspace_id, mutation_id, request_hash, result jsonb, created_at)` PK `(workspace_id, mutation_id)`.
 - `outbox(id, workspace_id, kind, payload jsonb, state, attempts, next_attempt_at, lease_until, last_error, created_at)`. First consumer: deleting blobs after a purge.
 
@@ -53,7 +53,7 @@ Link create/delete take the same workspace lock + seq bump (cycle checks are rac
 
 ## API
 
-Base `/api/v1`. JSON, camelCase. `Authorization: Bearer <jwt>`. Also `GET /healthz`, `GET /readyz`.
+Base `/api/v1`. JSON, camelCase. `Authorization: Bearer <jwt>`. Also `GET /healthz` (liveness, no dependencies), `GET /readyz` (database ping + schema-migrated check, cached 2s) and `GET /metrics` (Prometheus text; protected — `METRICS_TOKEN` bearer/`X-Metrics-Token` when configured, otherwise the owner JWT only; see `docs/operations.md`).
 
 Item JSON: `{id,type,title,body,data,status,priority,projectId,parentId,startAt,endAt,startDate,dueDate,amountMinor,currency,position,pinned,tags:[string],completedAt,archivedAt,deletedAt,version,createdAt,updatedAt}`. Dates are `YYYY-MM-DD`, instants RFC 3339 UTC. Lists return `{items:[…], nextCursor}`; `limit` default 50, max 100; keyset cursor.
 
@@ -68,7 +68,7 @@ Errors: `{error:{code,message,requestId,fields?}}` with 401, 403, 404, 409, 413,
 | `GET, PATCH, DELETE /workspaces/{ws}/{collection}/{id}` | PATCH and DELETE need `version`; DELETE is soft. `Idempotency-Key` header becomes `mutationId` |
 | `POST …/{collection}/{id}/restore`, `…/purge` | purge only from trash |
 | `POST …/tasks/{id}/complete`, `…/reopen` | recurring task creates the next occurrence once |
-| `POST …/inbox/{id}/convert` | `{type}`; idempotent |
+| `POST …/inbox/{id}/convert` | `{type, version}` (`version` is the inbox item's current version, required like every update-style mutation — BD-04); idempotent |
 | `GET …/notes/{id}/revisions`, `POST …/revisions/{rev}/restore` | restore makes a new revision; list paginated (`limit`/`cursor`), newest 100 kept |
 | `GET, POST …/links`, `DELETE …/links/{id}`, `GET …/items/{id}/links` | outgoing and backlinks; writes serialized per workspace; lists paginated |
 | `GET …/tags` | |

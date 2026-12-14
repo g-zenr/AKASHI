@@ -34,6 +34,11 @@ type Config struct {
 	StorageSecretKey string
 	StorageRegion    string
 	RequestTimeout   time.Duration
+	// MetricsToken, when set, authenticates GET /metrics without a user
+	// JWT (scrape by an external collector). Unset: owner JWT required.
+	MetricsToken string
+	// BackupDir holds backup artifacts (and .last-success for metrics).
+	BackupDir string
 }
 
 // LoadDotEnv reads KEY=VALUE lines from ./.env (cwd only) into the process
@@ -108,6 +113,8 @@ func Load() (*Config, error) {
 		StorageSecretKey: firstEnv("STORAGE_SECRET_KEY", "STORAGE_SECRET_ACCESS_KEY", "MINIO_ROOT_PASSWORD", "AWS_SECRET_ACCESS_KEY"),
 		StorageRegion:    env("STORAGE_REGION", "us-east-1"),
 		RequestTimeout:   30 * time.Second,
+		MetricsToken:     env("METRICS_TOKEN", ""),
+		BackupDir:        env("BACKUP_DIR", "backups"),
 	}
 	if v := env("LOCAL_AUTH_PROXY", ""); v != "" {
 		b, err := strconv.ParseBool(v)

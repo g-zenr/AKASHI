@@ -1,0 +1,26 @@
+# Isolated restore-drill override. Always use with an explicit project
+# name and the base compose file, e.g.:
+#   docker compose -p akashi-restore-test -f compose.yaml \
+#     -f infrastructure/compose.restore-test.yaml up -d db minio
+# Ports and volumes (project-scoped) never collide with the main stack.
+services:
+  db:
+    ports: !override
+      - "127.0.0.1:35432:5432"
+  auth:
+    ports: !override
+      - "127.0.0.1:59998:9999"
+    environment:
+      GOTRUE_API_EXTERNAL_URL: "http://127.0.0.1:59998"
+      API_EXTERNAL_URL: "http://127.0.0.1:59998"
+      GOTRUE_SITE_URL: "http://127.0.0.1:18080"
+      GOTRUE_URI_ALLOW_LIST: "http://127.0.0.1:18080,http://127.0.0.1:8080"
+  minio:
+    ports: !override
+      - "127.0.0.1:59002:9000"
+      - "127.0.0.1:59003:9001"
+  api:
+    ports: !override
+      - "127.0.0.1:18080:8080"
+    environment:
+      PUBLIC_APP_URL: "http://127.0.0.1:18080"

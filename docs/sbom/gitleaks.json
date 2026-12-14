@@ -1,0 +1,23 @@
+[
+ {
+  "RuleID": "generic-api-key",
+  "Description": "Detected a Generic API Key, potentially exposing access to various services and sensitive operations.",
+  "StartLine": 822,
+  "EndLine": 822,
+  "StartColumn": 35,
+  "EndColumn": 62,
+  "Match": "password\": \"REDACTED\"",
+  "Secret": "REDACTED",
+  "File": "backend/internal/api/integration_flows_test.go",
+  "SymlinkFile": "",
+  "Commit": "95925c19a36f5d5d9c24ae6dbda092116005f666",
+  "Link": "https://github.com/g-zenr/AKASHI/blob/95925c19a36f5d5d9c24ae6dbda092116005f666/backend/internal/api/integration_flows_test.go#L822",
+  "Entropy": 3.640224,
+  "Author": "Renz Rosada",
+  "Email": "165899912+g-zenr@users.noreply.github.com",
+  "Date": "2026-12-14T09:04:24Z",
+  "Message": "Add the Akashi Go API, database schema, auth and local stack\n\nCo-Authored-By: Claude Sonnet 5.5 \u003cnoreply@anthropic.com\u003e",
+  "Tags": [],
+  "Fingerprint": "95925c19a36f5d5d9c24ae6dbda092116005f666:backend/internal/api/integration_flows_test.go:generic-api-key:822"
+ }
+]

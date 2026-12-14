@@ -1,0 +1,37 @@
+# Production-like profile (rehearsal on any Docker host; also the shape
+# to mirror on a real container host). Usage:
+#   docker compose -f compose.yaml -f infrastructure/compose.production.yaml up -d --build
+# The api runs non-root (image USER), read-only root filesystem with a
+# bounded tmpfs for temp files (export/import spooling), all capabilities
+# dropped, no-new-privileges, and the WP13 resource limits:
+# 2 vCPU / 512 MiB. Production still needs real TLS termination in front
+# of the api and APP_ENV=production with https URLs (config fails fast
+# otherwise) — see docs/deployment.md.
+services:
+  api:
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    tmpfs:
+      - /tmp:size=64m,mode=1777
+    deploy:
+      resources:
+        limits:
+          cpus: "2.0"
+          memory: 512M
+        reservations:
+          memory: 128M
+  migrate:
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+  minio:
+    deploy:
+      resources:
+        limits:
+          cpus: "1.0"
+          memory: 512M

@@ -620,6 +620,12 @@ func TestSearchDashboardActivityPremium(t *testing.T) {
 	createItem(t, ownerToken, wsID, "tasks", map[string]any{"title": "Due today", "dueDate": today})
 	createItem(t, ownerToken, wsID, "tasks", map[string]any{"title": "Overdue one", "dueDate": yesterday})
 	createItem(t, ownerToken, wsID, "tasks", map[string]any{"title": "Upcoming one", "dueDate": in3})
+	// BD-01: dated non-task items must not enter the task buckets.
+	createItem(t, ownerToken, wsID, "events", map[string]any{"title": "Event today", "startDate": today})
+	createItem(t, ownerToken, wsID, "events", map[string]any{"title": "Event overdue", "startDate": yesterday})
+	createItem(t, ownerToken, wsID, "events", map[string]any{"title": "Event upcoming", "startDate": in3})
+	noonLocal := time.Date(time.Now().In(loc).Year(), time.Now().In(loc).Month(), time.Now().In(loc).Day(), 12, 0, 0, 0, loc)
+	createItem(t, ownerToken, wsID, "events", map[string]any{"title": "Timed event today", "startAt": noonLocal.UTC().Format(time.RFC3339)})
 	_ = proj
 
 	r := request(t, "GET", "/api/v1/workspaces/"+wsID+"/search?q=quokka", ownerToken, nil, nil)
@@ -656,6 +662,17 @@ func TestSearchDashboardActivityPremium(t *testing.T) {
 	}
 	if !contains(titles("today"), "Due today") || !contains(titles("overdue"), "Overdue one") || !contains(titles("upcoming"), "Upcoming one") {
 		t.Fatalf("dashboard buckets: today=%v overdue=%v upcoming=%v", titles("today"), titles("overdue"), titles("upcoming"))
+	}
+	for _, leak := range []string{"Event today", "Timed event today"} {
+		if contains(titles("today"), leak) {
+			t.Fatalf("BD-01: non-task %q in today bucket: %v", leak, titles("today"))
+		}
+	}
+	if contains(titles("overdue"), "Event overdue") {
+		t.Fatalf("BD-01: non-task in overdue bucket: %v", titles("overdue"))
+	}
+	if contains(titles("upcoming"), "Event upcoming") {
+		t.Fatalf("BD-01: non-task in upcoming bucket: %v", titles("upcoming"))
 	}
 	if !contains(titles("activeProjects"), "Dash Project") || !contains(titles("pinnedNotes"), "Quokka facts") {
 		t.Fatalf("dashboard lists wrong: %v", d)
@@ -786,7 +803,7 @@ func TestBodyLimitAndSecurityHeaders(t *testing.T) {
 	}
 	// Signup through the proxy must stay disabled (GoTrue 422).
 	r = request(t, "POST", "/auth/v1/signup", "", map[string]any{
-		"email": "evil@akashi.local", "password": "evil-pass-12345",
+		"email": "evil@akashi.local", "password": "evil-pass-12345", // gitleaks:allow synthetic test password, signup must fail
 	}, nil)
 	if r.status != 422 {
 		t.Fatalf("signup via proxy: %d %s", r.status, r.body)
@@ -794,3 +811,44 @@ func TestBodyLimitAndSecurityHeaders(t *testing.T) {
 }
 
 var _ = store.NewUUID
+
+func TestMetricsProtectedAndExportAudited(t *testing.T) {
+	if r := request(t, "GET", "/metrics", "", nil, nil); r.status != 401 {
+		t.Fatalf("metrics unauthenticated: %d %s", r.status, r.body)
+	}
+	if r := request(t, "GET", "/metrics", secondToken, nil, nil); r.status != 403 {
+		t.Fatalf("metrics as non-owner: %d %s", r.status, r.body)
+	}
+	r := request(t, "GET", "/metrics", ownerToken, nil, nil)
+	if r.status != 200 {
+		t.Fatalf("metrics as owner: %d %s", r.status, r.body)
+	}
+	body := string(r.body)
+	for _, want := range []string{
+		"akashi_http_requests_total",
+		"akashi_http_request_duration_seconds_count",
+		"akashi_db_pool_total_conn",
+		"akashi_outbox_pending",
+		"akashi_process_uptime_seconds",
+	} {
+		if !strings.Contains(body, want) {
+			t.Fatalf("metrics missing %q:\n%s", want, body)
+		}
+	}
+
+	ws := makeWorkspace(t, ownerToken, "Audit Export")
+	wsID := ws["id"].(string)
+	r = request(t, "POST", "/api/v1/workspaces/"+wsID+"/exports", ownerToken, map[string]any{}, nil)
+	if r.status != 200 {
+		t.Fatalf("export: %d %s", r.status, r.body)
+	}
+	var n int
+	err := testOwnerPool.QueryRow(context.Background(),
+		`SELECT COUNT(*) FROM audit_events WHERE workspace_id=$1 AND action='workspace.export' AND result='ok'`, wsID).Scan(&n)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if n != 1 {
+		t.Fatalf("workspace.export audit rows = %d, want 1", n)
+	}
+}

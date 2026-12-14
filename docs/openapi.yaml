@@ -299,11 +299,42 @@ paths:
               schema: { type: object, properties: { status: { type: string, enum: [ok] } } }
   /readyz:
     get:
-      summary: Readiness (database ping)
+      summary: Readiness (database ping + schema-migrated check, cached 2s)
       security: []
       responses:
         '200': { description: Ready, content: { application/json: { schema: { type: object, properties: { status: { type: string, enum: [ready] } } } } } }
-        '503': { description: Not ready }
+        '503': { description: Not ready (database unreachable or schema behind the code) }
+  /metrics:
+    get:
+      summary: Prometheus metrics (protected)
+      description: >
+        Text exposition format 0.0.4. Authentication: METRICS_TOKEN via
+        X-Metrics-Token or Authorization: Bearer when configured, otherwise
+        the owner JWT (AKASHI_OWNER_EMAIL); other authenticated users get 403
+        (denied attempts are audit-logged as metrics.access). Series:
+        akashi_http_requests_total{route,status}, akashi_http_errors_total,
+        akashi_http_conflict_responses_total{route},
+        akashi_http_request_duration_seconds_{sum,count}{route},
+        akashi_http_requests_in_flight, akashi_process_uptime_seconds,
+        akashi_go_memstats_alloc_bytes, akashi_db_pool_*,
+        akashi_outbox_pending{scope="owner_workspaces"} and
+        akashi_outbox_oldest_pending_age_seconds (owner-JWT path only),
+        akashi_backup_age_seconds (when BACKUP_DIR/.last-success exists).
+        Route labels are matched patterns, never raw paths.
+      security: []
+      parameters:
+        - name: X-Metrics-Token
+          in: header
+          required: false
+          schema: { type: string }
+      responses:
+        '200':
+          description: Metrics in Prometheus text format
+          content:
+            text/plain:
+              schema: { type: string }
+        '401': { description: Missing or invalid metrics token / JWT }
+        '403': { description: Authenticated but not the owner account }
   /api/v1/config:
     get:
       summary: Public client configuration

@@ -7,6 +7,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -162,5 +163,87 @@ func TestStaticSPAFallback(t *testing.T) {
 	}
 	if !strings.Contains(rec.Header().Get("Cache-Control"), "immutable") {
 		t.Fatal("asset should be immutable-cached")
+	}
+}
+
+// BD-03: refresh grants must not draw from the password-grant bucket, and
+// Retry-After must reflect the real refill interval (5/min -> ~12s), not 60.
+func TestTokenRateLimitSeparatesRefreshGrant(t *testing.T) {
+	s := testServer(t, nil)
+	form := map[string]string{"Content-Type": "application/x-www-form-urlencoded"}
+	for i := 0; i < 5; i++ {
+		rec := do(s, "POST", "/auth/v1/token", form, "grant_type=password&email=a%40b.c&password=x")
+		if rec.Code == 429 {
+			t.Fatalf("password grant %d unexpectedly limited", i)
+		}
+	}
+	rec := do(s, "POST", "/auth/v1/token", form, "grant_type=password&email=a%40b.c&password=x")
+	if rec.Code != 429 {
+		t.Fatalf("6th password grant: status %d, want 429", rec.Code)
+	}
+	retry, err := strconv.Atoi(rec.Header().Get("Retry-After"))
+	if err != nil || retry < 1 || retry > 12 {
+		t.Fatalf("Retry-After = %q, want 1..12 computed from refill", rec.Header().Get("Retry-After"))
+	}
+	// A refresh grant from the same IP has its own bucket.
+	// auth-js shape: grant_type in the query string, JSON body.
+	rec = do(s, "POST", "/auth/v1/token?grant_type=refresh_token",
+		map[string]string{"Content-Type": "application/json"}, `{"refresh_token":"x"}`)
+	if rec.Code == 429 {
+		t.Fatal("BD-03: query-param refresh grant limited by exhausted password bucket")
+	}
+	rec = do(s, "POST", "/auth/v1/token", form, "grant_type=refresh_token&refresh_token=x")
+	if rec.Code == 429 {
+		t.Fatal("BD-03: refresh grant limited by exhausted password bucket")
+	}
+	// The refresh bucket is generous but bounded (burst 30/min).
+	for i := 0; i < 28; i++ {
+		rec = do(s, "POST", "/auth/v1/token", form, "grant_type=refresh_token&refresh_token=x")
+		if rec.Code == 429 {
+			t.Fatalf("refresh grant %d unexpectedly limited", i)
+		}
+	}
+	rec = do(s, "POST", "/auth/v1/token", form, "grant_type=refresh_token&refresh_token=x")
+	if rec.Code != 429 {
+		t.Fatalf("refresh grant past burst: status %d, want 429", rec.Code)
+	}
+	retry, err = strconv.Atoi(rec.Header().Get("Retry-After"))
+	if err != nil || retry < 1 || retry > 2 {
+		t.Fatalf("refresh Retry-After = %q, want 1..2 (30/min refill)", rec.Header().Get("Retry-After"))
+	}
+}
+
+func TestMetricsEndpointProtectedByToken(t *testing.T) {
+	s := testServer(t, func(c *config.Config) { c.MetricsToken = "test-metrics-token" })
+	_ = do(s, "GET", "/healthz", nil, "")
+
+	if rec := do(s, "GET", "/metrics", nil, ""); rec.Code != 401 {
+		t.Fatalf("metrics without token: %d, want 401", rec.Code)
+	}
+	if rec := do(s, "GET", "/metrics", map[string]string{"X-Metrics-Token": "wrong"}, ""); rec.Code != 401 {
+		t.Fatalf("metrics with wrong token: %d, want 401", rec.Code)
+	}
+	rec := do(s, "GET", "/metrics", map[string]string{"X-Metrics-Token": "test-metrics-token"}, "")
+	if rec.Code != 200 {
+		t.Fatalf("metrics with token: %d %s", rec.Code, rec.Body.String())
+	}
+	body := rec.Body.String()
+	for _, want := range []string{
+		"# TYPE akashi_http_requests_total counter",
+		`akashi_http_requests_total{route="GET /healthz",status="2xx"} 1`,
+		"akashi_http_request_duration_seconds_sum",
+		"akashi_http_requests_in_flight",
+	} {
+		if !strings.Contains(body, want) {
+			t.Fatalf("metrics body missing %q:\n%s", want, body)
+		}
+	}
+	if strings.Contains(body, "test-metrics-token") {
+		t.Fatal("metrics body leaked the token")
+	}
+	// Bearer form works too (scrapers that only set Authorization).
+	rec = do(s, "GET", "/metrics", map[string]string{"Authorization": "Bearer test-metrics-token"}, "")
+	if rec.Code != 200 {
+		t.Fatalf("metrics with bearer token: %d", rec.Code)
 	}
 }

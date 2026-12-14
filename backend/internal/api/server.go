@@ -1,11 +1,14 @@
 package api
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
+	"encoding/json"
 	"io"
 	"log/slog"
+	"math"
 	"net"
 	"net/http"
 	"net/http/httputil"
@@ -13,6 +16,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -58,6 +62,10 @@ type Server struct {
 	limiterAPI   *rateLimiter
 	limiterAuth  *rateLimiter
 	limiterLogin *rateLimiter
+	// limiterRefresh is separate from limiterLogin (BD-03): token
+	// refresh rides on the session, it is not a login attempt.
+	limiterRefresh *rateLimiter
+	metrics        *metricsRegistry
 
 	// Readiness ping cache: unauthenticated /readyz callers must not be
 	// able to force a pool checkout (DB ping) per request.
@@ -71,10 +79,12 @@ type Server struct {
 func NewServer(cfg *config.Config, pool *pgxpool.Pool, verifier *auth.Verifier, log *slog.Logger) *Server {
 	s := &Server{
 		cfg: cfg, pool: pool, verifier: verifier, log: log,
-		limiterAPI:   newRateLimiter(600, 10*time.Second),
-		limiterAuth:  newRateLimiter(60, time.Minute),
-		limiterLogin: newRateLimiter(5, time.Minute),
-		readyTTL:     2 * time.Second,
+		limiterAPI:     newRateLimiter(600, 10*time.Second),
+		limiterAuth:    newRateLimiter(60, time.Minute),
+		limiterLogin:   newRateLimiter(5, time.Minute),
+		limiterRefresh: newRateLimiter(30, time.Minute),
+		metrics:        newMetricsRegistry(),
+		readyTTL:       2 * time.Second,
 	}
 	if pool != nil {
 		s.pingFn = pool.Ping
@@ -129,6 +139,7 @@ func (s *Server) Handler() http.Handler {
 
 	mux.HandleFunc("GET /healthz", s.handleHealthz)
 	mux.HandleFunc("GET /readyz", s.handleReadyz)
+	mux.HandleFunc("GET /metrics", s.handleMetrics)
 	mux.HandleFunc("GET /api/v1/config", s.handleConfig)
 
 	mux.Handle("GET /api/v1/me", s.protect(http.HandlerFunc(s.handleGetMe)))
@@ -207,11 +218,14 @@ func (s *Server) wrap(next http.Handler) http.Handler {
 
 		sw := &statusWriter{ResponseWriter: w, status: 200}
 		start := time.Now()
+		s.metrics.inflight.Add(1)
 		defer func() {
 			if rec := recover(); rec != nil {
 				s.log.Error("panic", "error", fmt.Sprint(rec))
 				httpx.WriteError(sw, r, httpx.Internal())
 			}
+			s.metrics.inflight.Add(-1)
+			s.metrics.record(metricsRouteLabel(r), sw.status, time.Since(start))
 			s.log.Info("request completed",
 				"method", r.Method,
 				"path", r.URL.Path,
@@ -336,9 +350,14 @@ func (s *Server) rateLimit(r *http.Request, w http.ResponseWriter) bool {
 	isAPI := strings.HasPrefix(r.URL.Path, "/api/v1/")
 	switch {
 	case isAuth && r.Method == http.MethodPost && r.URL.Path == "/auth/v1/token":
-		// Password/refresh grants: login-appropriate budget (burst 5,
-		// refill 5/min/IP), separate from general auth-proxy traffic.
-		lim = s.limiterLogin
+		// BD-03: password grants (burst 5, refill 5/min/IP) and refresh
+		// grants (burst 30, refill 30/min/IP) draw from separate buckets,
+		// so routine session refresh cannot lock out sign-in.
+		if tokenGrantType(r) == "refresh_token" {
+			lim = s.limiterRefresh
+		} else {
+			lim = s.limiterLogin
+		}
 	case isAuth:
 		lim = s.limiterAuth
 	case isAPI:
@@ -346,12 +365,42 @@ func (s *Server) rateLimit(r *http.Request, w http.ResponseWriter) bool {
 	default:
 		return true
 	}
-	if lim == nil || lim.Allow(clientIP(r)) {
+	if lim == nil {
 		return true
 	}
-	w.Header().Set("Retry-After", "60")
+	allowed, retryAfter := lim.AllowWithRetry(clientIP(r))
+	if allowed {
+		return true
+	}
+	w.Header().Set("Retry-After", strconv.Itoa(retryAfter))
 	httpx.WriteError(w, r, &httpx.APIError{Status: 429, Code: "rate_limited", Message: "too many requests"})
 	return false
+}
+
+// tokenGrantType peeks at the grant_type of a token request without
+// consuming the body for the auth proxy. auth-js sends it as a query
+// parameter with a JSON body; form-encoded clients put it in the body.
+func tokenGrantType(r *http.Request) string {
+	if gt := r.URL.Query().Get("grant_type"); gt != "" {
+		return gt
+	}
+	if r.Body == nil {
+		return ""
+	}
+	buf, _ := io.ReadAll(io.LimitReader(r.Body, 1<<20))
+	r.Body = io.NopCloser(io.MultiReader(bytes.NewReader(buf), r.Body))
+	if values, err := url.ParseQuery(string(buf)); err == nil {
+		if gt := values.Get("grant_type"); gt != "" {
+			return gt
+		}
+	}
+	var body struct {
+		GrantType string `json:"grant_type"`
+	}
+	if err := json.Unmarshal(buf, &body); err == nil {
+		return body.GrantType
+	}
+	return ""
 }
 
 type rateLimiter struct {
@@ -388,6 +437,14 @@ func (l *rateLimiter) evictFullLocked(now time.Time) {
 }
 
 func (l *rateLimiter) Allow(key string) bool {
+	allowed, _ := l.AllowWithRetry(key)
+	return allowed
+}
+
+// AllowWithRetry consumes one token if available. On denial it also
+// returns the seconds until the next token refills (BD-03: the old code
+// always sent Retry-After: 60 even when a login token refilled in ~12s).
+func (l *rateLimiter) AllowWithRetry(key string) (bool, int) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	now := time.Now()
@@ -399,7 +456,7 @@ func (l *rateLimiter) Allow(key string) bool {
 				// At capacity with active buckets: deny the new key
 				// rather than wiping/resetting existing buckets, which
 				// would hand a flooded attacker a fresh burst.
-				return false
+				return false, int(1 / l.rate) + 1
 			}
 		}
 		b = &bucket{tokens: l.burst, last: now}
@@ -412,9 +469,13 @@ func (l *rateLimiter) Allow(key string) bool {
 	b.last = now
 	if b.tokens >= 1 {
 		b.tokens--
-		return true
+		return true, 0
 	}
-	return false
+	retry := int(math.Ceil((1 - b.tokens) / l.rate))
+	if retry < 1 {
+		retry = 1
+	}
+	return false, retry
 }
 
 var uuidRe = regexp.MustCompile(`(?i)^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$`)
@@ -434,6 +495,10 @@ func (s *Server) protect(next http.Handler) http.Handler {
 		}
 		claims, err := s.verifier.Verify(r.Context(), token)
 		if err != nil {
+			// Security event: structured log only (no DB audit row is
+			// possible — RLS requires an authenticated app user).
+			s.log.Warn("security.auth_failed", "event", "auth.failed", "outcome", "denied",
+				"path", r.URL.Path, "client_ip", clientIP(r))
 			httpx.WriteError(w, r, httpx.Unauthorized("invalid token"))
 			return
 		}
@@ -443,6 +508,8 @@ func (s *Server) protect(next http.Handler) http.Handler {
 		}
 		user, _, err := store.EnsureUser(r.Context(), s.pool, s.cfg.AuthIssuer, claims.Subject, claims.Email, s.cfg.OwnerEmail)
 		if errors.Is(err, store.ErrNotProvisioned) {
+			s.log.Warn("security.not_provisioned", "event", "auth.not_provisioned", "outcome", "denied",
+				"path", r.URL.Path, "client_ip", clientIP(r))
 			httpx.WriteError(w, r, &httpx.APIError{Status: 403, Code: "not_provisioned", Message: "account is not provisioned; only the configured owner email can sign in"})
 			return
 		}
@@ -497,6 +564,19 @@ func (s *Server) handleReadyz(w http.ResponseWriter, r *http.Request) {
 	ctx, cancel := context.WithTimeout(r.Context(), 2*time.Second)
 	defer cancel()
 	err := s.pingFn(ctx)
+	if err == nil && s.pool != nil {
+		// BD-02 defense in depth: compose runs migrations before the api
+		// starts, but if the schema is somehow behind the code the api
+		// must report not-ready instead of accepting writes that 500.
+		// app_bump_change_seq is the function whose absence was observed.
+		var schemaOK bool
+		if qerr := s.pool.QueryRow(ctx,
+			`SELECT EXISTS(SELECT 1 FROM pg_proc WHERE proname='app_bump_change_seq')`).Scan(&schemaOK); qerr != nil {
+			err = qerr
+		} else if !schemaOK {
+			err = errors.New("schema not migrated")
+		}
+	}
 	s.readyAt = time.Now()
 	s.readyOK = err == nil
 	if err != nil {

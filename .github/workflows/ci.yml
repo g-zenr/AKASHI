@@ -1,0 +1,202 @@
+# Akashi CI. All actions pinned to commit SHAs (looked up via the GitHub
+# API 2026-12-14; trailing comment = release tag). Scanners run from
+# official pinned containers (digest-pinned) so CI matches local runs.
+# Least privilege: contents:read only, no deployment secrets, no
+# credentials are used or needed by any job.
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+env:
+  # Pinned scanner/tool images (digest-verified 2026-12-14).
+  GOLANG_IMAGE: golang:1.27.5-alpine3.24@sha256:73ccbb50bd7aee45389a12248d61e76f144a841429551fd6208201b535b09868
+  NODE_IMAGE: node:22-alpine@sha256:2dcba0c1231f6aeb65339ab6c76a46f4c1e5f697de5a48243abdcbf50edbc498
+  TRIVY_IMAGE: aquasec/trivy@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36 # v0.77.0
+  GITLEAKS_IMAGE: ghcr.io/gitleaks/gitleaks@sha256:c00b6bd0aeb3071cbcb79009cb16a60dd9e0a7c60e2be9ab65d25e6bc8abbb7f # v8.30.1
+  SYFT_IMAGE: anchore/syft@sha256:e97e20b6e6d1699c60296b66ab337941724f9bd06ac279d893eda89601fc4b2a # v1.57.2
+  GOVULNCHECK_VERSION: v1.11.0
+
+jobs:
+  lint:
+    name: Lint and typecheck
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: "1.27.5"
+          cache-dependency-path: backend/go.sum
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "22"
+      - name: Root lint (go vet + script syntax)
+        run: npm run lint
+      - name: Frontend lint and typecheck
+        run: |
+          npm --prefix frontend ci
+          npm --prefix frontend run lint
+          npm --prefix frontend run typecheck
+
+  unit:
+    name: Unit tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: "1.27.5"
+          cache-dependency-path: backend/go.sum
+      - name: Go unit tests (race)
+        working-directory: backend
+        run: go test -race ./... -count=1
+      - name: Frontend unit tests
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "22"
+      - run: |
+          npm --prefix frontend ci
+          npm --prefix frontend test
+
+  integration:
+    name: Integration (real PostgreSQL, GoTrue, MinIO)
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "22"
+      - name: Setup stack (.env, compose, migrations, owner)
+        run: node scripts/setup.mjs
+      - name: Integration tests
+        run: npm run test-integration
+      - name: Smoke
+        run: npm run smoke
+      - name: Capture stack logs on failure
+        if: failure()
+        run: docker compose logs --no-color > integration-logs.txt 2>&1 || true
+      - name: Upload logs on failure
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: integration-logs
+          path: integration-logs.txt
+          retention-days: 7
+
+  e2e:
+    name: E2E (Chromium)
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "22"
+      - name: Setup stack
+        run: node scripts/setup.mjs
+      - name: Install E2E deps and Chromium
+        working-directory: tests/e2e
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium
+      - name: Playwright Chromium
+        run: npm run test-e2e
+      - name: Upload Playwright report on failure
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: playwright-report
+          path: tests/e2e/test-results
+          retention-days: 7
+
+  restore:
+    name: Backup/restore drill
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "22"
+      - name: Setup stack
+        run: node scripts/setup.mjs
+      - name: Restore drill into isolated project
+        run: npm run restore-test
+      - name: Upload drill result
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: restore-test-result
+          path: backups/restore-test-result.json
+          retention-days: 7
+
+  security:
+    name: Security scans and SBOM
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - name: govulncheck (pinned Go container)
+        run: |
+          docker run --rm -v "$PWD:/src" -w /src/backend "$GOLANG_IMAGE" \
+            sh -c "go run golang.org/x/vuln/cmd/govulncheck@${GOVULNCHECK_VERSION} -format json ./... > /src/govulncheck.json"
+          node -e "const fs=require('fs');const t=fs.readFileSync('govulncheck.json','utf8');if(t.includes('\"finding\"')){console.error('govulncheck findings present');process.exit(1)}console.log('govulncheck: no findings')"
+      - name: npm audit (fail on high or critical)
+        run: |
+          for d in . frontend tests/e2e; do
+            docker run --rm -v "$PWD:/src" -w "/src/$d" "$NODE_IMAGE" npm audit --audit-level=high || { echo "npm audit failed in $d"; exit 1; }
+          done
+      - name: Secret scan of git history (gitleaks container)
+        run: |
+          docker run --rm -v "$PWD:/src" -w /src "$GITLEAKS_IMAGE" \
+            detect --source=/src --log-opts="--all" --redact --report-format=json --report-path=/src/gitleaks.json || true
+          node -e "const fs=require('fs');let o=[];try{o=JSON.parse(fs.readFileSync('gitleaks.json','utf8'))}catch{};console.log('gitleaks findings:',o.length);for(const f of o)console.log(f.RuleID,f.File,f.StartLine);process.exit(o.length?1:0)"
+      - name: Build API image
+        run: docker build -f infrastructure/api/Dockerfile -t akashi-api:ci .
+      - name: Image scan (Trivy container, fail on HIGH/CRITICAL)
+        run: |
+          docker run --rm -v "$PWD:/src" -v /var/run/docker.sock:/var/run/docker.sock "$TRIVY_IMAGE" \
+            image akashi-api:ci --format json --output /src/trivy-api-image.json --severity HIGH,CRITICAL --exit-code 1
+      - name: SBOMs (Syft container)
+        run: |
+          mkdir -p sbom-out
+          docker run --rm -v "$PWD:/src" "$SYFT_IMAGE" packages dir:/src/backend -o cyclonedx-json > sbom-out/sbom-backend.cdx.json
+          docker run --rm -v "$PWD:/src" "$SYFT_IMAGE" packages dir:/src/frontend --exclude ./node_modules --exclude ./dist -o cyclonedx-json > sbom-out/sbom-frontend.cdx.json
+          docker run --rm -v /var/run/docker.sock:/var/run/docker.sock -e DOCKER_HOST=unix:///var/run/docker.sock "$SYFT_IMAGE" packages akashi-api:ci -o cyclonedx-json > sbom-out/sbom-api-image.cdx.json
+      - name: Upload scan reports and SBOMs
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: security-reports
+          path: |
+            govulncheck.json
+            gitleaks.json
+            trivy-api-image.json
+            sbom-out/
+          retention-days: 14
+
+  docs:
+    name: Docs check
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "22"
+      - name: Documentation gate (section 15 inventory + links)
+        run: npm run docs-check

@@ -352,6 +352,7 @@ func (s *Server) uploadDocument(w http.ResponseWriter, r *http.Request) {
 		// our copy is an orphan.
 		s.cleanupBlob(r, wsID, objectKey)
 	}
+	s.auditEvent(r.Context(), userID(r), subject(r), &wsID, "document.upload", resultID, "ok")
 	status := 201
 	if replayed {
 		status = 200
@@ -432,6 +433,7 @@ func (s *Server) handleDownloadDocument(w http.ResponseWriter, r *http.Request) 
 	if !allowed {
 		ct = "application/octet-stream"
 	}
+	s.auditEvent(r.Context(), userID(r), subject(r), &wsID, "document.download", id, "ok")
 	w.Header().Set("Content-Type", ct)
 	w.Header().Set("Content-Disposition", fmt.Sprintf("attachment; filename=%q", filename))
 	w.Header().Set("Cache-Control", "private, no-store")
