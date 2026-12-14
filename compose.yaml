@@ -12,7 +12,7 @@ services:
       AKASHI_APP_PASSWORD: "${AKASHI_APP_PASSWORD:?set AKASHI_APP_PASSWORD}"
       GOTRUE_DB_PASSWORD: "${GOTRUE_DB_PASSWORD:?set GOTRUE_DB_PASSWORD}"
     ports:
-      - "127.0.0.1:55432:5432"
+      - "127.0.0.1:${AKASHI_DB_PORT:-55432}:5432"
     volumes:
       - akashi-pgdata:/var/lib/postgresql/data
       - ./database/init:/docker-entrypoint-initdb.d:ro

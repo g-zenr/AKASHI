@@ -60,6 +60,7 @@ Production extra: `LOCAL_AUTH_PROXY=false`, https for `AUTH_ISSUER`,
 | `SERVICE_ROLE_KEY` | **yes** | GoTrue service-role JWT for admin API (setup scripts only; never in browser code) |
 | `AKASHI_OWNER_GOTRUE_PASSWORD` | yes | Owner login password created by setup through the GoTrue admin API |
 | `GOTRUE_RATE_LIMIT_*`, `GOTRUE_JWT_EXP`, `GOTRUE_JWT_AUD`, `GOTRUE_DISABLE_SIGNUP` | no | Pinned in `compose.yaml`; signup stays disabled |
+| `AKASHI_DB_PORT` | no | `55432` | Host port compose publishes for `db` (`127.0.0.1:${AKASHI_DB_PORT:-55432}:5432`); `scripts/setup.mjs` also uses it when regenerating the host `DATABASE_URL`/`MIGRATION_DATABASE_URL`. Override when the host OS reserves 55432 (see development.md) |
 | `PUBLIC_APP_URL` (auth callback lists) | no | Compose derives GoTrue site/allow-list URLs from it |
 
 ## Scripts (host Node)

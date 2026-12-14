@@ -80,9 +80,14 @@ async function main() {
   if (!get('PUBLIC_APP_URL')) set('PUBLIC_APP_URL', 'http://127.0.0.1:5173');
   if (!get('LOG_LEVEL')) set('LOG_LEVEL', 'info');
 
+  // Host DB port published by compose (default 55432; override when the
+  // host OS reserves that range, e.g. WinNAT on Windows).
+  const dbPort = get('AKASHI_DB_PORT') || process.env.AKASHI_DB_PORT || '55432';
+  set('AKASHI_DB_PORT', dbPort);
+
   // Derived connection URLs always match the generated passwords.
-  set('DATABASE_URL', `postgres://akashi_app:${get('AKASHI_APP_PASSWORD')}@127.0.0.1:55432/akashi?sslmode=disable`);
-  set('MIGRATION_DATABASE_URL', `postgres://akashi_owner:${get('AKASHI_OWNER_PASSWORD')}@127.0.0.1:55432/akashi?sslmode=disable`);
+  set('DATABASE_URL', `postgres://akashi_app:${get('AKASHI_APP_PASSWORD')}@127.0.0.1:${dbPort}/akashi?sslmode=disable`);
+  set('MIGRATION_DATABASE_URL', `postgres://akashi_owner:${get('AKASHI_OWNER_PASSWORD')}@127.0.0.1:${dbPort}/akashi?sslmode=disable`);
 
   // --- asymmetric signing key (RSA JWK, RS256) ---
   let privateJWK = null;
@@ -157,7 +162,7 @@ async function main() {
     console.log(`[setup] owner created (id ${body.id})`);
   }
 
-  console.log('[setup] done. Postgres :55432, GoTrue :59999, MinIO :59000/:59001.');
+  console.log(`[setup] done. Postgres :${dbPort}, GoTrue :59999, MinIO :59000/:59001.`);
   console.log('[setup] owner login email:', ownerEmail, '(password is in .env as AKASHI_OWNER_GOTRUE_PASSWORD)');
   console.log('[setup] start the API with: npm run dev');
 }

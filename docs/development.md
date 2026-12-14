@@ -21,6 +21,8 @@ cd frontend && npm ci && npm run dev   # http://localhost:5173, proxies /api + /
 
 Never commit `.env` (git-ignored; `scripts/env.mjs` writes it `0600`). `.env.example` documents every variable with placeholders only. Safe reset of a **disposable local** environment: `docker compose down` (keeps volumes) then `npm run setup` again; do not run `docker compose down -v` or `docker system prune` against volumes/data you did not create (repo rule).
 
+> **Windows reserved DB port:** the default host DB port is 55432 (`AKASHI_DB_PORT`). If `docker compose up` cannot bind `127.0.0.1:55432` because Windows reserved that range (check with `netsh interface ipv4 show excludedportrange protocol=tcp`), set `AKASHI_DB_PORT=<free-port>` in `.env` to a free port outside every excluded range, then re-run `npm run setup` (regenerates `DATABASE_URL`/`MIGRATION_DATABASE_URL` with the same port) or restart with `docker compose up -d`. Container-internal DB URLs (`db:5432`) are unaffected.
+
 > **Migrations gotcha (BD-02):** the `api` container does not migrate on startup. `setup`/`dev` run the `migrate` service for you; hand-rolled `docker compose up` requires `docker compose run --rm migrate up` first, or every write fails with missing-function errors.
 
 ## Layout
