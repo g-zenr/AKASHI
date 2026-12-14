@@ -56,8 +56,19 @@ describe('analytics', () => {
     const expenses = screen.getByLabelText('Expenses by currency');
     expect(within(expenses).getByText('1,250.50 PHP')).toBeInTheDocument();
     expect(within(expenses).getByText('25.99 USD')).toBeInTheDocument();
+    // The table scrolls horizontally at narrow widths, so the scrolling
+    // element itself (not the card section) must be keyboard-focusable.
+    const expensesScroll = screen.getByRole('region', { name: 'Expenses by currency, scrollable' });
+    expect(expensesScroll).toHaveAttribute('tabindex', '0');
+    expect(expenses).not.toHaveClass('overflow-x-auto');
+    expect(expensesScroll).toHaveClass('overflow-x-auto');
 
-    expect(await screen.findByRole('img', { name: /Bar chart of tasks created/ })).toBeInTheDocument();
+    const chartImg = await screen.findByRole('img', { name: /Bar chart of tasks created/ });
+    expect(chartImg).toBeInTheDocument();
+    const chartScroll = screen.getByRole('region', { name: 'Tasks per day chart, scrollable' });
+    expect(chartScroll).toHaveAttribute('tabindex', '0');
+    expect(chartScroll).toHaveClass('overflow-x-auto');
+    expect(chartImg).not.toHaveClass('overflow-x-auto');
   });
 
   it('shows an empty state and a null completion rate for an empty range', async () => {

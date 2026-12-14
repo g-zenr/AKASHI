@@ -3,7 +3,10 @@ import type { AnalyticsData } from '../api/types';
 
 export default function AnalyticsChart({ data }: { data: AnalyticsData['tasks']['byDay'] }) {
   return (
-    <div role="img" aria-label="Bar chart of tasks created and completed per day. The table below contains the same numbers." className="overflow-x-auto">
+    <>
+    {/* eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- scrollable region must be keyboard-focusable */}
+    <div role="region" aria-label="Tasks per day chart, scrollable" tabIndex={0} className="overflow-x-auto">
+    <div role="img" aria-label="Bar chart of tasks created and completed per day. The table below contains the same numbers.">
       <BarChart width={680} height={260} data={data} margin={{ top: 8, right: 16, bottom: 8, left: 0 }}>
         <CartesianGrid strokeDasharray="3 3" />
         <XAxis dataKey="date" tickFormatter={(v: string) => v.slice(5)} />
@@ -14,5 +17,7 @@ export default function AnalyticsChart({ data }: { data: AnalyticsData['tasks'][
         <Bar dataKey="completed" name="Completed" fill="#059669" />
       </BarChart>
     </div>
+    </div>
+    </>
   );
 }

@@ -39,6 +39,10 @@ describe('expenses', () => {
     expect(within(summary).getByText('25.99 USD')).toBeInTheDocument();
     expect(screen.getByText('+50,000.00 PHP')).toBeInTheDocument();
     expect(screen.getByText('−1,250.50 PHP')).toBeInTheDocument();
+    const summaryScroll = screen.getByRole('region', { name: 'Summaries by currency, scrollable' });
+    expect(summaryScroll).toHaveAttribute('tabindex', '0');
+    expect(summaryScroll).toHaveClass('overflow-x-auto');
+    expect(summary).not.toHaveClass('overflow-x-auto');
   });
 
   it('rejects amounts with too many decimal places for the currency', async () => {

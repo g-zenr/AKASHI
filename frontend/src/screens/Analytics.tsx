@@ -141,7 +141,9 @@ export default function Analytics() {
             </div>
           </section>
 
-          <section aria-label="Expenses by currency" className={`${cardCls} overflow-x-auto p-0`}>
+          <section aria-label="Expenses by currency" className={`${cardCls} p-0`}>
+            {/* eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- scrollable region must be keyboard-focusable */}
+            <div role="region" aria-label="Expenses by currency, scrollable" tabIndex={0} className="overflow-x-auto">
             <table className="w-full text-left text-sm">
               <caption className="px-4 pt-3 text-left font-semibold">Expenses by currency in range</caption>
               <thead>
@@ -169,6 +171,7 @@ export default function Analytics() {
                 )}
               </tbody>
             </table>
+            </div>
           </section>
 
           <p className="text-xs text-zinc-500 dark:text-zinc-400">
