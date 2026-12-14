@@ -1,0 +1,1 @@
+{"project":"Akashi","current_package":"WP-00","packages":[{"id":"WP-00","status":"IMPLEMENTED","evidence":["docs/architecture.md","docs/adr"],"next_action":"lanes A and B"}],"release_gates":{},"last_verified_commit":null}
