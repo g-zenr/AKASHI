@@ -70,11 +70,52 @@ test('E2E-01 owner day: capture, schedule, complete, journal, today', async ({ a
   await jform.getByRole('button', { name: 'Save entry' }).click();
   await expect(page.getByText(new RegExp(`Journal entry for ${today} saved`))).toBeVisible();
   await page.goto('/tasks');
+  // Wait for the real complete response before reloading: in direct (non-offline)
+  // mode a reload while the fetch is in flight aborts it and loses the change.
+  const completeResponse = page.waitForResponse((r) => r.url().includes('/complete') && r.ok(), { timeout: 20_000 });
   await page.getByLabel(new RegExp(`Complete ${taskTitle}`)).click();
+  await completeResponse;
+  await expect(page.getByLabel(new RegExp(`Reopen ${taskTitle}`))).toBeChecked();
   await page.reload();
   await expect(page.getByLabel(new RegExp(`Reopen ${taskTitle}`))).toBeChecked();
   await page.goto('/journal');
   await expect(page.getByText(journalTitle)).toBeVisible();
+});
+
+// Regression for the E2E-01 reload flake, offline variant: a completion queued
+// in Dexie must still show completed after a reload even while every sync push
+// is blocked, and must replay (same mutationId) once sync is allowed again.
+test('E2E-01b queued completion survives reload while sync is blocked', async ({ authed, page }) => {
+  const title = uniq('Queued complete task');
+  const created = await apiRequest('POST', `/api/v1/workspaces/${authed.wsId}/tasks`, { title, status: 'todo' });
+  expect([200, 201]).toContain(created.status);
+  await page.goto('/settings/offline');
+  await page.getByLabel(new RegExp(`Enable offline caching for ${authed.wsName}`)).click();
+  await expect(page.getByLabel(new RegExp(`Enable offline caching for ${authed.wsName}`))).toBeChecked();
+  await page.goto('/tasks');
+  await expect(page.getByLabel(new RegExp(`Complete ${title}`))).toBeVisible();
+  const mutationIds: string[] = [];
+  await page.route('**/sync/mutations', async (route) => {
+    try {
+      const body = route.request().postDataJSON() as { mutations?: { mutationId?: string }[] };
+      if (body?.mutations?.[0]?.mutationId) mutationIds.push(body.mutations[0].mutationId);
+    } catch { /* ignore */ }
+    await route.abort('failed').catch(() => undefined);
+  });
+  await page.getByLabel(new RegExp(`Complete ${title}`)).click();
+  await expect(page.getByText(/pending sync/)).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByLabel(new RegExp(`Reopen ${title}`))).toBeChecked();
+  await page.reload();
+  await expect(page.getByLabel(new RegExp(`Reopen ${title}`))).toBeChecked({ timeout: 20_000 });
+  await page.unroute('**/sync/mutations');
+  await page.reload();
+  await expect.poll(async () => {
+    const items = await listItems(authed.wsId, 'tasks');
+    return items.find((i) => i.title === title)?.status ?? '';
+  }, { timeout: 30_000 }).toBe('done');
+  expect(mutationIds.length).toBeGreaterThan(0);
+  expect(new Set(mutationIds).size).toBe(1);
+  await expect(page.getByLabel(new RegExp(`Reopen ${title}`))).toBeChecked({ timeout: 20_000 });
 });
 
 test('E2E-02 connected knowledge: project links, graph and search', async ({ authed, page }) => {

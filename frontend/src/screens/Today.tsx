@@ -1,12 +1,13 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { api } from '../api/client';
-import { useDashboard, useInvalidateItems } from '../api/hooks';
+import { useDashboard, useInvalidateItems, useUpdateCachedItem } from '../api/hooks';
 import type { Item } from '../api/types';
 import { ItemList } from '../components/ItemList';
 import { EmptyState, ErrorState, LoadingState, NoWorkspaceState, PageHeader } from '../components/States';
 import { badgeCls, cardCls } from '../components/ui';
-import { todayInTz } from '../lib/format';
+import { isDone, todayInTz } from '../lib/format';
+import { submitItemMutation } from '../offline/client';
 import { useWorkspace } from '../workspace/WorkspaceContext';
 import { routeForItem } from '../views/registry';
 import { errorMessage } from '../lib/format';
@@ -16,6 +17,8 @@ export default function Today() {
   const tz = workspace?.timezone ?? 'Asia/Manila';
   const qc = useQueryClient();
   const invalidate = useInvalidateItems();
+  const updateCached = useUpdateCachedItem();
+  const [message, setMessage] = useState<string | null>(null);
   const dash = useDashboard(workspaceId);
   const navigate = useNavigate();
   const openItem = (i: Item) => navigate(routeForItem(i.type || 'task', i.id));
@@ -24,11 +27,20 @@ export default function Today() {
     mutationFn: async (item: Item) => {
       if (!workspaceId) throw new Error('No workspace');
       const done = Boolean(item.status && ['done', 'completed', 'complete', 'closed'].includes(item.status.toLowerCase())) || Boolean(item.completedAt);
-      return done ? api.reopenTask(workspaceId, item.id, item.version) : api.completeTask(workspaceId, item.id, item.version);
+      return submitItemMutation({
+        workspaceId, collection: 'tasks', type: 'task', op: done ? 'reopen' : 'complete',
+        id: item.id, baseVersion: item.version, baseItem: item, patch: {},
+      });
     },
-    onSuccess: () => {
-      if (workspaceId) invalidate(workspaceId);
+    onSuccess: (result) => {
+      if (workspaceId) {
+        updateCached(workspaceId, 'tasks', result.item);
+        invalidate(workspaceId);
+      }
       void qc.invalidateQueries({ queryKey: ['dashboard', workspaceId] });
+      setMessage(result.queued
+        ? `“${result.item.title}” ${isDone(result.item.status) ? 'completed' : 'reopened'} on this device — pending sync.`
+        : null);
     },
   });
 
@@ -65,6 +77,9 @@ export default function Today() {
       />
       {toggleMut.isError ? (
         <p role="alert" className="mb-4 text-sm text-red-600 dark:text-red-400">{errorMessage(toggleMut.error)}</p>
+      ) : null}
+      {message ? (
+        <p role="status" className="mb-4 rounded-md border border-zinc-200 bg-white px-3 py-2 text-sm dark:border-zinc-800 dark:bg-zinc-900">{message}</p>
       ) : null}
       {!hasAny && d.inboxCount === 0 ? (
         <EmptyState title="A clear day" message="Nothing due today. Capture something with the + button or press C." />

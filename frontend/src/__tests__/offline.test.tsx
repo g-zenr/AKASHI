@@ -13,10 +13,13 @@ import {
   getCachedItems,
   getStatusCounts,
   listConflicts,
+  listQueue,
 } from '../offline/engine';
 import { OfflineProvider } from '../offline/OfflineContext';
 import OfflineSettings from '../screens/OfflineSettings';
+import Projects from '../screens/Projects';
 import Tasks from '../screens/Tasks';
+import Today from '../screens/Today';
 import { AppShell } from '../shell/AppShell';
 import { installMockFetch, type MockController } from '../test/mockApi';
 import { renderWithProviders } from '../test/render';
@@ -106,6 +109,64 @@ describe('offline UI', () => {
     await waitFor(() =>
       expect(screen.getAllByText(/Offline-edited task/).length).toBeGreaterThan(0),
     );
+  });
+
+  it('shows a queued completion after reload instead of the stale server copy', async () => {
+    localStorage.setItem(`akashi-offline:ws:${WS}`, '1');
+    setOnline(true);
+    const base = seedItem({ id: 'task-today', type: 'task', title: 'Write weekly review', status: 'todo', version: 1 });
+    const local = { ...base, status: 'done', completedAt: '2026-12-14T10:00:00.000Z', version: 2 };
+    await enqueueMutation(db, {
+      workspaceId: WS,
+      mutation: { mutationId: 'mut-complete-after-reload', op: 'complete', type: 'task', id: base.id, baseVersion: 1 },
+      baseItem: base,
+      localItem: local,
+    });
+
+    renderWithProviders(<Tasks />, { route: '/tasks' });
+
+    const checkbox = await screen.findByRole('checkbox', { name: /Reopen Write weekly review/ });
+    expect(checkbox).toBeChecked();
+  });
+
+  it('queues a completion from Today when offline opt-in is on', async () => {
+    const user = userEvent.setup();
+    localStorage.setItem(`akashi-offline:ws:${WS}`, '1');
+    setOnline(false);
+    const task = seedItem({ id: 'task-today', type: 'task', title: 'Write weekly review', status: 'todo', projectId: 'proj-1', version: 1 });
+    await cacheItems(db, WS, [task]);
+
+    renderWithProviders(<Today />, { route: '/today' });
+    const todayBox = await screen.findByRole('checkbox', { name: /Complete Write weekly review/ });
+    await user.click(todayBox);
+
+    await waitFor(async () => {
+      const queue = await listQueue(db, WS);
+      expect(queue.some((q) => q.mutation.op === 'complete' && q.mutation.id === 'task-today' && q.status === 'pending')).toBe(true);
+    }, { timeout: 5000 });
+    // Queued, not sent directly: the (mock) server still has the task open.
+    expect(mock.items('tasks').find((t) => t.id === 'task-today')?.status).toBe('todo');
+    expect((await getCachedItems(db, WS)).find((i) => i.id === 'task-today')?.status).toBe('done');
+  });
+
+  it('queues a completion from Projects when offline opt-in is on', async () => {
+    const user = userEvent.setup();
+    localStorage.setItem(`akashi-offline:ws:${WS}`, '1');
+    setOnline(false);
+    const task = seedItem({ id: 'task-today', type: 'task', title: 'Write weekly review', status: 'todo', projectId: 'proj-1', version: 1 });
+    await cacheItems(db, WS, [task]);
+
+    renderWithProviders(<Projects />, { route: '/projects' });
+    await user.click(await screen.findByRole('button', { name: 'Home studio' }));
+    const projectBox = await screen.findByRole('checkbox', { name: /Complete Write weekly review/ });
+    await user.click(projectBox);
+
+    await waitFor(async () => {
+      const queue = await listQueue(db, WS);
+      expect(queue.some((q) => q.mutation.op === 'complete' && q.mutation.id === 'task-today' && q.status === 'pending')).toBe(true);
+      expect((await getCachedItems(db, WS)).find((i) => i.id === 'task-today')?.status).toBe('done');
+    }, { timeout: 5000 });
+    expect(mock.items('tasks').find((t) => t.id === 'task-today')?.status).toBe('todo');
   });
 
   it('shows both conflict versions on /settings/offline and applies the server choice', async () => {

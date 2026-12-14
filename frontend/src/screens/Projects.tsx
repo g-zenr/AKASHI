@@ -11,6 +11,7 @@ import { LinkManager } from '../components/LinkManager';
 import { EmptyState, ErrorState, LoadingState, NoWorkspaceState, PageHeader } from '../components/States';
 import { badgeCls, btnGhost, btnPrimary, cardCls } from '../components/ui';
 import { errorMessage, isDone } from '../lib/format';
+import { submitItemMutation } from '../offline/client';
 import { useSelectedId } from '../lib/useSelectedId';
 import { useWorkspace } from '../workspace/WorkspaceContext';
 import { routeForItem } from '../views/registry';
@@ -119,12 +120,20 @@ export default function Projects() {
   const toggleTaskMut = useMutation({
     mutationFn: (item: Item) => {
       if (!workspaceId) throw new Error('No workspace selected');
-      return isDone(item.status) || item.completedAt
-        ? api.reopenTask(workspaceId, item.id, item.version)
-        : api.completeTask(workspaceId, item.id, item.version);
+      return submitItemMutation({
+        workspaceId, collection: 'tasks', type: 'task',
+        op: isDone(item.status) || item.completedAt ? 'reopen' : 'complete',
+        id: item.id, baseVersion: item.version, baseItem: item, patch: {},
+      });
     },
-    onSuccess: () => {
-      if (workspaceId) invalidate(workspaceId, 'tasks');
+    onSuccess: (result) => {
+      if (workspaceId) {
+        updateCached(workspaceId, 'tasks', result.item);
+        invalidate(workspaceId, 'tasks');
+      }
+      if (result.queued) {
+        setMessage(`“${result.item.title}” ${isDone(result.item.status) ? 'completed' : 'reopened'} on this device — pending sync.`);
+      }
     },
     onError: (e) => setMessage(errorMessage(e)),
   });

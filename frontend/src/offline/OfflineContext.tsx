@@ -127,6 +127,12 @@ export function OfflineProvider({ children }: { children: ReactNode }) {
       try {
         const summary = await runSync(ws);
         if (!summary) return null;
+        if (summary.pushed > 0 || summary.pulled > 0 || summary.conflicts > 0) {
+          // Lists may have fetched before replay landed; refetch so replayed
+          // and pulled changes are visible without a manual reload.
+          void queryClient.invalidateQueries({ queryKey: ['items', ws] });
+          void queryClient.invalidateQueries({ queryKey: ['dashboard', ws] });
+        }
         if (summary.revoked) {
           await clearWorkspaceData(getOfflineDb(), ws).catch(() => undefined);
           setRevokedNotice(

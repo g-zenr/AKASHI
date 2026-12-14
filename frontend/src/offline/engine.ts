@@ -156,8 +156,13 @@ export function mergeItems(base: Item | null, server: Item, local: Item): Item {
 }
 
 export async function cacheItems(db: AkashiOfflineDB, workspaceId: string, items: Item[]): Promise<void> {
+  // Never overwrite a still-queued optimistic item with the server copy.
+  const queued = await db.mutations.where('workspaceId').equals(workspaceId).toArray();
+  const pendingIds = new Set(
+    queued.filter((q) => q.status === 'pending').map((q) => q.mutation.id).filter(Boolean) as string[],
+  );
   const rows = items
-    .filter((i) => i.id && CACHE_TYPES.has(i.type) && !i.deletedAt)
+    .filter((i) => i.id && CACHE_TYPES.has(i.type) && !i.deletedAt && !pendingIds.has(i.id))
     .map((item) => ({ key: itemKey(workspaceId, item.id), workspaceId, id: item.id, type: item.type, item: clone(item) }));
   if (rows.length) await db.items.bulkPut(rows);
 }

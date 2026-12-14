@@ -1,7 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useCallback } from 'react';
-import { cacheItems, getCachedItems, type CachedFilter } from '../offline/engine';
+import { cacheItems, getCachedItems, listQueue, type CachedFilter } from '../offline/engine';
 import { getOfflineDb } from '../offline/db';
+import { isDone } from '../lib/format';
 import { isOfflineEnabled } from '../offline/settings';
 import { api } from './client';
 import { ApiError, type Collection, type Item, type ListParams } from './types';
@@ -39,6 +40,31 @@ function cachedFilter(collection: Collection, params: ListParams): CachedFilter 
   };
 }
 
+/**
+ * Overlay still-queued optimistic items over a fresh server list, so a queued
+ * change stays visible after a reload/refetch instead of reverting to the
+ * stale server copy until replay finishes.
+ */
+async function overlayQueuedItems(ws: string, items: Item[], type: string): Promise<Item[]> {
+  const pending = (await listQueue(getOfflineDb(), ws)).filter((q) => q.status === 'pending');
+  if (!pending.length) return items;
+  let out = [...items];
+  for (const q of pending) {
+    const id = q.mutation.id;
+    if (!id || q.mutation.type !== type) continue;
+    if (q.mutation.op === 'delete') {
+      out = out.filter((i) => i.id !== id);
+      continue;
+    }
+    const local = q.localItem;
+    if (!local) continue;
+    const idx = out.findIndex((i) => i.id === id);
+    if (idx >= 0) out[idx] = local;
+    else out = [local, ...out];
+  }
+  return out;
+}
+
 export function useItems(wsId: string | null, collection: Collection, params: ListParams = {}) {
   const key = JSON.stringify(params);
   const stableParams = JSON.parse(key) as ListParams;
@@ -65,6 +91,11 @@ export function useItems(wsId: string | null, collection: Collection, params: Li
             await cacheItems(getOfflineDb(), ws, result.items);
           } catch {
             /* cache is best-effort on reads */
+          }
+          try {
+            return { ...result, items: await overlayQueuedItems(ws, result.items, collection === 'tasks' ? 'task' : 'note') };
+          } catch {
+            /* queue overlay is best-effort on reads */
           }
         }
         return result;
@@ -132,7 +163,28 @@ export function useHabitLogs(wsId: string | null, habitId: string | null, from: 
 export function useDashboard(wsId: string | null) {
   return useQuery({
     queryKey: qk.dashboard(wsId ?? ''),
-    queryFn: () => api.dashboard(wsId as string),
+    queryFn: async () => {
+      const ws = wsId as string;
+      const result = await api.dashboard(ws);
+      if (!isOfflineEnabled(ws)) return result;
+      try {
+        // Hide tasks whose queued completion/deletion has not replayed yet.
+        const pending = (await listQueue(getOfflineDb(), ws)).filter((q) => q.status === 'pending');
+        const hidden = new Set<string>();
+        for (const q of pending) {
+          const id = q.mutation.id;
+          if (!id || q.mutation.type !== 'task') continue;
+          if (q.mutation.op === 'delete' || (q.localItem && (isDone(q.localItem.status) || Boolean(q.localItem.completedAt)))) {
+            hidden.add(id);
+          }
+        }
+        if (!hidden.size) return result;
+        const drop = (arr: Item[]) => arr.filter((i) => !hidden.has(i.id));
+        return { ...result, today: drop(result.today), overdue: drop(result.overdue), upcoming: drop(result.upcoming) };
+      } catch {
+        return result;
+      }
+    },
     enabled: Boolean(wsId),
     staleTime: 30_000,
   });

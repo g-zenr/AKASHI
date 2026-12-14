@@ -425,6 +425,7 @@ test('F20 analytics reflects created and completed task', async ({ authed, page 
   const title = uniq('Analytics task');
   await createTask(page, title, { dueDate: todayInTz() });
   await page.getByLabel(new RegExp(`Complete ${title}`)).click();
+  await expect(page.getByLabel(new RegExp(`Reopen ${title}`))).toBeChecked();
   await createJournalEntry(page, uniq('Analytics journal'), 'a day');
   await page.goto('/analytics');
   await expect(page.getByRole('heading', { name: 'Analytics' })).toBeVisible();
