@@ -1,12 +1,12 @@
 import { useMutation } from '@tanstack/react-query';
 import { useId, useState, type FormEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { api } from '../api/client';
 import { useInvalidateItems } from '../api/hooks';
 import type { Item } from '../api/types';
 import { Dialog } from '../components/Dialog';
 import { btnGhost, btnPrimary, inputCls, labelCls } from '../components/ui';
 import { errorMessage } from '../lib/format';
+import { submitItemMutation } from '../offline/client';
 import { useWorkspace } from '../workspace/WorkspaceContext';
 import { capturableTypes, routeForItem, viewForType } from '../views/registry';
 
@@ -27,23 +27,33 @@ export function CaptureDialog({
   const [body, setBody] = useState('');
   const [type, setType] = useState(initialType);
   const [created, setCreated] = useState<Item | null>(null);
+  const [queued, setQueued] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [undone, setUndone] = useState(false);
 
   // Parents remount this dialog (key change) per opening, so state starts fresh.
   const createMut = useMutation({
+    // Awaited only after the IndexedDB commit when offline queueing is on, so
+    // the "captured" acknowledgement below never precedes durable storage.
     mutationFn: () => {
       if (!workspaceId) throw new Error('Create a workspace in Settings first.');
       const view = viewForType(type) ?? viewForType('inbox')!;
-      return api.createItem(workspaceId, view.collection, {
-        title: title.trim(),
-        body: body.trim(),
-        status: view.defaultStatus,
-        data: {},
+      return submitItemMutation({
+        workspaceId,
+        collection: view.collection,
+        type: view.type,
+        op: 'create',
+        patch: {
+          title: title.trim(),
+          body: body.trim(),
+          status: view.defaultStatus,
+          data: {},
+        },
       });
     },
-    onSuccess: (item) => {
-      setCreated(item);
+    onSuccess: (result) => {
+      setCreated(result.item);
+      setQueued(result.queued);
       if (workspaceId) invalidate(workspaceId);
     },
     onError: (e) => setError(errorMessage(e)),
@@ -53,11 +63,15 @@ export function CaptureDialog({
     mutationFn: () => {
       if (!workspaceId || !created) throw new Error('Nothing to undo');
       const view = viewForType(created.type) ?? viewForType('inbox')!;
-      return api.deleteItem(workspaceId, view.collection, created.id, created.version);
+      return submitItemMutation({
+        workspaceId, collection: view.collection, type: created.type, op: 'delete',
+        id: created.id, baseVersion: created.version, baseItem: created, patch: {},
+      });
     },
     onSuccess: () => {
       setUndone(true);
       setCreated(null);
+      setQueued(false);
       if (workspaceId) invalidate(workspaceId);
     },
     onError: (e) => setError(errorMessage(e)),
@@ -70,9 +84,11 @@ export function CaptureDialog({
   };
 
   const capturedLabel = created
-    ? created.type === 'inbox'
-      ? 'Captured to your inbox.'
-      : `Created ${created.type}.`
+    ? queued
+      ? 'Saved on this device — pending sync:'
+      : created.type === 'inbox'
+        ? 'Captured to your inbox.'
+        : `Created ${created.type}.`
     : '';
 
   return (
@@ -101,6 +117,7 @@ export function CaptureDialog({
               className={btnGhost}
               onClick={() => {
                 setCreated(null);
+                setQueued(false);
                 setTitle('');
                 setBody('');
               }}

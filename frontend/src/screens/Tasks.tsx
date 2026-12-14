@@ -1,7 +1,6 @@
 import { useMutation } from '@tanstack/react-query';
 import { useEffect, useMemo, useState, type FormEvent, type KeyboardEvent } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { api } from '../api/client';
 import { useInvalidateItems, useItems, useUpdateCachedItem } from '../api/hooks';
 import { ApiError, type Item, type ItemInput } from '../api/types';
 import { ItemForm, extractRecurrence, valuesToData, type ItemFormValues } from '../components/ItemForm';
@@ -12,6 +11,7 @@ import { EmptyState, ErrorState, LoadingState, NoWorkspaceState, PageHeader, Ver
 import { badgeCls, btnDanger, btnGhost, btnPrimary, cardCls, inputCls, labelCls } from '../components/ui';
 import { errorMessage, isDone, taskBucket } from '../lib/format';
 import { useSelectedId } from '../lib/useSelectedId';
+import { submitItemMutation } from '../offline/client';
 import { useWorkspace } from '../workspace/WorkspaceContext';
 
 const BUCKETS = [
@@ -108,13 +108,20 @@ export default function Tasks() {
   const createMut = useMutation({
     mutationFn: (v: ItemFormValues) => {
       if (!workspaceId) throw new Error('No workspace selected');
-      return api.createItem(workspaceId, 'tasks', { ...toInput(v, {}), data: valuesToData(v, {}) });
+      return submitItemMutation({
+        workspaceId, collection: 'tasks', type: 'task', op: 'create',
+        patch: { ...toInput(v, {}), data: valuesToData(v, {}) },
+      });
     },
-    onSuccess: (created) => {
+    onSuccess: (result) => {
+      const created = result.item;
+      if (workspaceId) updateCached(workspaceId, 'tasks', created);
       if (workspaceId) invalidate(workspaceId, 'tasks');
       setShowForm(false);
       setSelectedId(created.id);
-      setMessage(`Task “${created.title}” created.`);
+      setMessage(result.queued
+        ? `Task “${created.title}” saved on this device — pending sync.`
+        : `Task “${created.title}” created.`);
     },
     onError: (e) => handleError(e),
   });
@@ -122,12 +129,18 @@ export default function Tasks() {
   const patchMut = useMutation({
     mutationFn: ({ item, v, version }: { item: Item; v: ItemFormValues; version: number }) => {
       if (!workspaceId) throw new Error('No workspace selected');
-      return api.patchItem(workspaceId, 'tasks', item.id, { ...toInput(v, item.data), version });
+      return submitItemMutation({
+        workspaceId, collection: 'tasks', type: 'task', op: 'update', id: item.id,
+        baseVersion: version, baseItem: item, patch: toInput(v, item.data),
+      });
     },
-    onSuccess: (updated, vars) => {
+    onSuccess: (result, vars) => {
+      const updated = result.item;
       if (workspaceId) updateCached(workspaceId, 'tasks', updated);
       setConflict(null);
-      setMessage(`Saved “${vars.item.title || updated.title}”.`);
+      setMessage(result.queued
+        ? `Saved “${vars.item.title || updated.title}” on this device — pending sync.`
+        : `Saved “${vars.item.title || updated.title}”.`);
       if (workspaceId) invalidate(workspaceId, 'tasks');
     },
     onError: (e, vars) => handleError(e, vars.v),
@@ -136,16 +149,21 @@ export default function Tasks() {
   const toggleMut = useMutation({
     mutationFn: async (item: Item) => {
       if (!workspaceId) throw new Error('No workspace selected');
-      return isDone(item.status) || item.completedAt
-        ? api.reopenTask(workspaceId, item.id, item.version)
-        : api.completeTask(workspaceId, item.id, item.version);
+      const op = isDone(item.status) || item.completedAt ? 'reopen' as const : 'complete' as const;
+      return submitItemMutation({
+        workspaceId, collection: 'tasks', type: 'task', op, id: item.id,
+        baseVersion: item.version, baseItem: item, patch: {},
+      });
     },
-    onSuccess: (updated) => {
+    onSuccess: (result) => {
+      const updated = result.item;
       if (workspaceId) {
         updateCached(workspaceId, 'tasks', updated);
         invalidate(workspaceId, 'tasks');
       }
-      setMessage(`“${updated.title}” ${isDone(updated.status) ? 'completed' : 'reopened'}.`);
+      setMessage(result.queued
+        ? `“${updated.title}” ${isDone(updated.status) ? 'completed' : 'reopened'} on this device — pending sync.`
+        : `“${updated.title}” ${isDone(updated.status) ? 'completed' : 'reopened'}.`);
     },
     onError: (e) => handleError(e),
   });
@@ -154,12 +172,14 @@ export default function Tasks() {
     mutationFn: async ({ item, target }: { item: Item; target: BucketId }) => {
       if (!workspaceId) throw new Error('No workspace selected');
       const current = taskBucket(item.status);
-      if (target === 'done' && current !== 'done') return api.completeTask(workspaceId, item.id, item.version);
-      if (target === 'todo' && current === 'done') return api.reopenTask(workspaceId, item.id, item.version);
+      const base = { workspaceId, collection: 'tasks' as const, type: 'task', id: item.id, baseVersion: item.version, baseItem: item };
+      if (target === 'done' && current !== 'done') return submitItemMutation({ ...base, op: 'complete', patch: {} });
+      if (target === 'todo' && current === 'done') return submitItemMutation({ ...base, op: 'reopen', patch: {} });
       const status = BUCKETS.find((b) => b.id === target)?.status ?? 'todo';
-      return api.patchItem(workspaceId, 'tasks', item.id, { status, version: item.version });
+      return submitItemMutation({ ...base, op: 'update', patch: { status } });
     },
-    onSuccess: (updated) => {
+    onSuccess: (result) => {
+      const updated = result.item;
       if (workspaceId) {
         updateCached(workspaceId, 'tasks', updated);
         invalidate(workspaceId, 'tasks');
@@ -171,12 +191,17 @@ export default function Tasks() {
   const deleteMut = useMutation({
     mutationFn: (item: Item) => {
       if (!workspaceId) throw new Error('No workspace selected');
-      return api.deleteItem(workspaceId, 'tasks', item.id, item.version);
+      return submitItemMutation({
+        workspaceId, collection: 'tasks', type: 'task', op: 'delete', id: item.id,
+        baseVersion: item.version, baseItem: item, patch: {},
+      });
     },
-    onSuccess: (_r, item) => {
+    onSuccess: (result, item) => {
       setConfirmDelete(false);
       setSelectedId(null);
-      setMessage(`Deleted “${item.title}”. Find it in Trash to restore.`);
+      setMessage(result.queued
+        ? `Deleted “${item.title}” on this device — pending sync. Find it in Trash after sync.`
+        : `Deleted “${item.title}”. Find it in Trash to restore.`);
       if (workspaceId) invalidate(workspaceId, 'tasks');
     },
     onError: (e) => handleError(e),
@@ -186,11 +211,14 @@ export default function Tasks() {
   const subtaskMut = useMutation({
     mutationFn: () => {
       if (!workspaceId || !selected) throw new Error('Select a task first');
-      return api.createItem(workspaceId, 'tasks', {
-        title: subTitle.trim(),
-        status: 'todo',
-        parentId: selected.id,
-        projectId: selected.projectId,
+      return submitItemMutation({
+        workspaceId, collection: 'tasks', type: 'task', op: 'create',
+        patch: {
+          title: subTitle.trim(),
+          status: 'todo',
+          parentId: selected.id,
+          projectId: selected.projectId,
+        },
       });
     },
     onSuccess: () => {

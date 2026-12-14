@@ -53,8 +53,15 @@ npm run preview     # serve dist/ locally (same /api + /auth proxy)
   mutations, `version` on PATCH/DELETE, structured `ApiError` with `version_conflict`
   current-item support. Response normalizers tolerate wrapped envelopes, but the plain
   contract shapes are what tests exercise.
-- **Offline/sync is a later task**: no Dexie queue or service worker yet. The manifest +
-  icons are in place; logout already clears query cache and preserved drafts.
+- **Offline/sync** (`src/offline`, `/settings/offline`): vite-plugin-pwa service worker caches
+  the app shell only (`/api` and `/auth` are NetworkOnly). Per-workspace opt-in caches tasks/notes
+  in Dexie; create/edit queues durable contract `Mutation`s in order, replayed idempotently on
+  launch/focus/reconnect/manual sync, then a change-cursor pull applies tombstones. Conflicts keep
+  both versions with keep-mine/use-server/merge. No-cache mode (off by default) stores nothing.
+  Logout/account switch clears offline data, warning first when unsynced edits would be lost.
+  Build note: the `rollup` devDependency aliases `@rollup/wasm-node` (build-time only, for
+  workbox SW generation) because the native Rollup binary is blocked by Windows Application
+  Control on the dev machine; the app itself bundles with Rolldown.
 - **Tests** (`src/__tests__`): capture, task completion + board keyboard move, note
   autosave conflict preservation, login via a mocked `@supabase/auth-js`, shell navigation
   + command palette, and axe checks — all against an in-memory fetch mock

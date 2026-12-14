@@ -293,6 +293,68 @@ class ApiClient {
     });
   }
 
+  async syncMutations(
+    ws: string,
+    mutations: import('../offline/types').Mutation[],
+  ): Promise<{ results: import('../offline/types').SyncResult[] }> {
+    return this.request(this.wsPath(ws, '/sync/mutations'), {
+      method: 'POST',
+      body: { mutations },
+      mutationId: newMutationId(),
+      parse: (raw) => {
+        const r = isRecord(raw) ? raw : {};
+        const arr = Array.isArray(r.results) ? r.results : [];
+        return {
+          results: arr.map((x) => {
+            const rec = isRecord(x) ? x : {};
+            const err = isRecord(rec.error) ? rec.error : null;
+            return {
+              mutationId: typeof rec.mutationId === 'string' ? rec.mutationId : '',
+              status: rec.status === 'replayed' ? ('replayed' as const) : rec.status === 'applied' ? ('applied' as const) : ('error' as const),
+              item: isRecord(rec.item) && typeof rec.item.id === 'string' ? normalizeItem(rec.item) : undefined,
+              error: err
+                ? {
+                    code: typeof err.code === 'string' ? err.code : 'error',
+                    message: typeof err.message === 'string' ? err.message : 'Sync rejected this change.',
+                    fields: isRecord(err.fields)
+                      ? Object.fromEntries(Object.entries(err.fields).map(([k, v]) => [k, String(v)]))
+                      : undefined,
+                  }
+                : undefined,
+            };
+          }),
+        };
+      },
+    });
+  }
+
+  async syncChanges(
+    ws: string,
+    since: number,
+    limit = 100,
+  ): Promise<{ changes: import('../offline/types').SyncChange[]; nextSince: number }> {
+    const suffix = `?since=${encodeURIComponent(String(since))}&limit=${encodeURIComponent(String(limit))}`;
+    return this.request(this.wsPath(ws, `/sync/changes${suffix}`), {
+      parse: (raw) => {
+        const r = isRecord(raw) ? raw : {};
+        const arr = Array.isArray(raw) ? raw : Array.isArray(r.changes) ? r.changes : [];
+        const changes = arr
+          .map((x) => {
+            const rec = isRecord(x) ? x : {};
+            const itemRaw = isRecord(rec.item) ? rec.item : rec;
+            return {
+              changeSeq: typeof rec.changeSeq === 'number' ? rec.changeSeq : 0,
+              item: normalizeItem(itemRaw),
+            };
+          })
+          .filter((c) => c.item.id !== '');
+        const nextSince =
+          typeof r.nextSince === 'number' ? r.nextSince : changes.length ? changes[changes.length - 1].changeSeq : since;
+        return { changes, nextSince };
+      },
+    });
+  }
+
   async convertInbox(ws: string, id: string, type: string): Promise<Item> {
     return this.request(this.collPath(ws, 'inbox', `/${encodeURIComponent(id)}/convert`), {
       method: 'POST',

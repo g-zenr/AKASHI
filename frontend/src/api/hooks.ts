@@ -1,7 +1,10 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useCallback } from 'react';
+import { cacheItems, getCachedItems, type CachedFilter } from '../offline/engine';
+import { getOfflineDb } from '../offline/db';
+import { isOfflineEnabled } from '../offline/settings';
 import { api } from './client';
-import type { Collection, Item, ListParams } from './types';
+import { ApiError, type Collection, type Item, type ListParams } from './types';
 
 export const qk = {
   config: ['config'] as const,
@@ -24,12 +27,58 @@ export const qk = {
     ['habitLogs', ws, habitId, from, to] as const,
 };
 
+function cachedFilter(collection: Collection, params: ListParams): CachedFilter {
+  return {
+    type: collection === 'tasks' ? 'task' : collection === 'notes' ? 'note' : undefined,
+    q: params.q,
+    status: params.status,
+    projectId: params.projectId,
+    parentId: params.parentId,
+    tag: params.tag,
+    pinned: params.pinned === true || params.pinned === 'true',
+  };
+}
+
 export function useItems(wsId: string | null, collection: Collection, params: ListParams = {}) {
   const key = JSON.stringify(params);
   const stableParams = JSON.parse(key) as ListParams;
   return useQuery({
     queryKey: qk.items(wsId ?? '', collection, stableParams),
-    queryFn: () => api.listItems(wsId as string, collection, stableParams),
+    queryFn: async () => {
+      const ws = wsId as string;
+      const offlineEnabled = isOfflineEnabled(ws) && (collection === 'tasks' || collection === 'notes');
+      const filter = cachedFilter(collection, stableParams);
+      if (
+        offlineEnabled &&
+        stableParams.trash !== true &&
+        stableParams.trash !== 'true' &&
+        typeof navigator !== 'undefined' &&
+        !navigator.onLine
+      ) {
+        const items = await getCachedItems(getOfflineDb(), ws, filter);
+        return { items, nextCursor: null };
+      }
+      try {
+        const result = await api.listItems(ws, collection, stableParams);
+        if (offlineEnabled && stableParams.trash !== true && stableParams.trash !== 'true') {
+          try {
+            await cacheItems(getOfflineDb(), ws, result.items);
+          } catch {
+            /* cache is best-effort on reads */
+          }
+        }
+        return result;
+      } catch (e) {
+        const networkDown =
+          (e instanceof ApiError && e.status === 0) ||
+          (typeof navigator !== 'undefined' && !navigator.onLine);
+        if (offlineEnabled && networkDown && stableParams.trash !== true && stableParams.trash !== 'true') {
+          const items = await getCachedItems(getOfflineDb(), ws, filter);
+          return { items, nextCursor: null };
+        }
+        throw e;
+      }
+    },
     enabled: Boolean(wsId),
   });
 }

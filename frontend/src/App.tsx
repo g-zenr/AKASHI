@@ -13,6 +13,7 @@ const Notes = lazy(() => import('./screens/Notes'));
 const Projects = lazy(() => import('./screens/Projects'));
 const Search = lazy(() => import('./screens/Search'));
 const Settings = lazy(() => import('./screens/Settings'));
+const OfflineSettings = lazy(() => import('./screens/OfflineSettings'));
 const Trash = lazy(() => import('./screens/Trash'));
 const Graph = lazy(() => import('./screens/Graph'));
 const CalendarScreen = lazy(() => import('./screens/CalendarScreen'));
@@ -89,6 +90,7 @@ export default function App() {
         <Route path="learning" element={<Screen><Learning /></Screen>} />
         <Route path="analytics" element={<Screen><Analytics /></Screen>} />
         <Route path="settings" element={<Screen><Settings /></Screen>} />
+        <Route path="settings/offline" element={<Screen><OfflineSettings /></Screen>} />
         <Route path="trash" element={<Screen><Trash /></Screen>} />
         <Route path="*" element={<Navigate to="/today" replace />} />
       </Route>

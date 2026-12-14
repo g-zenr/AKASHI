@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState, type FormEvent } from 'react';
+import { Link } from 'react-router-dom';
 import { useAuth, clearLocalCaches } from '../auth/AuthContext';
 import { api } from '../api/client';
 import { qk } from '../api/hooks';
@@ -8,6 +9,7 @@ import { LoadingState, PageHeader } from '../components/States';
 import { btnGhost, btnPrimary, cardCls, inputCls, labelCls } from '../components/ui';
 import { downloadBlob } from '../lib/csv';
 import { errorMessage } from '../lib/format';
+import { useOffline } from '../offline/OfflineContext';
 import { useTheme, type ThemePref } from '../theme/ThemeContext';
 import { useWorkspace } from '../workspace/WorkspaceContext';
 
@@ -28,6 +30,8 @@ const TIMEZONES = [
 
 export default function Settings() {
   const { user, signOutUser } = useAuth();
+  const offline = useOffline();
+  const unsyncedCount = offline.pending + offline.failed + offline.conflicts;
   const { pref, setPref } = useTheme();
   const { workspaces, workspace, workspaceId, setWorkspaceId } = useWorkspace();
   const qc = useQueryClient();
@@ -351,10 +355,19 @@ export default function Settings() {
         ) : null}
       </section>
 
+      <section aria-label="Offline" className={`${cardCls} space-y-2 p-4`}>
+        <h2 className="font-semibold">Offline &amp; install</h2>
+        <p className="text-sm text-zinc-600 dark:text-zinc-300">
+          Per-workspace offline opt-in for tasks and notes, no-cache mode for shared devices, pending changes and conflict review.
+          {unsyncedCount > 0 ? ` ${unsyncedCount} unsynced or conflicted change${unsyncedCount === 1 ? '' : 's'} on this device.` : ''}
+        </p>
+        <Link to="/settings/offline" className={btnGhost}>Open offline settings</Link>
+      </section>
+
       <section aria-label="Local data" className={`${cardCls} p-4`}>
         <h2 className="mb-2 font-semibold">Local data &amp; sign-out</h2>
         <p className="text-sm text-zinc-600 dark:text-zinc-300">
-          Signing out clears cached server data and any preserved note drafts in this browser. Clearing the cache keeps you signed in but drops cached pages and drafts.
+          Signing out clears cached server data, offline caches and any preserved note drafts in this browser. Clearing the cache keeps you signed in but drops cached pages, offline data and drafts.
         </p>
         <div className="mt-3 flex flex-wrap gap-2">
           <button type="button" className={btnGhost} onClick={() => setConfirmCache(true)}>Clear cached data</button>
@@ -365,13 +378,16 @@ export default function Settings() {
       <ConfirmDialog
         open={confirmCache}
         title="Clear cached data?"
-        message="Cached pages and preserved note drafts in this browser will be removed. Server data is not changed."
+        message={unsyncedCount > 0
+          ? `Cached pages, offline data and preserved note drafts in this browser will be removed, including ${unsyncedCount} unsynced or conflicted change${unsyncedCount === 1 ? '' : 's'} that will be lost. Server data already synced is not changed.`
+          : 'Cached pages, offline data and preserved note drafts in this browser will be removed. Server data is not changed.'}
         confirmLabel="Clear cache"
         onCancel={() => setConfirmCache(false)}
         onConfirm={() => {
           clearLocalCaches(qc);
           setConfirmCache(false);
           setMessage('Local cache cleared.');
+          void offline.clearAll();
           void qc.invalidateQueries();
         }}
       />
@@ -390,7 +406,9 @@ export default function Settings() {
       <ConfirmDialog
         open={confirmLogout}
         title="Sign out?"
-        message="You will be signed out and local caches and preserved drafts in this browser will be cleared."
+        message={unsyncedCount > 0
+          ? `Warning: ${unsyncedCount} unsynced or conflicted change${unsyncedCount === 1 ? '' : 's'} on this device will be lost. You will be signed out and local caches and preserved drafts in this browser will be cleared.`
+          : 'You will be signed out and local caches and preserved drafts in this browser will be cleared.'}
         confirmLabel="Sign out"
         onCancel={() => setConfirmLogout(false)}
         onConfirm={() => {

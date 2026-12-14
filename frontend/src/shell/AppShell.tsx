@@ -17,6 +17,7 @@ import {
   MoreHorizontal,
   Network,
   Plus,
+  RefreshCw,
   Repeat,
   Scale,
   Search,
@@ -24,6 +25,8 @@ import {
   Target,
   Trash2,
   Wallet,
+  Wifi,
+  WifiOff,
   type LucideIcon,
 } from 'lucide-react';
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
@@ -31,8 +34,9 @@ import { Link, NavLink, Outlet } from 'react-router-dom';
 import { useDashboard } from '../api/hooks';
 import { useAuth } from '../auth/AuthContext';
 import { BrandLockup, LogoMark } from '../components/Brand';
-import { Dialog } from '../components/Dialog';
+import { ConfirmDialog, Dialog } from '../components/Dialog';
 import { btnGhost, inputCls } from '../components/ui';
+import { useOffline } from '../offline/OfflineContext';
 import { useWorkspace } from '../workspace/WorkspaceContext';
 import { CaptureDialog } from './CaptureDialog';
 import { CommandPalette } from './CommandPalette';
@@ -75,6 +79,23 @@ function isTypingTarget(t: EventTarget | null): boolean {
 export function AppShell({ children }: { children?: ReactNode }) {
   const { workspaces, workspace, workspaceId, setWorkspaceId, error: wsError } = useWorkspace();
   const { user, signOutUser } = useAuth();
+  const offline = useOffline();
+  const [confirmSignOut, setConfirmSignOut] = useState(false);
+  const unsyncedCount = offline.pending + offline.failed + offline.conflicts;
+  const showSyncStatus =
+    !offline.online ||
+    offline.pending > 0 ||
+    offline.failed > 0 ||
+    offline.conflicts > 0 ||
+    offline.syncing ||
+    Boolean(workspaceId && offline.isOptedIn(workspaceId));
+  const requestSignOut = useCallback(() => {
+    if (unsyncedCount > 0) {
+      setConfirmSignOut(true);
+      return;
+    }
+    void signOutUser();
+  }, [signOutUser, unsyncedCount]);
   const dash = useDashboard(workspaceId);
   const [collapsed, setCollapsed] = useState<boolean>(() => {
     try {
@@ -236,7 +257,7 @@ export function AppShell({ children }: { children?: ReactNode }) {
             <span className="min-w-0 flex-1 truncate text-xs text-zinc-500 dark:text-zinc-400" title={user?.email ?? ''}>
               {collapsed ? '' : (user?.email ?? '')}
             </span>
-            <button type="button" onClick={() => void signOutUser()} aria-label="Sign out" title="Sign out" className="rounded-md p-1.5 text-zinc-500 hover:bg-zinc-100 dark:text-zinc-400 dark:hover:bg-zinc-800">
+            <button type="button" onClick={requestSignOut} aria-label="Sign out" title="Sign out" className="rounded-md p-1.5 text-zinc-500 hover:bg-zinc-100 dark:text-zinc-400 dark:hover:bg-zinc-800">
               <LogOut className="h-4.5 w-4.5" aria-hidden />
             </button>
           </div>
@@ -266,6 +287,42 @@ export function AppShell({ children }: { children?: ReactNode }) {
 
       <div className="min-w-0 flex-1">
         <main className="mx-auto w-full max-w-6xl px-4 py-5 pb-28 md:py-7 md:pb-12">
+          {offline.revokedNotice ? (
+            <p role="alert" className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-md bg-red-50 px-3 py-2 text-sm text-red-700 dark:bg-red-950/40 dark:text-red-300">
+              <span>{offline.revokedNotice}</span>
+              <button type="button" className="underline" onClick={offline.dismissRevokedNotice}>Dismiss</button>
+            </p>
+          ) : null}
+          {showSyncStatus ? (
+            <div className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-md border border-zinc-200 bg-white px-3 py-2 text-sm dark:border-zinc-800 dark:bg-zinc-900">
+              <p role="status" className="flex items-center gap-2 text-zinc-700 dark:text-zinc-200">
+                {offline.online ? <Wifi className="h-4 w-4" aria-hidden /> : <WifiOff className="h-4 w-4" aria-hidden />}
+                {!offline.online
+                  ? `Offline${offline.pending > 0 ? ` — ${offline.pending} pending` : ''}`
+                  : offline.syncing
+                    ? 'Syncing…'
+                    : offline.conflicts > 0
+                      ? `Conflicted — ${offline.conflicts} to review`
+                      : offline.pending > 0
+                        ? `Pending sync — ${offline.pending}`
+                        : 'Synced'}
+              </p>
+              <span className="flex items-center gap-2">
+                {offline.conflicts > 0 ? (
+                  <Link to="/settings/offline" className="font-medium text-amber-700 underline dark:text-amber-400">Review conflicts</Link>
+                ) : null}
+                <button
+                  type="button"
+                  className={`${btnGhost} px-2 py-1 text-xs`}
+                  disabled={offline.syncing || !workspaceId}
+                  onClick={() => void offline.syncNow()}
+                  aria-label="Sync now"
+                >
+                  <RefreshCw className="mr-1 inline h-3.5 w-3.5" aria-hidden /> Sync now
+                </button>
+              </span>
+            </div>
+          ) : null}
           {wsError && !workspaceId ? (
             <p role="alert" className="mb-4 rounded-md bg-red-50 px-3 py-2 text-sm text-red-700 dark:bg-red-950/40 dark:text-red-300">
               Could not load workspaces ({wsError.message}). Check the API is running, then reload.
@@ -345,11 +402,23 @@ export function AppShell({ children }: { children?: ReactNode }) {
           <button type="button" className={`${btnGhost} w-full justify-start`} onClick={() => { setMoreOpen(false); openPalette(); }}>
             <Search className="h-4 w-4" aria-hidden /> Command palette (Ctrl+K)
           </button>
-          <button type="button" className={`${btnGhost} w-full justify-start`} onClick={() => void signOutUser()}>
+          <button type="button" className={`${btnGhost} w-full justify-start`} onClick={requestSignOut}>
             <LogOut className="h-4 w-4" aria-hidden /> Sign out{user?.email ? ` (${user.email})` : ''}
           </button>
         </div>
       </Dialog>
+
+      <ConfirmDialog
+        open={confirmSignOut}
+        title="Sign out with unsynced changes?"
+        message={`${unsyncedCount} unsynced or conflicted change${unsyncedCount === 1 ? '' : 's'} on this device will be lost when you sign out, because local caches are cleared for this account. Sign out anyway?`}
+        confirmLabel="Sign out and clear"
+        onCancel={() => setConfirmSignOut(false)}
+        onConfirm={() => {
+          setConfirmSignOut(false);
+          void signOutUser();
+        }}
+      />
 
       <CaptureDialog key={`${captureKey}-${captureType}`} open={captureOpen} initialType={captureType} onClose={() => setCaptureOpen(false)} />
       <CommandPalette key={paletteKey} open={paletteOpen} onClose={() => setPaletteOpen(false)} onCapture={openCapture} />

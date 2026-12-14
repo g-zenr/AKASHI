@@ -42,6 +42,7 @@ export interface ItemInput {
   dueDate?: string | null;
   amountMinor?: number | null;
   currency?: string | null;
+  position?: number | null;
   pinned?: boolean;
   tags?: string[];
   archivedAt?: string | null;

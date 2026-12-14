@@ -12,6 +12,7 @@ import { EmptyState, ErrorState, LoadingState, NoWorkspaceState, PageHeader, Ver
 import { btnDanger, btnGhost, btnPrimary, cardCls, inputCls, labelCls } from '../components/ui';
 import { errorMessage, formatDateTime } from '../lib/format';
 import { useSelectedId } from '../lib/useSelectedId';
+import { submitItemMutation } from '../offline/client';
 import { useWorkspace } from '../workspace/WorkspaceContext';
 import { routeForItem } from '../views/registry';
 
@@ -59,7 +60,7 @@ function initialContent(note: Item): unknown {
   return isRecord(c) && c.type === 'doc' ? c : docFromText(note.body);
 }
 
-type SaveStatus = 'idle' | 'dirty' | 'saving' | 'saved' | 'conflict' | 'error';
+type SaveStatus = 'idle' | 'dirty' | 'saving' | 'saved' | 'queued' | 'conflict' | 'error';
 
 function NoteDetail({
   note,
@@ -137,18 +138,27 @@ function NoteDetail({
     setStatus('saving');
     setError(null);
     try {
-      const updated = await api.patchItem(wsId, 'notes', note.id, {
-        title: titleRef.current,
-        body: textRef.current,
-        data: { ...note.data, format: 'tiptap', content: contentRef.current },
-        version: useVersion,
+      const result = await submitItemMutation({
+        workspaceId: wsId,
+        collection: 'notes',
+        type: 'note',
+        op: 'update',
+        id: note.id,
+        baseVersion: useVersion,
+        baseItem: { ...note, version: useVersion },
+        patch: {
+          title: titleRef.current,
+          body: textRef.current,
+          data: { ...note.data, format: 'tiptap', content: contentRef.current },
+        },
       });
+      const updated = result.item;
       setVersion(updated.version);
       versionRef.current = updated.version;
       setConflictCurrent(null);
       setRecovered(false);
       clearDraft();
-      setStatus('saved');
+      setStatus(result.queued ? 'queued' : 'saved');
       setSavedAt(new Date().toLocaleTimeString());
       onUpdated(updated);
     } catch (e) {
@@ -215,12 +225,16 @@ function NoteDetail({
 
   const patchMut = useMutation({
     mutationFn: (patch: { pinned?: boolean; tags?: string[] }) =>
-      api.patchItem(wsId, 'notes', note.id, { ...patch, version: versionRef.current }),
-    onSuccess: (updated) => {
+      submitItemMutation({
+        workspaceId: wsId, collection: 'notes', type: 'note', op: 'update', id: note.id,
+        baseVersion: versionRef.current, baseItem: { ...note, version: versionRef.current }, patch,
+      }),
+    onSuccess: (result) => {
+      const updated = result.item;
       setVersion(updated.version);
       versionRef.current = updated.version;
       onUpdated(updated);
-      setMessage('Saved.');
+      setMessage(result.queued ? 'Saved on this device — pending sync.' : 'Saved.');
     },
     onError: (e) => {
       if (e instanceof ApiError && e.isVersionConflict && e.currentItem) {
@@ -232,7 +246,11 @@ function NoteDetail({
   });
 
   const deleteMut = useMutation({
-    mutationFn: () => api.deleteItem(wsId, 'notes', note.id, versionRef.current),
+    mutationFn: () =>
+      submitItemMutation({
+        workspaceId: wsId, collection: 'notes', type: 'note', op: 'delete', id: note.id,
+        baseVersion: versionRef.current, baseItem: { ...note, version: versionRef.current }, patch: {},
+      }),
     onSuccess: () => onDeleted(),
     onError: (e) => setMessage(errorMessage(e)),
   });
@@ -260,9 +278,11 @@ function NoteDetail({
       ? 'Saving…'
       : status === 'dirty'
         ? 'Unsaved changes — autosaves shortly'
-        : status === 'saved'
-          ? `Saved ${savedAt ?? ''}`.trim()
-          : status === 'conflict'
+        : status === 'queued'
+          ? 'Saved on this device — pending sync'
+          : status === 'saved'
+            ? `Saved ${savedAt ?? ''}`.trim()
+            : status === 'conflict'
             ? 'Conflict — your draft is preserved in this browser'
             : status === 'error'
               ? 'Save failed — your draft is preserved in this browser'
@@ -428,30 +448,39 @@ export default function Notes() {
   const createMut = useMutation({
     mutationFn: (v: ItemFormValues) => {
       if (!workspaceId) throw new Error('No workspace selected');
-      return api.createItem(workspaceId, 'notes', {
-        title: v.title,
-        body: '',
-        status: 'active',
-        pinned: v.pinned,
-        tags: v.tags,
-        data: {},
+      return submitItemMutation({
+        workspaceId, collection: 'notes', type: 'note', op: 'create',
+        patch: {
+          title: v.title,
+          body: '',
+          status: 'active',
+          pinned: v.pinned,
+          tags: v.tags,
+          data: {},
+        },
       });
     },
-    onSuccess: (created) => {
+    onSuccess: (result) => {
+      const created = result.item;
+      if (workspaceId) updateCached(workspaceId, 'notes', created);
       if (workspaceId) invalidate(workspaceId, 'notes');
       setShowForm(false);
       setSelectedId(created.id);
-      setMessage(`Note “${created.title}” created. Start writing below.`);
+      setMessage(result.queued
+        ? `Note “${created.title}” saved on this device — pending sync. Start writing below.`
+        : `Note “${created.title}” created. Start writing below.`);
     },
     onError: (e) => setMessage(errorMessage(e)),
   });
 
   const togglePinFilter = (item: Item) => {
     if (!workspaceId) return;
-    void api
-      .patchItem(workspaceId, 'notes', item.id, { pinned: !item.pinned, version: item.version })
-      .then((updated) => {
-        updateCached(workspaceId, 'notes', updated);
+    void submitItemMutation({
+      workspaceId, collection: 'notes', type: 'note', op: 'update', id: item.id,
+      baseVersion: item.version, baseItem: item, patch: { pinned: !item.pinned },
+    })
+      .then((result) => {
+        updateCached(workspaceId, 'notes', result.item);
         invalidate(workspaceId, 'notes');
       })
       .catch((e: unknown) => setMessage(errorMessage(e)));
