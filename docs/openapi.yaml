@@ -3,10 +3,10 @@ info:
   title: Akashi API
   version: 1.0.0
   description: >
-    Private personal knowledge workspace API (lane A: backend core, WP01-WP03
-    plus the shared item/link/sync surface in docs/architecture.md).
-    Documents, calendar expansion, habit logs, analytics and export/import
-    are deliberately absent in this lane: those paths return 404.
+    Private personal knowledge workspace API: backend core (WP01-WP03),
+    the shared item/link/sync surface, calendar expansion, habit logs,
+    private documents, analytics, expenses CSV and workspace
+    export/import (WP07-WP09, WP11) from docs/architecture.md.
 servers:
   - url: http://127.0.0.1:8080
 security:
@@ -94,6 +94,11 @@ components:
           schema: { $ref: '#/components/schemas/Error' }
     Internal:
       description: Internal error (sanitized).
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    StorageUnavailable:
+      description: Private document storage is unavailable (502 storage_unavailable); no item is created.
       content:
         application/json:
           schema: { $ref: '#/components/schemas/Error' }
@@ -255,7 +260,31 @@ components:
         action: { type: string, example: create }
         itemId: { oneOf: [{ type: string, format: uuid }, { type: 'null' }] }
         itemType: { oneOf: [{ type: string }, { type: 'null' }] }
+        title: { type: string, description: Item title joined at read time; empty when the item was purged. }
+        deleted: { type: boolean, description: True when the target item is currently in trash or purged. }
         at: { type: string, format: date-time }
+    CalendarEntry:
+      type: object
+      required: [itemId, type, title, allDay, recurring, occurrence]
+      properties:
+        itemId: { type: string, format: uuid }
+        type: { type: string, enum: [event, task] }
+        title: { type: string }
+        startAt: { type: string, format: date-time }
+        endAt: { type: string, format: date-time }
+        startDate: { type: string, format: date }
+        endDate: { type: string, format: date }
+        allDay: { type: boolean }
+        recurring: { type: boolean }
+        occurrence: { type: string, format: date, description: Local occurrence date (event timezone) used as the exdate/override key. }
+        status: { type: string }
+    ImportResult:
+      type: object
+      required: [imported, skipped, errors]
+      properties:
+        imported: { type: integer, description: Items newly created in the target workspace. }
+        skipped: { type: integer, description: Items already present; importing the same archive twice changes nothing. }
+        errors: { type: array, items: { type: string }, description: Per-item failures (the import itself still returns 200). }
 
 paths:
   /healthz:
@@ -408,7 +437,7 @@ paths:
       - name: collection
         in: path
         required: true
-        description: tasks|notes|projects|inbox|events|journal|bookmarks|decisions|habits|goals|milestones|expenses|learning|sessions (documents is 404 in this lane)
+        description: "tasks|notes|projects|inbox|events|journal|bookmarks|documents|decisions|habits|goals|milestones|expenses|learning|sessions (documents POST is multipart upload, see below; JSON POST creates an uploading placeholder)"
         schema: { type: string }
     get:
       summary: List items of a collection (keyset pagination)
@@ -755,6 +784,9 @@ paths:
                     items:
                       type: object
                       properties:
+                        id: { type: string, format: uuid }
+                        source: { type: string, format: uuid }
+                        target: { type: string, format: uuid }
                         sourceId: { type: string, format: uuid }
                         targetId: { type: string, format: uuid }
                         relation: { type: string }
@@ -815,11 +847,14 @@ paths:
   /api/v1/workspaces/{ws}/activity:
     parameters: [{ $ref: '#/components/parameters/WorkspaceId' }]
     get:
-      summary: Activity feed (metadata only, never content)
+      summary: Activity feed (metadata only, never content; title joined at read time)
       parameters:
         - $ref: '#/components/parameters/Limit'
         - $ref: '#/components/parameters/Cursor'
         - { name: action, in: query, required: false, schema: { type: string } }
+        - { name: type, in: query, required: false, schema: { $ref: '#/components/schemas/ItemType' } }
+        - { name: from, in: query, required: false, description: Inclusive local date (workspace timezone) YYYY-MM-DD., schema: { type: string, format: date } }
+        - { name: to, in: query, required: false, schema: { type: string, format: date } }
         - { name: itemId, in: query, required: false, schema: { type: string, format: uuid } }
       responses:
         '200':
@@ -832,6 +867,270 @@ paths:
                   items: { type: array, items: { $ref: '#/components/schemas/Activity' } }
                   nextCursor: { oneOf: [{ type: string }, { type: 'null' }] }
         '404': { $ref: '#/components/responses/NotFound' }
+  /api/v1/workspaces/{ws}/calendar:
+    parameters: [{ $ref: '#/components/parameters/WorkspaceId' }]
+    get:
+      summary: Calendar entries (events with recurrence expanded in their IANA timezone, plus dated tasks)
+      description: >
+        Range at most 366 days. Recurrence exceptions live on the event:
+        data.recurrence = {rrule, timezone?, exdates:[YYYY-MM-DD],
+        overrides:{YYYY-MM-DD:{title?,startAt?,endAt?,startDate?,endDate?}}}.
+        Occurrences keep wall-clock time across DST transitions.
+      parameters:
+        - { name: from, in: query, required: true, schema: { type: string, format: date } }
+        - { name: to, in: query, required: true, schema: { type: string, format: date } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [entries]
+                properties:
+                  entries: { type: array, items: { $ref: '#/components/schemas/CalendarEntry' } }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/BadRequest' }
+  /api/v1/workspaces/{ws}/analytics:
+    parameters: [{ $ref: '#/components/parameters/WorkspaceId' }]
+    get:
+      summary: Deterministic date-range analytics in the workspace timezone
+      parameters:
+        - { name: from, in: query, required: false, description: Default today-29d., schema: { type: string, format: date } }
+        - { name: to, in: query, required: false, description: Default today. Range at most 366 days., schema: { type: string, format: date } }
+      responses:
+        '200':
+          description: OK (completionRate is completed/created in range, null when none created)
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [range, tasks, journalDays, habits, learningMinutes, expenses]
+                properties:
+                  range:
+                    type: object
+                    properties:
+                      from: { type: string, format: date }
+                      to: { type: string, format: date }
+                  tasks:
+                    type: object
+                    properties:
+                      created: { type: integer }
+                      completed: { type: integer }
+                      completionRate: { oneOf: [{ type: number }, { type: 'null' }] }
+                      byDay:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            date: { type: string, format: date }
+                            created: { type: integer }
+                            completed: { type: integer }
+                  journalDays: { type: integer }
+                  habits:
+                    type: object
+                    properties:
+                      done: { type: integer }
+                      skipped: { type: integer }
+                  learningMinutes: { type: integer, description: Sum of session data.minutes in range. }
+                  expenses:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        currency: { type: string }
+                        incomeMinor: { type: integer, format: int64 }
+                        expenseMinor: { type: integer, format: int64 }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/BadRequest' }
+  /api/v1/workspaces/{ws}/habits/{id}/logs:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+      - $ref: '#/components/parameters/ItemId'
+    get:
+      summary: Habit logs in range plus streaks computed over the full history (a skip neither breaks nor extends a streak)
+      parameters:
+        - { name: from, in: query, required: false, schema: { type: string, format: date } }
+        - { name: to, in: query, required: false, schema: { type: string, format: date } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [logs, streak, longestStreak]
+                properties:
+                  logs:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        date: { type: string, format: date }
+                        state: { type: string, enum: [done, skip] }
+                  streak: { type: integer }
+                  longestStreak: { type: integer }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/BadRequest' }
+  /api/v1/workspaces/{ws}/habits/{id}/logs/{date}:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+      - $ref: '#/components/parameters/ItemId'
+      - { name: date, in: path, required: true, schema: { type: string, format: date } }
+    put:
+      summary: Set a habit log state for a local date
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [state]
+              properties:
+                state: { type: string, enum: [done, skip] }
+      responses:
+        '200': { description: Full habit logs payload }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/BadRequest' }
+    delete:
+      summary: Clear a habit log for a local date (idempotent)
+      responses:
+        '200': { description: Full habit logs payload }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/BadRequest' }
+  /api/v1/workspaces/{ws}/documents:
+    parameters: [{ $ref: '#/components/parameters/WorkspaceId' }]
+    post:
+      summary: Upload a private document (multipart) or create an uploading placeholder (JSON)
+      description: >
+        Multipart fields: file (required, max 25 MiB), title?, projectId?, id?.
+        The type allowlist is enforced by content sniffing against the
+        extension (pdf, txt, md, csv, png, jpg/jpeg, gif, webp). Errors:
+        413 file_too_large, 422 file_type_not_allowed, 502
+        storage_unavailable (no item created). The Idempotency-Key header
+        becomes the mutationId; a replay returns the first document.
+      parameters: [{ $ref: '#/components/parameters/IdempotencyKey' }]
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file: { type: string, format: binary }
+                title: { type: string }
+                projectId: { type: string, format: uuid }
+                id: { type: string, format: uuid }
+          application/json:
+            schema: { $ref: '#/components/schemas/ItemInput' }
+      responses:
+        '201': { description: Created ready document (or uploading placeholder via JSON), content: { application/json: { schema: { $ref: '#/components/schemas/Item' } } } }
+        '200': { description: Idempotent replay, content: { application/json: { schema: { $ref: '#/components/schemas/Item' } } } }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '413': { $ref: '#/components/responses/PayloadTooLarge' }
+        '422': { $ref: '#/components/responses/BadRequest' }
+        '502': { $ref: '#/components/responses/StorageUnavailable' }
+  /api/v1/workspaces/{ws}/documents/{id}/download:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+      - $ref: '#/components/parameters/ItemId'
+    get:
+      summary: Download a document blob (always Content-Disposition attachment)
+      responses:
+        '200':
+          description: Blob bytes
+          content:
+            application/octet-stream: { schema: { type: string, format: binary } }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '502': { $ref: '#/components/responses/StorageUnavailable' }
+  /api/v1/workspaces/{ws}/documents/{id}/finalize:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+      - $ref: '#/components/parameters/ItemId'
+    post:
+      summary: Finalize an uploading document after verifying the stored blob checksum
+      parameters: [{ $ref: '#/components/parameters/IdempotencyKey' }]
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties: { version: { type: integer } }
+      responses:
+        '200': { description: Ready document (idempotent when already ready), content: { application/json: { schema: { $ref: '#/components/schemas/Item' } } } }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/BadRequest' }
+        '502': { $ref: '#/components/responses/StorageUnavailable' }
+  /api/v1/workspaces/{ws}/expenses/export.csv:
+    parameters: [{ $ref: '#/components/parameters/WorkspaceId' }]
+    get:
+      summary: Expenses CSV (formula-injection safe; amounts in minor units plus exact decimal)
+      parameters:
+        - { name: kind, in: query, required: false, schema: { type: string, enum: [income, expense] } }
+        - { name: category, in: query, required: false, schema: { type: string } }
+        - { name: currency, in: query, required: false, schema: { type: string, pattern: '^[A-Z]{3}$' } }
+        - { name: from, in: query, required: false, schema: { type: string, format: date } }
+        - { name: to, in: query, required: false, schema: { type: string, format: date } }
+      responses:
+        '200':
+          description: CSV attachment (columns date,title,kind,category,currency,amount_minor,amount,notes)
+          content:
+            text/csv: { schema: { type: string } }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/BadRequest' }
+  /api/v1/workspaces/{ws}/exports:
+    parameters: [{ $ref: '#/components/parameters/WorkspaceId' }]
+    post:
+      summary: Export the workspace as a zip (manifest.json with sha256 checksums, items.json, links.json, habit_logs.json when present, notes/*.md, files/*)
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { type: object }
+      responses:
+        '200':
+          description: Zip attachment; a ready document whose blob cannot be read fails the whole export with 502
+          content:
+            application/zip: { schema: { type: string, format: binary } }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '502': { $ref: '#/components/responses/StorageUnavailable' }
+  /api/v1/workspaces/{ws}/imports:
+    parameters: [{ $ref: '#/components/parameters/WorkspaceId' }]
+    post:
+      summary: Import an export zip (all checksums verified before any write; zip-slip and zip-bomb limits enforced; idempotent)
+      description: >
+        Entry, total-size (512 MiB uncompressed), per-entry (64 MiB) and
+        compression-ratio (200:1) limits reject oversized archives with
+        413 import_too_large. Unsafe names, missing entries and checksum
+        failures reject with 422 before anything is written. Per-item
+        failures are reported in errors with HTTP 200.
+      parameters: [{ $ref: '#/components/parameters/IdempotencyKey' }]
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file: { type: string, format: binary }
+      responses:
+        '200':
+          description: Import result
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ImportResult' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '413':
+          description: Archive too large
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '422': { $ref: '#/components/responses/BadRequest' }
   /api/v1/workspaces/{ws}/sync/mutations:
     parameters: [{ $ref: '#/components/parameters/WorkspaceId' }]
     post:

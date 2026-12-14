@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"log/slog"
 	"net"
 	"net/http"
@@ -23,8 +24,20 @@ import (
 	"akashi/backend/internal/config"
 	"akashi/backend/internal/httpx"
 	"akashi/backend/internal/logging"
+	"akashi/backend/internal/storage"
 	"akashi/backend/internal/store"
 )
+
+// BlobStore is the private object storage used for document blobs.
+type BlobStore interface {
+	PutObject(ctx context.Context, in storage.PutInput) error
+	GetObject(ctx context.Context, key string) (io.ReadCloser, storage.ObjectInfo, error)
+	DeleteObject(ctx context.Context, key string) error
+}
+
+func storageUnavailable() *httpx.APIError {
+	return &httpx.APIError{Status: 502, Code: "storage_unavailable", Message: "document storage is unavailable"}
+}
 
 type ctxKey int
 
@@ -40,6 +53,7 @@ type Server struct {
 	verifier *auth.Verifier
 	log      *slog.Logger
 	proxy    *httputil.ReverseProxy
+	storage  BlobStore
 
 	limiterAPI  *rateLimiter
 	limiterAuth *rateLimiter
@@ -50,6 +64,9 @@ func NewServer(cfg *config.Config, pool *pgxpool.Pool, verifier *auth.Verifier, 
 		cfg: cfg, pool: pool, verifier: verifier, log: log,
 		limiterAPI:  newRateLimiter(600, 10*time.Second),
 		limiterAuth: newRateLimiter(60, time.Second),
+	}
+	if cfg != nil && cfg.StorageConfigured() {
+		s.storage = storage.New(cfg.StorageEndpoint, cfg.StorageBucket, cfg.StorageAccessKey, cfg.StorageSecretKey, cfg.StorageRegion)
 	}
 	if cfg.LocalAuthProxy && cfg.GotrueURL != "" {
 		if u, err := url.Parse(cfg.GotrueURL); err == nil {
@@ -115,6 +132,17 @@ func (s *Server) Handler() http.Handler {
 	mux.Handle("GET /api/v1/workspaces/{ws}/graph", s.protect(http.HandlerFunc(s.handleGraph)))
 	mux.Handle("GET /api/v1/workspaces/{ws}/search", s.protect(http.HandlerFunc(s.handleSearch)))
 	mux.Handle("GET /api/v1/workspaces/{ws}/dashboard", s.protect(http.HandlerFunc(s.handleDashboard)))
+	mux.Handle("GET /api/v1/workspaces/{ws}/calendar", s.protect(http.HandlerFunc(s.handleCalendar)))
+	mux.Handle("GET /api/v1/workspaces/{ws}/analytics", s.protect(http.HandlerFunc(s.handleAnalytics)))
+	mux.Handle("GET /api/v1/workspaces/{ws}/expenses/export.csv", s.protect(http.HandlerFunc(s.handleExpensesCSV)))
+	mux.Handle("GET /api/v1/workspaces/{ws}/habits/{id}/logs", s.protect(http.HandlerFunc(s.handleListHabitLogs)))
+	mux.Handle("PUT /api/v1/workspaces/{ws}/habits/{id}/logs/{date}", s.protect(http.HandlerFunc(s.handlePutHabitLog)))
+	mux.Handle("DELETE /api/v1/workspaces/{ws}/habits/{id}/logs/{date}", s.protect(http.HandlerFunc(s.handleDeleteHabitLog)))
+	mux.Handle("POST /api/v1/workspaces/{ws}/documents", s.protect(http.HandlerFunc(s.handleCreateDocument)))
+	mux.Handle("GET /api/v1/workspaces/{ws}/documents/{id}/download", s.protect(http.HandlerFunc(s.handleDownloadDocument)))
+	mux.Handle("POST /api/v1/workspaces/{ws}/documents/{id}/finalize", s.protect(http.HandlerFunc(s.handleFinalizeDocument)))
+	mux.Handle("POST /api/v1/workspaces/{ws}/exports", s.protect(http.HandlerFunc(s.handleExport)))
+	mux.Handle("POST /api/v1/workspaces/{ws}/imports", s.protect(http.HandlerFunc(s.handleImport)))
 	mux.Handle("GET /api/v1/workspaces/{ws}/activity", s.protect(http.HandlerFunc(s.handleActivity)))
 	mux.Handle("POST /api/v1/workspaces/{ws}/sync/mutations", s.protect(http.HandlerFunc(s.handleSyncMutations)))
 	mux.Handle("GET /api/v1/workspaces/{ws}/sync/changes", s.protect(http.HandlerFunc(s.handleSyncChanges)))
@@ -188,8 +216,17 @@ func (s *Server) wrap(next http.Handler) http.Handler {
 		}
 		if (r.Method == "POST" || r.Method == "PATCH" || r.Method == "PUT" || r.Method == "DELETE") &&
 			(strings.HasPrefix(r.URL.Path, "/api/v1/") || strings.HasPrefix(r.URL.Path, "/auth/v1/")) {
-			r.Body = http.MaxBytesReader(sw, r.Body, 1<<20)
-			ctx, cancel := context.WithTimeout(r.Context(), s.cfg.RequestTimeout)
+			limit := int64(1 << 20)
+			timeout := s.cfg.RequestTimeout
+			if r.Method == http.MethodPost && strings.HasSuffix(r.URL.Path, "/documents") {
+				limit = 32 << 20
+				timeout = 5 * time.Minute
+			} else if r.Method == http.MethodPost && strings.HasSuffix(r.URL.Path, "/imports") {
+				limit = 128 << 20
+				timeout = 5 * time.Minute
+			}
+			r.Body = http.MaxBytesReader(sw, r.Body, limit)
+			ctx, cancel := context.WithTimeout(r.Context(), timeout)
 			defer cancel()
 			r = r.WithContext(ctx)
 		}

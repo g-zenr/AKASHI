@@ -14,6 +14,7 @@ import (
 	"akashi/backend/internal/auth"
 	"akashi/backend/internal/config"
 	"akashi/backend/internal/logging"
+	"akashi/backend/internal/storage"
 	"akashi/backend/internal/store"
 )
 
@@ -50,6 +51,11 @@ func run() error {
 		return fmt.Errorf("database: %w", err)
 	}
 	defer pool.Close()
+
+	if cfg.StorageConfigured() {
+		blobClient := storage.New(cfg.StorageEndpoint, cfg.StorageBucket, cfg.StorageAccessKey, cfg.StorageSecretKey, cfg.StorageRegion)
+		go store.RunOutboxWorker(ctx, pool, blobClient.DeleteObject, 5*time.Second)
+	}
 
 	srv := api.NewServer(cfg, pool, verifier, log)
 	httpServer := &http.Server{

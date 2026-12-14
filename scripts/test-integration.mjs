@@ -30,8 +30,9 @@ async function main() {
   const childEnv = { ...process.env };
   for (const [k, v] of env) childEnv[k] = v;
 
-  await run('docker', ['compose', 'up', '-d', '--build', 'db', 'auth'], { env: childEnv });
+  await run('docker', ['compose', 'up', '-d', '--build', 'db', 'auth', 'minio', 'minio-init'], { env: childEnv });
   await waitFor('http://127.0.0.1:59999/health', 'gotrue');
+  await waitFor('http://127.0.0.1:59000/minio/health/live', 'minio');
 
   const repo = resolve('.').replace(/\\/g, '/');
   const args = [
@@ -52,6 +53,12 @@ async function main() {
     '-e', `AKASHI_OWNER_EMAIL=${env.get('AKASHI_OWNER_EMAIL') || 'owner@akashi.local'}`,
     '-e', `AKASHI_OWNER_GOTRUE_PASSWORD=${env.get('AKASHI_OWNER_GOTRUE_PASSWORD') || ''}`,
     '-e', `GOTRUE_JWT_KEYS=${env.get('GOTRUE_JWT_KEYS') || ''}`,
+    '-e', 'STORAGE_ENDPOINT=http://minio:9000',
+    '-e', `STORAGE_BUCKET=${env.get('STORAGE_BUCKET') || 'akashi-private'}`,
+    '-e', `STORAGE_ACCESS_KEY=${env.get('STORAGE_ACCESS_KEY') || env.get('MINIO_ROOT_USER') || ''}`,
+    '-e', `STORAGE_SECRET_KEY=${env.get('STORAGE_SECRET_KEY') || env.get('MINIO_ROOT_PASSWORD') || ''}`,
+    '-e', `MINIO_ROOT_USER=${env.get('MINIO_ROOT_USER') || ''}`,
+    '-e', `MINIO_ROOT_PASSWORD=${env.get('MINIO_ROOT_PASSWORD') || ''}`,
     'golang:1.27.5-alpine3.24',
     'go', 'test', '-tags=integration', './...', '-count=1', '-timeout', '10m',
   ];

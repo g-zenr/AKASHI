@@ -763,39 +763,6 @@ func TestRLSNegativeAsAppRole(t *testing.T) {
 	}
 }
 
-func TestDeferredRoutesAbsent(t *testing.T) {
-	ws := makeWorkspace(t, ownerToken, "Absent")
-	wsID := ws["id"].(string)
-	base := "/api/v1/workspaces/" + wsID
-	for _, p := range []string{
-		"/documents", "/calendar?from=2026-01-01&to=2026-01-31", "/analytics",
-		"/habits", // collection exists; logs subroute below must not matter
-	} {
-		_ = p
-	}
-	cases := []struct{ method, path string }{
-		{"GET", base + "/documents"},
-		{"POST", base + "/documents"},
-		{"GET", base + "/calendar"},
-		{"GET", base + "/analytics"},
-		{"GET", base + "/expenses/export.csv"},
-		{"POST", base + "/exports"},
-		{"POST", base + "/imports"},
-	}
-	for _, tc := range cases {
-		r := request(t, tc.method, tc.path, ownerToken, nil, nil)
-		if r.status != 404 {
-			t.Errorf("%s %s: got %d want 404", tc.method, tc.path, r.status)
-		}
-	}
-	// Habit logs subroute: create a habit, logs endpoint must be absent (404).
-	habit := createItem(t, ownerToken, wsID, "habits", map[string]any{"title": "Meditate"})
-	r := request(t, "GET", fmt.Sprintf("%s/habits/%s/logs", base, habit["id"]), ownerToken, nil, nil)
-	if r.status != 404 {
-		t.Fatalf("habit logs: %d %s", r.status, r.body)
-	}
-}
-
 func TestBodyLimitAndSecurityHeaders(t *testing.T) {
 	ws := makeWorkspace(t, ownerToken, "Limits")
 	wsID := ws["id"].(string)

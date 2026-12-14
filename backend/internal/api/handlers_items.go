@@ -1,10 +1,12 @@
 package api
 
 import (
+	"context"
 	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"math"
 	"net/http"
 	"strconv"
 	"strings"
@@ -24,8 +26,8 @@ func parseLocation(name string) (any, error) {
 
 func resolveCollection(r *http.Request) (*registry.TypeDef, error) {
 	c := r.PathValue("collection")
-	if c == "documents" {
-		return nil, httpx.NotFound("collection not found")
+	if c == "" && strings.HasSuffix(r.URL.Path, "/documents") {
+		c = "documents"
 	}
 	def, ok := registry.ByCollection(c)
 	if !ok {
@@ -330,9 +332,65 @@ func (s *Server) handleGetItem(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteError(w, r, err)
 		return
 	}
+	if err := s.decorateGoalProgress(r.Context(), tx, wsID, []*store.Item{it}); err != nil {
+		httpx.WriteError(w, r, err)
+		return
+	}
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(200)
 	_, _ = w.Write(it.JSON())
+}
+
+// decorateGoalProgress rewrites data.progress for goals that have
+// milestones: progress is done/total milestones (achieved / all
+// non-deleted, non-archived milestones) rounded to a whole percent.
+// Goals without milestones keep their stored data.progress.
+func (s *Server) decorateGoalProgress(ctx context.Context, tx pgx.Tx, wsID string, items []*store.Item) error {
+	var goalIDs []string
+	for _, it := range items {
+		if it != nil && it.Type == "goal" {
+			goalIDs = append(goalIDs, it.ID)
+		}
+	}
+	if len(goalIDs) == 0 {
+		return nil
+	}
+	rows, err := tx.Query(ctx, `
+		SELECT parent_id::text, COUNT(*), COUNT(*) FILTER (WHERE status='achieved')
+		FROM items WHERE workspace_id=$1 AND type='milestone'
+		  AND parent_id::text = ANY($2) AND deleted_at IS NULL AND archived_at IS NULL
+		GROUP BY parent_id`, wsID, goalIDs)
+	if err != nil {
+		return err
+	}
+	defer rows.Close()
+	progress := map[string]int64{}
+	for rows.Next() {
+		var pid string
+		var total, done int64
+		if err := rows.Scan(&pid, &total, &done); err != nil {
+			return err
+		}
+		if total > 0 {
+			progress[pid] = int64(math.Round(float64(done) * 100 / float64(total)))
+		}
+	}
+	if err := rows.Err(); err != nil {
+		return err
+	}
+	for _, it := range items {
+		if it == nil || it.Type != "goal" {
+			continue
+		}
+		if p, ok := progress[it.ID]; ok {
+			if it.Data == nil {
+				it.Data = map[string]json.RawMessage{}
+			}
+			b, _ := json.Marshal(p)
+			it.Data["progress"] = b
+		}
+	}
+	return nil
 }
 
 // itemColumnsForAlias is kept in sync with store.itemColumns.
@@ -615,6 +673,14 @@ func (s *Server) handleListItems(w http.ResponseWriter, r *http.Request) {
 		last := all[limit-1]
 		enc := encodeCursor(listCursor{Sort: sortName, Key: last.key, ID: last.it.ID})
 		nextCursor = &enc
+	}
+	batch := make([]*store.Item, 0, len(items))
+	for _, ri := range items {
+		batch = append(batch, ri.it)
+	}
+	if err := s.decorateGoalProgress(r.Context(), tx, wsID, batch); err != nil {
+		httpx.WriteError(w, r, err)
+		return
 	}
 	out := make([]json.RawMessage, 0, len(items))
 	for _, ri := range items {

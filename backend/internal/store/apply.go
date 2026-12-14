@@ -26,6 +26,10 @@ type Mutation struct {
 	BaseVersion *int            `json:"baseVersion,omitempty"`
 	Patch       json.RawMessage `json:"patch,omitempty"`
 	TargetType  string          `json:"targetType,omitempty"`
+	// ServerGeneratedID marks an id chosen by the server handler (not the
+	// client); it is excluded from the request hash so idempotent REST
+	// replays match. Never settable from client JSON.
+	ServerGeneratedID bool `json:"-"`
 }
 
 var validOps = map[string]bool{
@@ -70,7 +74,7 @@ func Apply(ctx context.Context, pool *pgxpool.Pool, userID, subject, wsID string
 		m.ID = NewUUID()
 	}
 	hashM := m
-	if m.Op == "create" && !clientProvidedID {
+	if m.Op == "create" && (!clientProvidedID || m.ServerGeneratedID) {
 		// Server-generated ids must not enter the request hash, or an
 		// idempotent REST replay (no client id) would look like reuse.
 		hashM.ID = ""
@@ -347,6 +351,47 @@ func parentTypeRule(childType, parentType string) string {
 	return ""
 }
 
+// DocumentObjectKey is the deterministic private-bucket key for a document.
+func DocumentObjectKey(wsID, itemID string) string {
+	return wsID + "/documents/" + itemID
+}
+
+// DocumentKeyFromItem returns the stored objectKey when present and sane,
+// otherwise the deterministic key.
+func DocumentKeyFromItem(it *Item) string {
+	if it != nil && it.Data != nil {
+		if raw, ok := it.Data["objectKey"]; ok {
+			var k string
+			if json.Unmarshal(raw, &k) == nil && k != "" && !strings.HasPrefix(k, "/") && !strings.Contains(k, "..") {
+				return k
+			}
+		}
+	}
+	if it == nil {
+		return ""
+	}
+	return DocumentObjectKey(it.WorkspaceID, it.ID)
+}
+
+// checkJournalUnique enforces one journal entry per workspace per local date.
+func (s *applySvc) checkJournalUnique(it *Item) error {
+	if it.Type != "journal" || it.StartDate == nil || *it.StartDate == "" {
+		return nil
+	}
+	var exists bool
+	err := s.tx.QueryRow(s.ctx, `
+		SELECT EXISTS(SELECT 1 FROM items
+			WHERE workspace_id=$1 AND type='journal' AND start_date=$2::date
+			  AND id <> $3 AND deleted_at IS NULL)`, s.wsID, *it.StartDate, it.ID).Scan(&exists)
+	if err != nil {
+		return err
+	}
+	if exists {
+		return httpx.Conflict("journal_exists", "a journal entry already exists for this date")
+	}
+	return nil
+}
+
 func (s *applySvc) doCreate() (json.RawMessage, error) {
 	ctx := s.ctx
 	def, ok := registry.ByType(s.m.Type)
@@ -382,6 +427,9 @@ func (s *applySvc) doCreate() (json.RawMessage, error) {
 	s.normalizeDefaults(it)
 	if fields := s.validateItem(it); len(fields) > 0 {
 		return nil, httpx.Validation("invalid item", fields)
+	}
+	if err := s.checkJournalUnique(it); err != nil {
+		return nil, err
 	}
 	if fields := s.validateReferences(it); len(fields) > 0 {
 		return nil, httpx.Validation("invalid item", fields)
@@ -486,6 +534,9 @@ func (s *applySvc) doUpdate() (json.RawMessage, error) {
 	if fields := s.validateItem(&it); len(fields) > 0 {
 		return nil, httpx.Validation("invalid item", fields)
 	}
+	if err := s.checkJournalUnique(&it); err != nil {
+		return nil, err
+	}
 	if fields := s.validateReferences(&it); len(fields) > 0 {
 		return nil, httpx.Validation("invalid item", fields)
 	}
@@ -566,11 +617,14 @@ func (s *applySvc) doRestore() (json.RawMessage, error) {
 	if cur.DeletedAt == nil {
 		return nil, httpx.Conflict("not_in_trash", "item is not in trash")
 	}
+	if err := s.checkJournalUnique(cur); err != nil {
+		return nil, err
+	}
 	it := *cur
 	it.DeletedAt = nil
 	it.Version = cur.Version + 1
 	if err := s.updateItem(&it); err != nil {
-		return nil, err
+		return nil, mapDBErr(err)
 	}
 	fresh, err := s.fetch(it.ID)
 	if err != nil {
@@ -687,13 +741,27 @@ func (s *applySvc) doPurge() (json.RawMessage, error) {
 			return nil, err
 		}
 	}
+	objKey := ""
+	if cur.Type == "document" {
+		objKey = DocumentKeyFromItem(cur)
+	}
 	payload, _ := json.Marshal(map[string]any{
-		"itemId": cur.ID, "type": cur.Type, "changeSeq": s.wsSeq,
+		"itemId": cur.ID, "type": cur.Type, "changeSeq": s.wsSeq, "objectKey": objKey,
 	})
 	if _, err := s.tx.Exec(ctx,
 		`INSERT INTO outbox (workspace_id, kind, payload, state) VALUES ($1,'item_purged',$2,'pending')`,
 		s.wsID, string(payload)); err != nil {
 		return nil, err
+	}
+	if cur.Type == "document" && objKey != "" {
+		blobPayload, _ := json.Marshal(map[string]any{
+			"itemId": cur.ID, "workspaceId": s.wsID, "objectKey": objKey, "key": objKey, "changeSeq": s.wsSeq,
+		})
+		if _, err := s.tx.Exec(ctx,
+			`INSERT INTO outbox (workspace_id, kind, payload, state) VALUES ($1,'blob_delete',$2,'pending')`,
+			s.wsID, string(blobPayload)); err != nil {
+			return nil, err
+		}
 	}
 	if _, err := s.tx.Exec(ctx, `DELETE FROM items WHERE workspace_id=$1 AND id=$2`, s.wsID, cur.ID); err != nil {
 		return nil, mapDBErr(err)
@@ -751,6 +819,9 @@ func (s *applySvc) doConvert() (json.RawMessage, error) {
 	s.normalizeDefaults(&it)
 	if fields := s.validateItem(&it); len(fields) > 0 {
 		return nil, httpx.Validation("invalid item", fields)
+	}
+	if err := s.checkJournalUnique(&it); err != nil {
+		return nil, err
 	}
 	if fields := s.validateReferences(&it); len(fields) > 0 {
 		return nil, httpx.Validation("invalid item", fields)
@@ -1021,6 +1092,32 @@ func (s *applySvc) validateItem(it *Item) map[string]string {
 				fields["data.recurrence"] = "recurring tasks need a due or start date"
 			}
 		}
+	case "event":
+		if it.StartAt == nil && it.StartDate == nil {
+			fields["startAt"] = "event needs a start instant or start date"
+		}
+		if it.EndAt != nil && it.StartAt == nil {
+			fields["endAt"] = "endAt requires startAt"
+		}
+		if raw, ok := it.Data["endDate"]; ok && string(raw) != "null" {
+			var endDate string
+			if json.Unmarshal(raw, &endDate) == nil && it.StartDate != nil {
+				if _, err := registry.ParseDate(endDate); err == nil && endDate < *it.StartDate {
+					fields["data.endDate"] = "must be >= startDate"
+				}
+			}
+		}
+	case "document":
+		if it.Status == "ready" {
+			if raw, ok := it.Data["sha256"]; !ok || string(raw) == "null" {
+				fields["data.sha256"] = "required for ready documents"
+			}
+			_, hasSize := it.Data["size"]
+			_, hasSizeBytes := it.Data["sizeBytes"]
+			if !hasSize && !hasSizeBytes {
+				fields["data.size"] = "required for ready documents"
+			}
+		}
 	case "bookmark":
 		if _, present := it.Data["url"]; !present {
 			fields["data.url"] = "url is required for bookmarks"
@@ -1031,6 +1128,9 @@ func (s *applySvc) validateItem(it *Item) map[string]string {
 		}
 		if it.Currency == nil {
 			fields["currency"] = "required for expenses"
+		}
+		if _, present := it.Data["kind"]; !present {
+			fields["data.kind"] = "required for expenses"
 		}
 		if it.AmountMinor != nil && *it.AmountMinor < 0 && it.Data != nil {
 			if raw, ok := it.Data["kind"]; ok {
@@ -1075,6 +1175,8 @@ func mapDBErr(err error) error {
 	}
 	msg := err.Error()
 	switch {
+	case strings.Contains(msg, "items_journal_date_unique"), strings.Contains(msg, "journal_exists"):
+		return httpx.Conflict("journal_exists", "a journal entry already exists for this date")
 	case strings.Contains(msg, "items_status_per_type"), strings.Contains(msg, "23514"):
 		return httpx.Validation("invalid item", nil)
 	case strings.Contains(msg, "items_project_check"), strings.Contains(msg, "project_id must reference"):

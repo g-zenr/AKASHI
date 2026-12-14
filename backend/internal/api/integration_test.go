@@ -37,6 +37,8 @@ var (
 	testAppPool   *pgxpool.Pool
 	testOwnerPool *pgxpool.Pool
 	testCfg       *config.Config
+	testSrv       *Server
+	testVerifier  *auth.Verifier
 
 	ownerEmail, ownerPass   string
 	secondEmail, secondPass = "second@akashi.local", "test-second-pass-123"
@@ -151,15 +153,35 @@ func TestMain(m *testing.M) {
 		}
 		time.Sleep(time.Second)
 	}
+	storageEndpoint := os.Getenv("STORAGE_ENDPOINT")
+	if storageEndpoint == "" {
+		storageEndpoint = "http://minio:9000"
+	}
+	storageAccess := os.Getenv("STORAGE_ACCESS_KEY")
+	if storageAccess == "" {
+		storageAccess = os.Getenv("MINIO_ROOT_USER")
+	}
+	storageSecret := os.Getenv("STORAGE_SECRET_KEY")
+	if storageSecret == "" {
+		storageSecret = os.Getenv("MINIO_ROOT_PASSWORD")
+	}
+	storageBucket := os.Getenv("STORAGE_BUCKET")
+	if storageBucket == "" {
+		storageBucket = "akashi-private"
+	}
 	testCfg = &config.Config{
 		Env: "test", HTTPAddr: ":8080", PublicAppURL: "http://127.0.0.1:5173",
 		DatabaseURL: appURL, AllowedOrigins: []string{"http://127.0.0.1:5173"},
 		AuthIssuer: issuer, AuthAudience: "authenticated", AuthJWKSURL: jwksURL,
 		AnonKey: os.Getenv("ANON_KEY"), OwnerEmail: ownerEmail,
 		GotrueURL: gotrueURL, LocalAuthProxy: true,
-		StorageBucket: "akashi-private", RequestTimeout: 30 * time.Second,
+		StorageBucket: storageBucket, StorageEndpoint: storageEndpoint,
+		StorageAccessKey: storageAccess, StorageSecretKey: storageSecret, StorageRegion: "us-east-1",
+		RequestTimeout: 30 * time.Second,
 	}
+	testVerifier = verifier
 	srv := NewServer(testCfg, testAppPool, verifier, slog.New(slog.NewTextHandler(io.Discard, nil)))
+	testSrv = srv
 	ts := httptest.NewServer(srv.Handler())
 	testServerURL = ts.URL
 

@@ -14,23 +14,26 @@ import (
 )
 
 type Config struct {
-	Env             string
-	HTTPAddr        string
-	PublicAppURL    string
-	DatabaseURL     string
-	AllowedOrigins  []string
-	LogLevel        string
-	StaticDir       string
-	AuthIssuer      string
-	AuthAudience    string
-	AuthJWKSURL     string
-	AnonKey         string
-	GotrueURL       string
-	LocalAuthProxy  bool
-	OwnerEmail      string
-	StorageBucket   string
-	StorageEndpoint string
-	RequestTimeout  time.Duration
+	Env              string
+	HTTPAddr         string
+	PublicAppURL     string
+	DatabaseURL      string
+	AllowedOrigins   []string
+	LogLevel         string
+	StaticDir        string
+	AuthIssuer       string
+	AuthAudience     string
+	AuthJWKSURL      string
+	AnonKey          string
+	GotrueURL        string
+	LocalAuthProxy   bool
+	OwnerEmail       string
+	StorageBucket    string
+	StorageEndpoint  string
+	StorageAccessKey string
+	StorageSecretKey string
+	StorageRegion    string
+	RequestTimeout   time.Duration
 }
 
 // LoadDotEnv reads KEY=VALUE lines from ./.env (cwd only) into the process
@@ -71,23 +74,40 @@ func env(key, def string) string {
 	return def
 }
 
+func firstEnv(keys ...string) string {
+	for _, k := range keys {
+		if v := strings.TrimSpace(os.Getenv(k)); v != "" {
+			return v
+		}
+	}
+	return ""
+}
+
+// StorageConfigured reports whether S3 settings are complete enough to use.
+func (c *Config) StorageConfigured() bool {
+	return c.StorageBucket != "" && c.StorageEndpoint != "" && c.StorageAccessKey != "" && c.StorageSecretKey != ""
+}
+
 func Load() (*Config, error) {
 	c := &Config{
-		Env:             env("APP_ENV", "development"),
-		HTTPAddr:        env("HTTP_ADDR", ":8080"),
-		PublicAppURL:    env("PUBLIC_APP_URL", "http://127.0.0.1:5173"),
-		DatabaseURL:     env("DATABASE_URL", ""),
-		LogLevel:        strings.ToLower(env("LOG_LEVEL", "info")),
-		StaticDir:       env("STATIC_DIR", ""),
-		AuthIssuer:      env("AUTH_ISSUER", ""),
-		AuthAudience:    env("AUTH_AUDIENCE", "authenticated"),
-		AuthJWKSURL:     env("AUTH_JWKS_URL", ""),
-		AnonKey:         env("ANON_KEY", ""),
-		GotrueURL:       env("GOTRUE_INTERNAL_URL", "http://127.0.0.1:59999"),
-		OwnerEmail:      strings.ToLower(env("AKASHI_OWNER_EMAIL", "")),
-		StorageBucket:   env("STORAGE_BUCKET", ""),
-		StorageEndpoint: env("STORAGE_ENDPOINT", ""),
-		RequestTimeout:  30 * time.Second,
+		Env:              env("APP_ENV", "development"),
+		HTTPAddr:         env("HTTP_ADDR", ":8080"),
+		PublicAppURL:     env("PUBLIC_APP_URL", "http://127.0.0.1:5173"),
+		DatabaseURL:      env("DATABASE_URL", ""),
+		LogLevel:         strings.ToLower(env("LOG_LEVEL", "info")),
+		StaticDir:        env("STATIC_DIR", ""),
+		AuthIssuer:       env("AUTH_ISSUER", ""),
+		AuthAudience:     env("AUTH_AUDIENCE", "authenticated"),
+		AuthJWKSURL:      env("AUTH_JWKS_URL", ""),
+		AnonKey:          env("ANON_KEY", ""),
+		GotrueURL:        env("GOTRUE_INTERNAL_URL", "http://127.0.0.1:59999"),
+		OwnerEmail:       strings.ToLower(env("AKASHI_OWNER_EMAIL", "")),
+		StorageBucket:    env("STORAGE_BUCKET", ""),
+		StorageEndpoint:  env("STORAGE_ENDPOINT", ""),
+		StorageAccessKey: firstEnv("STORAGE_ACCESS_KEY", "STORAGE_ACCESS_KEY_ID", "MINIO_ROOT_USER", "AWS_ACCESS_KEY_ID"),
+		StorageSecretKey: firstEnv("STORAGE_SECRET_KEY", "STORAGE_SECRET_ACCESS_KEY", "MINIO_ROOT_PASSWORD", "AWS_SECRET_ACCESS_KEY"),
+		StorageRegion:    env("STORAGE_REGION", "us-east-1"),
+		RequestTimeout:   30 * time.Second,
 	}
 	if v := env("LOCAL_AUTH_PROXY", ""); v != "" {
 		b, err := strconv.ParseBool(v)

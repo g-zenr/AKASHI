@@ -26,6 +26,9 @@ type graphNode struct {
 }
 
 type graphEdge struct {
+	ID       string  `json:"id"`
+	Source   string  `json:"source"`
+	Target   string  `json:"target"`
 	SourceID string  `json:"sourceId"`
 	TargetID string  `json:"targetId"`
 	Relation string  `json:"relation"`
@@ -181,7 +184,7 @@ func (s *Server) handleGraph(w http.ResponseWriter, r *http.Request) {
 		ids := make([]string, 0, len(order))
 		ids = append(ids, order...)
 		rows, err := tx.Query(r.Context(), `
-			SELECT source_id::text, target_id::text, relation, label FROM links
+			SELECT id::text, source_id::text, target_id::text, relation, label FROM links
 			WHERE workspace_id=$1 AND source_id = ANY($2) AND target_id = ANY($2)
 			  AND ($3='' OR relation=$3)
 			ORDER BY source_id, target_id, relation LIMIT $4`, wsID, ids, relationFilter, maxEdges+1)
@@ -192,10 +195,12 @@ func (s *Server) handleGraph(w http.ResponseWriter, r *http.Request) {
 		defer rows.Close()
 		for rows.Next() {
 			var e graphEdge
-			if err := rows.Scan(&e.SourceID, &e.TargetID, &e.Relation, &e.Label); err != nil {
+			if err := rows.Scan(&e.ID, &e.SourceID, &e.TargetID, &e.Relation, &e.Label); err != nil {
 				httpx.WriteError(w, r, err)
 				return
 			}
+			e.Source = e.SourceID
+			e.Target = e.TargetID
 			if len(edges) >= maxEdges {
 				truncated = true
 				break
@@ -320,6 +325,16 @@ func (s *Server) handleSearch(w http.ResponseWriter, r *http.Request) {
 		enc := base64.RawURLEncoding.EncodeToString(b)
 		nextCursor = &enc
 	}
+	{
+		batch := make([]*store.Item, 0, len(hits))
+		for _, h := range hits {
+			batch = append(batch, h.it)
+		}
+		if err := s.decorateGoalProgress(r.Context(), tx, wsID, batch); err != nil {
+			httpx.WriteError(w, r, err)
+			return
+		}
+	}
 	results := make([]map[string]any, 0, len(hits))
 	for _, h := range hits {
 		results = append(results, map[string]any{
@@ -423,17 +438,47 @@ func (s *Server) handleActivity(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteError(w, r, err)
 		return
 	}
-	tx, _, err := s.workspaceTx(r, wsID)
+	typeFilter := q.Get("type")
+	if typeFilter != "" {
+		if _, ok := registry.ByType(typeFilter); !ok {
+			httpx.WriteError(w, r, httpx.Validation("invalid type", map[string]string{"type": "unknown type"}))
+			return
+		}
+	}
+	fromS, toS := normalizeQueryDate(q.Get("from")), normalizeQueryDate(q.Get("to"))
+	fields := map[string]string{}
+	if fromS != "" {
+		if _, err := registry.ParseDate(fromS); err != nil {
+			fields["from"] = "must be YYYY-MM-DD"
+		}
+	}
+	if toS != "" {
+		if _, err := registry.ParseDate(toS); err != nil {
+			fields["to"] = "must be YYYY-MM-DD"
+		}
+	}
+	if len(fields) == 0 && fromS != "" && toS != "" && fromS > toS {
+		fields["from"] = "must be <= to"
+	}
+	if len(fields) > 0 {
+		httpx.WriteError(w, r, httpx.Validation("invalid activity filter", fields))
+		return
+	}
+	tx, ws, err := s.workspaceTx(r, wsID)
 	if err != nil {
 		httpx.WriteError(w, r, err)
 		return
 	}
 	defer tx.Rollback(r.Context())
 	args := []any{wsID}
-	where := []string{"workspace_id=$1"}
+	where := []string{"a.workspace_id=$1"}
 	if av := q.Get("action"); av != "" {
 		args = append(args, av)
-		where = append(where, "action=$"+strconv.Itoa(len(args)))
+		where = append(where, "a.action=$"+strconv.Itoa(len(args)))
+	}
+	if typeFilter != "" {
+		args = append(args, typeFilter)
+		where = append(where, "a.item_type=$"+strconv.Itoa(len(args)))
 	}
 	if iv := q.Get("itemId"); iv != "" {
 		if !validUUID(iv) {
@@ -441,7 +486,16 @@ func (s *Server) handleActivity(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		args = append(args, iv)
-		where = append(where, "item_id::text=$"+strconv.Itoa(len(args)))
+		where = append(where, "a.item_id::text=$"+strconv.Itoa(len(args)))
+	}
+	tzLit := "'" + strings.ReplaceAll(ws.Timezone, "'", "''") + "'"
+	if fromS != "" {
+		args = append(args, fromS)
+		where = append(where, "(a.at AT TIME ZONE "+tzLit+")::date >= $"+strconv.Itoa(len(args))+"::date")
+	}
+	if toS != "" {
+		args = append(args, toS)
+		where = append(where, "(a.at AT TIME ZONE "+tzLit+")::date <= $"+strconv.Itoa(len(args))+"::date")
 	}
 	var curAt, curID string
 	if cs := q.Get("cursor"); cs != "" {
@@ -460,38 +514,36 @@ func (s *Server) handleActivity(w http.ResponseWriter, r *http.Request) {
 		}
 		curAt, curID = c.At, c.ID
 		args = append(args, curAt, curID)
-		where = append(where, fmt.Sprintf("(at, id::text) < ($%d::timestamptz, $%d)", len(args)-1, len(args)))
+		where = append(where, fmt.Sprintf("(a.at, a.id::text) < ($%d::timestamptz, $%d)", len(args)-1, len(args)))
 	}
 	args = append(args, limit+1)
-	query := `SELECT id::text, workspace_id::text, actor_id::text, action, item_id::text, item_type, at, at::text AS at_text
-		FROM activity a WHERE ` + strings.Join(where, " AND ") + ` ORDER BY a.at DESC, a.id DESC LIMIT $` + strconv.Itoa(len(args))
+	query := `SELECT a.id::text, a.workspace_id::text, a.actor_id::text, a.action, a.item_id::text, a.item_type, a.at, a.at::text AS at_text,
+	  COALESCE(i.title,'') AS title,
+	  ((i.id IS NULL AND a.item_id IS NOT NULL) OR i.deleted_at IS NOT NULL) AS deleted_flag
+		FROM activity a LEFT JOIN items i ON i.workspace_id=a.workspace_id AND i.id=a.item_id
+		WHERE ` + strings.Join(where, " AND ") + ` ORDER BY a.at DESC, a.id DESC LIMIT $` + strconv.Itoa(len(args))
 	rows, err := tx.Query(r.Context(), query, args...)
 	if err != nil {
 		httpx.WriteError(w, r, err)
 		return
 	}
 	defer rows.Close()
-	type act struct {
-		it *activityRow
-	}
 	var all []*activityRow
-	var lastAtText string
 	for rows.Next() {
 		var a activityRow
 		var atText string
-		if err := rows.Scan(&a.ID, &a.WorkspaceID, &a.ActorID, &a.Action, &a.ItemID, &a.ItemType, &a.At, &atText); err != nil {
+		if err := rows.Scan(&a.ID, &a.WorkspaceID, &a.ActorID, &a.Action, &a.ItemID, &a.ItemType, &a.At, &atText, &a.Title, &a.Deleted); err != nil {
 			httpx.WriteError(w, r, err)
 			return
 		}
 		a.atText = atText
 		all = append(all, &a)
-		lastAtText = atText
 	}
 	var nextCursor *string
 	out := all
 	if len(all) > limit {
 		out = all[:limit]
-		b, _ := json.Marshal(map[string]string{"at": lastAtText, "id": out[len(out)-1].ID})
+		b, _ := json.Marshal(map[string]string{"at": out[len(out)-1].atText, "id": out[len(out)-1].ID})
 		enc := base64.RawURLEncoding.EncodeToString(b)
 		nextCursor = &enc
 	}
@@ -509,6 +561,8 @@ type activityRow struct {
 	Action      string  `json:"action"`
 	ItemID      *string `json:"itemId"`
 	ItemType    *string `json:"itemType"`
+	Title       string  `json:"title"`
+	Deleted     bool    `json:"deleted"`
 	At          any     `json:"at"`
 	atText      string
 }
