@@ -137,7 +137,7 @@ func ProcessOutboxOnce(ctx context.Context, pool *pgxpool.Pool, deleter BlobDele
 			key, _ = j.payload["key"].(string)
 		}
 		var delErr error
-		if key == "" || strings.HasPrefix(key, "/") || strings.Contains(key, "..") {
+		if !validBlobDeleteKey(j.workspaceID, j.payload, key) {
 			delErr = fmt.Errorf("invalid object key in outbox payload")
 			// Dead-letter immediately.
 			if err := finishJob(ctx, pool, j, true, delErr); err != nil {
@@ -156,6 +156,37 @@ func ProcessOutboxOnce(ctx context.Context, pool *pgxpool.Pool, deleter BlobDele
 		processed++
 	}
 	return processed, nil
+}
+
+// validBlobDeleteKey confines worker deletes to the deterministic key of
+// a document in the row's own workspace. Payloads are member-writable via
+// the outbox INSERT policy, so an arbitrary key (another workspace's
+// object, a traversal segment) must dead-letter instead of deleting.
+func validBlobDeleteKey(wsID string, payload map[string]any, key string) bool {
+	if wsID == "" || key == "" {
+		return false
+	}
+	if raw, present := payload["workspaceId"]; present {
+		s, ok := raw.(string)
+		if !ok || s != wsID {
+			return false
+		}
+	}
+	prefix := wsID + "/documents/"
+	if !strings.HasPrefix(key, prefix) {
+		return false
+	}
+	rest := key[len(prefix):]
+	if len(rest) != 36 {
+		return false
+	}
+	for _, r := range rest {
+		isHex := (r >= '0' && r <= '9') || (r >= 'a' && r <= 'f') || (r >= 'A' && r <= 'F')
+		if !isHex && r != '-' {
+			return false
+		}
+	}
+	return true
 }
 
 func finishJob(ctx context.Context, pool *pgxpool.Pool, j outboxJob, dead bool, delErr error) error {

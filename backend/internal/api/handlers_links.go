@@ -1,10 +1,14 @@
 package api
 
 import (
+	"context"
+	"encoding/base64"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net/http"
 	"strings"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 
@@ -12,6 +16,48 @@ import (
 	"akashi/backend/internal/registry"
 	"akashi/backend/internal/store"
 )
+
+// bumpWorkspaceSeq serializes link writes on the workspace row (and bumps
+// change_seq) via the same SECURITY DEFINER function Apply uses, so the
+// depends_on cycle check and the insert/delete cannot interleave with a
+// concurrent writer.
+func bumpWorkspaceSeq(ctx context.Context, tx pgx.Tx, wsID string) error {
+	var seq *int64
+	return tx.QueryRow(ctx, `SELECT app_bump_change_seq($1)`, wsID).Scan(&seq)
+}
+
+type linkCursor struct {
+	CreatedAt string `json:"c"`
+	ID        string `json:"id"`
+}
+
+func encodeLinkCursor(c linkCursor) string {
+	b, _ := json.Marshal(c)
+	return base64.RawURLEncoding.EncodeToString(b)
+}
+
+func decodeLinkCursor(s string) (*linkCursor, error) {
+	b, err := base64.RawURLEncoding.DecodeString(s)
+	if err != nil {
+		return nil, err
+	}
+	var c linkCursor
+	if err := json.Unmarshal(b, &c); err != nil || !validUUID(c.ID) || c.CreatedAt == "" {
+		return nil, fmt.Errorf("invalid cursor")
+	}
+	return &c, nil
+}
+
+func linkCursorOf(l *linkRow) linkCursor {
+	created := ""
+	switch v := l.CreatedAt.(type) {
+	case time.Time:
+		created = v.UTC().Format(time.RFC3339Nano)
+	default:
+		created = fmt.Sprint(v)
+	}
+	return linkCursor{CreatedAt: created, ID: l.ID}
+}
 
 var validRelations = map[string]bool{
 	"related": true, "references": true, "depends_on": true, "supersedes": true, "attachment": true,
@@ -86,6 +132,10 @@ func (s *Server) handleCreateLink(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	defer tx.Rollback(r.Context())
+	if err := bumpWorkspaceSeq(r.Context(), tx, wsID); err != nil {
+		httpx.WriteError(w, r, err)
+		return
+	}
 	// Both endpoints must exist (non-deleted) in this workspace.
 	for _, pair := range []struct{ id, key string }{{sourceID, "sourceId"}, {targetID, "targetId"}} {
 		var exists bool
@@ -187,8 +237,23 @@ func (s *Server) handleListLinks(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteError(w, r, err)
 		return
 	}
+	limit, err := parseLimit(r)
+	if err != nil {
+		httpx.WriteError(w, r, err)
+		return
+	}
+	if cs := q.Get("cursor"); cs != "" {
+		cur, derr := decodeLinkCursor(cs)
+		if derr != nil {
+			httpx.WriteError(w, r, httpx.Validation("invalid cursor", map[string]string{"cursor": "invalid"}))
+			return
+		}
+		args = append(args, cur.CreatedAt, cur.ID)
+		where = append(where, fmt.Sprintf("(created_at, id::text) > ($%d::timestamptz, $%d)", len(args)-1, len(args)))
+	}
+	args = append(args, limit+1)
 	rows, err := tx.Query(r.Context(),
-		`SELECT `+linkColumns+` FROM links WHERE `+strings.Join(where, " AND ")+` ORDER BY created_at, id`, args...)
+		`SELECT `+linkColumns+` FROM links WHERE `+strings.Join(where, " AND ")+` ORDER BY created_at, id LIMIT $`+itoa(len(args)), args...)
 	if err != nil {
 		httpx.WriteError(w, r, err)
 		return
@@ -203,7 +268,13 @@ func (s *Server) handleListLinks(w http.ResponseWriter, r *http.Request) {
 		}
 		out = append(out, l)
 	}
-	httpx.WriteJSON(w, r, 200, map[string]any{"links": out})
+	var nextCursor *string
+	if len(out) > limit {
+		out = out[:limit]
+		enc := encodeLinkCursor(linkCursorOf(out[len(out)-1]))
+		nextCursor = &enc
+	}
+	httpx.WriteJSON(w, r, 200, map[string]any{"links": out, "nextCursor": nextCursor})
 }
 
 func (s *Server) handleDeleteLink(w http.ResponseWriter, r *http.Request) {
@@ -219,6 +290,10 @@ func (s *Server) handleDeleteLink(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	defer tx.Rollback(r.Context())
+	if err := bumpWorkspaceSeq(r.Context(), tx, wsID); err != nil {
+		httpx.WriteError(w, r, err)
+		return
+	}
 	ct, err := tx.Exec(r.Context(), `DELETE FROM links WHERE workspace_id=$1 AND id=$2`, wsID, id)
 	if err != nil {
 		httpx.WriteError(w, r, err)
@@ -254,34 +329,63 @@ func (s *Server) handleItemLinks(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteError(w, r, httpx.NotFound("item not found"))
 		return
 	}
-	collect := func(cond string) ([]*linkRow, error) {
+	limit, err := parseLimit(r)
+	if err != nil {
+		httpx.WriteError(w, r, err)
+		return
+	}
+	q := r.URL.Query()
+	collect := func(cond, cursorParam string) ([]*linkRow, *string, error) {
+		args := []any{wsID, id}
+		where := "workspace_id=$1 AND " + cond
+		if cs := q.Get(cursorParam); cs != "" {
+			cur, derr := decodeLinkCursor(cs)
+			if derr != nil {
+				return nil, nil, httpx.Validation("invalid cursor", map[string]string{"cursor": "invalid"})
+			}
+			args = append(args, cur.CreatedAt, cur.ID)
+			where += fmt.Sprintf(" AND (created_at, id::text) > ($%d::timestamptz, $%d)", len(args)-1, len(args))
+		}
+		args = append(args, limit+1)
 		rows, err := tx.Query(r.Context(),
-			`SELECT `+linkColumns+` FROM links WHERE workspace_id=$1 AND `+cond+` ORDER BY created_at, id`, wsID, id)
+			`SELECT `+linkColumns+` FROM links WHERE `+where+` ORDER BY created_at, id LIMIT $`+itoa(len(args)), args...)
 		if err != nil {
-			return nil, err
+			return nil, nil, err
 		}
 		defer rows.Close()
 		out := []*linkRow{}
 		for rows.Next() {
 			l, err := scanLink(rows)
 			if err != nil {
-				return nil, err
+				return nil, nil, err
 			}
 			out = append(out, l)
 		}
-		return out, rows.Err()
+		if err := rows.Err(); err != nil {
+			return nil, nil, err
+		}
+		var next *string
+		if len(out) > limit {
+			out = out[:limit]
+			enc := encodeLinkCursor(linkCursorOf(out[len(out)-1]))
+			next = &enc
+		}
+		return out, next, nil
 	}
-	outgoing, err := collect("source_id=$2")
+	outgoing, outgoingCursor, err := collect("source_id=$2", "outgoingCursor")
 	if err != nil {
 		httpx.WriteError(w, r, err)
 		return
 	}
-	incoming, err := collect("target_id=$2")
+	incoming, incomingCursor, err := collect("target_id=$2", "incomingCursor")
 	if err != nil {
 		httpx.WriteError(w, r, err)
 		return
 	}
-	httpx.WriteJSON(w, r, 200, map[string]any{"outgoing": outgoing, "incoming": incoming})
+	httpx.WriteJSON(w, r, 200, map[string]any{
+		"outgoing": outgoing, "incoming": incoming,
+		"outgoingNextCursor": outgoingCursor, "incomingNextCursor": incomingCursor,
+	})
 }
 
 func (s *Server) handleListTags(w http.ResponseWriter, r *http.Request) {
@@ -292,12 +396,36 @@ func (s *Server) handleListTags(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	defer tx.Rollback(r.Context())
+	limit, err := parseLimit(r)
+	if err != nil {
+		httpx.WriteError(w, r, err)
+		return
+	}
+	args := []any{wsID}
+	where := "t.workspace_id=$1"
+	if cs := r.URL.Query().Get("cursor"); cs != "" {
+		raw, derr := base64.RawURLEncoding.DecodeString(cs)
+		if derr != nil {
+			httpx.WriteError(w, r, httpx.Validation("invalid cursor", map[string]string{"cursor": "invalid"}))
+			return
+		}
+		var cur struct {
+			Normalized string `json:"n"`
+		}
+		if json.Unmarshal(raw, &cur) != nil || cur.Normalized == "" {
+			httpx.WriteError(w, r, httpx.Validation("invalid cursor", map[string]string{"cursor": "invalid"}))
+			return
+		}
+		args = append(args, cur.Normalized)
+		where += fmt.Sprintf(" AND t.normalized > $%d", len(args))
+	}
+	args = append(args, limit+1)
 	rows, err := tx.Query(r.Context(), `
 		SELECT t.id::text, t.name, t.normalized, COUNT(it.item_id)
 		FROM tags t LEFT JOIN item_tags it ON it.tag_id=t.id AND it.workspace_id=t.workspace_id
-		WHERE t.workspace_id=$1
+		WHERE `+where+`
 		GROUP BY t.id, t.name, t.normalized
-		ORDER BY t.normalized`, wsID)
+		ORDER BY t.normalized LIMIT $`+itoa(len(args)), args...)
 	if err != nil {
 		httpx.WriteError(w, r, err)
 		return
@@ -318,7 +446,14 @@ func (s *Server) handleListTags(w http.ResponseWriter, r *http.Request) {
 		}
 		out = append(out, t)
 	}
-	httpx.WriteJSON(w, r, 200, map[string]any{"tags": out})
+	var nextCursor *string
+	if len(out) > limit {
+		out = out[:limit]
+		b, _ := json.Marshal(map[string]string{"n": out[len(out)-1].Normalized})
+		enc := base64.RawURLEncoding.EncodeToString(b)
+		nextCursor = &enc
+	}
+	httpx.WriteJSON(w, r, 200, map[string]any{"tags": out, "nextCursor": nextCursor})
 }
 
 func (s *Server) handleListRevisions(w http.ResponseWriter, r *http.Request) {
@@ -341,9 +476,33 @@ func (s *Server) handleListRevisions(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteError(w, r, httpx.NotFound("item not found"))
 		return
 	}
+	limit, err := parseLimit(r)
+	if err != nil {
+		httpx.WriteError(w, r, err)
+		return
+	}
+	args := []any{wsID, id}
+	where := "workspace_id=$1 AND item_id=$2"
+	if cs := r.URL.Query().Get("cursor"); cs != "" {
+		raw, derr := base64.RawURLEncoding.DecodeString(cs)
+		if derr != nil {
+			httpx.WriteError(w, r, httpx.Validation("invalid cursor", map[string]string{"cursor": "invalid"}))
+			return
+		}
+		var cur struct {
+			Version int `json:"v"`
+		}
+		if json.Unmarshal(raw, &cur) != nil || cur.Version <= 0 {
+			httpx.WriteError(w, r, httpx.Validation("invalid cursor", map[string]string{"cursor": "invalid"}))
+			return
+		}
+		args = append(args, cur.Version)
+		where += fmt.Sprintf(" AND version < $%d", len(args))
+	}
+	args = append(args, limit+1)
 	rows, err := tx.Query(r.Context(), `
 		SELECT id::text, version, title, body, data::text, actor_id::text, created_at
-		FROM revisions WHERE workspace_id=$1 AND item_id=$2 ORDER BY version DESC`, wsID, id)
+		FROM revisions WHERE `+where+` ORDER BY version DESC LIMIT $`+itoa(len(args)), args...)
 	if err != nil {
 		httpx.WriteError(w, r, err)
 		return
@@ -365,7 +524,15 @@ func (s *Server) handleListRevisions(w http.ResponseWriter, r *http.Request) {
 			"body": body, "data": data, "actorId": actor, "createdAt": created,
 		})
 	}
-	httpx.WriteJSON(w, r, 200, map[string]any{"revisions": out})
+	var nextCursor *string
+	if len(out) > limit {
+		out = out[:limit]
+		lastVersion, _ := out[len(out)-1]["version"].(int)
+		b, _ := json.Marshal(map[string]int{"v": lastVersion})
+		enc := base64.RawURLEncoding.EncodeToString(b)
+		nextCursor = &enc
+	}
+	httpx.WriteJSON(w, r, 200, map[string]any{"revisions": out, "nextCursor": nextCursor})
 }
 
 func (s *Server) handleRestoreRevision(w http.ResponseWriter, r *http.Request) {
@@ -447,7 +614,7 @@ func (s *Server) handleRestoreRevision(w http.ResponseWriter, r *http.Request) {
 		BaseVersion: version,
 		Patch:       patchB,
 	}
-	result, replayed, err := store.Apply(r.Context(), s.pool, userID(r), subject(r), wsID, mut)
+	result, replayed, err := store.Apply(r.Context(), s.pool, userID(r), subject(r), s.cfg.AuthIssuer, wsID, mut)
 	if err != nil {
 		s.writeHandlerError(w, r, err)
 		return

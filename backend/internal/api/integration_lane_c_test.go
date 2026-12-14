@@ -380,7 +380,8 @@ func TestDocumentsLifecycleStorageWorkerIntegration(t *testing.T) {
 	if r := request(t, "GET", fmt.Sprintf("/api/v1/workspaces/%s/documents/%s/download", wsID, docID), ownerToken, nil, nil); r.status != 404 {
 		t.Fatalf("trashed download: %d", r.status)
 	}
-	r = request(t, "POST", fmt.Sprintf("/api/v1/workspaces/%s/documents/%s/restore", wsID, docID), ownerToken, map[string]any{}, nil)
+	delVer := int(r.json(t)["version"].(float64))
+	r = request(t, "POST", fmt.Sprintf("/api/v1/workspaces/%s/documents/%s/restore", wsID, docID), ownerToken, map[string]any{"version": delVer}, nil)
 	if r.status != 200 {
 		t.Fatalf("doc restore: %d %s", r.status, r.body)
 	}
@@ -392,7 +393,7 @@ func TestDocumentsLifecycleStorageWorkerIntegration(t *testing.T) {
 	if r.status != 200 {
 		t.Fatalf("re-delete: %d %s", r.status, r.body)
 	}
-	r = request(t, "POST", fmt.Sprintf("/api/v1/workspaces/%s/documents/%s/purge", wsID, docID), ownerToken, map[string]any{}, nil)
+	r = request(t, "POST", fmt.Sprintf("/api/v1/workspaces/%s/documents/%s/purge", wsID, docID), ownerToken, map[string]any{"version": int(r.json(t)["version"].(float64))}, nil)
 	if r.status != 200 {
 		t.Fatalf("purge: %d %s", r.status, r.body)
 	}
@@ -426,7 +427,7 @@ func TestDocumentsLifecycleStorageWorkerIntegration(t *testing.T) {
 	deadID := r.json(t)["id"].(string)
 	deadVer := int(r.json(t)["version"].(float64))
 	_ = request(t, "DELETE", fmt.Sprintf("/api/v1/workspaces/%s/documents/%s?version=%d", wsID, deadID, deadVer), ownerToken, nil, nil)
-	if r := request(t, "POST", fmt.Sprintf("/api/v1/workspaces/%s/documents/%s/purge", wsID, deadID), ownerToken, map[string]any{}, nil); r.status != 200 {
+	if r := request(t, "POST", fmt.Sprintf("/api/v1/workspaces/%s/documents/%s/purge", wsID, deadID), ownerToken, map[string]any{"version": deadVer + 1}, nil); r.status != 200 {
 		t.Fatalf("dead purge: %d %s", r.status, r.body)
 	}
 	failDel := func(ctx context.Context, key string) error { return fmt.Errorf("storage down") }
@@ -484,7 +485,7 @@ func TestAnalyticsIntegration(t *testing.T) {
 	yesterdayS := today.AddDate(0, 0, -1).Format("2006-01-02")
 	t1 := createItem(t, ownerToken, wsID, "tasks", map[string]any{"title": "A1"})
 	createItem(t, ownerToken, wsID, "tasks", map[string]any{"title": "A2"})
-	if r := request(t, "POST", fmt.Sprintf("/api/v1/workspaces/%s/tasks/%s/complete", wsID, t1["id"]), ownerToken, map[string]any{}, nil); r.status != 200 {
+	if r := request(t, "POST", fmt.Sprintf("/api/v1/workspaces/%s/tasks/%s/complete", wsID, t1["id"]), ownerToken, map[string]any{"version": int(t1["version"].(float64))}, nil); r.status != 200 {
 		t.Fatalf("complete: %d %s", r.status, r.body)
 	}
 	createItem(t, ownerToken, wsID, "journal", map[string]any{"title": "Today journal", "startDate": todayS})
@@ -706,7 +707,7 @@ func TestActivityFiltersIntegration(t *testing.T) {
 		t.Fatalf("cross activity: %d", rr.status)
 	}
 	// Restore: title still joined, deleted flips false.
-	if r := request(t, "POST", fmt.Sprintf("/api/v1/workspaces/%s/notes/%s/restore", wsID, note["id"]), ownerToken, map[string]any{}, nil); r.status != 200 {
+	if r := request(t, "POST", fmt.Sprintf("/api/v1/workspaces/%s/notes/%s/restore", wsID, note["id"]), ownerToken, map[string]any{"version": 3}, nil); r.status != 200 {
 		t.Fatalf("restore note: %d %s", r.status, r.body)
 	}
 	got := act("/api/v1/workspaces/" + wsID + "/activity?type=note&limit=1")
@@ -756,7 +757,7 @@ func TestTypeValidationMatrixIntegration(t *testing.T) {
 	// Trashing frees the date; restoring the trashed entry then collides.
 	expect("journal trash", request(t, "DELETE", fmt.Sprintf("/api/v1/workspaces/%s/journal/%s?version=%d", wsID, j1["id"], int(j1["version"].(float64))), ownerToken, nil, nil), 200)
 	expect("journal recreate freed date", post("journal", `{"title":"Replacement","startDate":"2026-02-10"}`), 201)
-	rRestore := request(t, "POST", fmt.Sprintf("/api/v1/workspaces/%s/journal/%s/restore", wsID, j1["id"]), ownerToken, map[string]any{}, nil)
+	rRestore := request(t, "POST", fmt.Sprintf("/api/v1/workspaces/%s/journal/%s/restore", wsID, j1["id"]), ownerToken, map[string]any{"version": 2}, nil)
 	if rRestore.status != 409 {
 		t.Fatalf("journal restore collide: %d %s", rRestore.status, rRestore.body)
 	}

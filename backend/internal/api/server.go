@@ -55,15 +55,29 @@ type Server struct {
 	proxy    *httputil.ReverseProxy
 	storage  BlobStore
 
-	limiterAPI  *rateLimiter
-	limiterAuth *rateLimiter
+	limiterAPI   *rateLimiter
+	limiterAuth  *rateLimiter
+	limiterLogin *rateLimiter
+
+	// Readiness ping cache: unauthenticated /readyz callers must not be
+	// able to force a pool checkout (DB ping) per request.
+	readyMu  sync.Mutex
+	readyAt  time.Time
+	readyOK  bool
+	readyTTL time.Duration
+	pingFn   func(ctx context.Context) error
 }
 
 func NewServer(cfg *config.Config, pool *pgxpool.Pool, verifier *auth.Verifier, log *slog.Logger) *Server {
 	s := &Server{
 		cfg: cfg, pool: pool, verifier: verifier, log: log,
-		limiterAPI:  newRateLimiter(600, 10*time.Second),
-		limiterAuth: newRateLimiter(60, time.Second),
+		limiterAPI:   newRateLimiter(600, 10*time.Second),
+		limiterAuth:  newRateLimiter(60, time.Minute),
+		limiterLogin: newRateLimiter(5, time.Minute),
+		readyTTL:     2 * time.Second,
+	}
+	if pool != nil {
+		s.pingFn = pool.Ping
 	}
 	if cfg != nil && cfg.StorageConfigured() {
 		s.storage = storage.New(cfg.StorageEndpoint, cfg.StorageBucket, cfg.StorageAccessKey, cfg.StorageSecretKey, cfg.StorageRegion)
@@ -214,18 +228,26 @@ func (s *Server) wrap(next http.Handler) http.Handler {
 		if !s.rateLimit(r, sw) {
 			return
 		}
-		if (r.Method == "POST" || r.Method == "PATCH" || r.Method == "PUT" || r.Method == "DELETE") &&
-			(strings.HasPrefix(r.URL.Path, "/api/v1/") || strings.HasPrefix(r.URL.Path, "/auth/v1/")) {
-			limit := int64(1 << 20)
+		if strings.HasPrefix(r.URL.Path, "/api/v1/") || strings.HasPrefix(r.URL.Path, "/auth/v1/") {
 			timeout := s.cfg.RequestTimeout
-			if r.Method == http.MethodPost && strings.HasSuffix(r.URL.Path, "/documents") {
-				limit = 32 << 20
-				timeout = 5 * time.Minute
-			} else if r.Method == http.MethodPost && strings.HasSuffix(r.URL.Path, "/imports") {
-				limit = 128 << 20
+			if r.Method == http.MethodPost || r.Method == "PATCH" || r.Method == http.MethodPut || r.Method == http.MethodDelete {
+				limit := int64(1 << 20)
+				if r.Method == http.MethodPost && strings.HasSuffix(r.URL.Path, "/documents") {
+					limit = 32 << 20
+					timeout = 5 * time.Minute
+				} else if r.Method == http.MethodPost && strings.HasSuffix(r.URL.Path, "/imports") {
+					limit = 128 << 20
+					timeout = 5 * time.Minute
+				}
+				r.Body = http.MaxBytesReader(sw, r.Body, limit)
+			} else if r.Method == http.MethodGet && strings.HasSuffix(r.URL.Path, "/download") {
+				// Streaming a document body may legitimately take
+				// longer than the default request budget.
 				timeout = 5 * time.Minute
 			}
-			r.Body = http.MaxBytesReader(sw, r.Body, limit)
+			// GETs get the timeout too: previously only mutations were
+			// deadline-bound, so a slow GET could hold a pooled
+			// connection indefinitely.
 			ctx, cancel := context.WithTimeout(r.Context(), timeout)
 			defer cancel()
 			r = r.WithContext(ctx)
@@ -250,10 +272,13 @@ func (s *Server) securityHeaders(r *http.Request, w http.ResponseWriter) {
 	h.Set("Referrer-Policy", "no-referrer")
 	h.Set("X-Frame-Options", "DENY")
 	h.Set("Permissions-Policy", "camera=(), microphone=(), geolocation=()")
-	if r.TLS != nil || r.Header.Get("X-Forwarded-Proto") == "https" {
+	// HSTS only on real TLS connections. X-Forwarded-Proto is
+	// client-spoofable here (no trusted-proxy configuration), so it must
+	// never trigger security headers or scheme decisions.
+	if r.TLS != nil {
 		h.Set("Strict-Transport-Security", "max-age=63072000; includeSubDomains")
 	}
-	if strings.HasPrefix(r.URL.Path, "/api/") {
+	if strings.HasPrefix(r.URL.Path, "/api/") || strings.HasPrefix(r.URL.Path, "/auth/v1/") {
 		h.Set("Cache-Control", "no-store")
 	}
 }
@@ -288,12 +313,21 @@ func (s *Server) cors(r *http.Request, w http.ResponseWriter) bool {
 	return false
 }
 
+// clientIP is the rate-limiter key. X-Forwarded-For is never trusted
+// (no trusted-proxy configuration). IPv6 clients are bucketed by /64 so
+// rotating privacy addresses within a block share one bucket.
 func clientIP(r *http.Request) string {
 	host, _, err := net.SplitHostPort(r.RemoteAddr)
-	if err == nil {
-		return host
+	if err != nil {
+		host = r.RemoteAddr
 	}
-	return r.RemoteAddr
+	if ip := net.ParseIP(host); ip != nil {
+		if ip4 := ip.To4(); ip4 != nil {
+			return ip4.String()
+		}
+		return ip.Mask(net.CIDRMask(64, 128)).String() + "/64"
+	}
+	return host
 }
 
 func (s *Server) rateLimit(r *http.Request, w http.ResponseWriter) bool {
@@ -301,6 +335,10 @@ func (s *Server) rateLimit(r *http.Request, w http.ResponseWriter) bool {
 	isAuth := strings.HasPrefix(r.URL.Path, "/auth/v1/")
 	isAPI := strings.HasPrefix(r.URL.Path, "/api/v1/")
 	switch {
+	case isAuth && r.Method == http.MethodPost && r.URL.Path == "/auth/v1/token":
+		// Password/refresh grants: login-appropriate budget (burst 5,
+		// refill 5/min/IP), separate from general auth-proxy traffic.
+		lim = s.limiterLogin
 	case isAuth:
 		lim = s.limiterAuth
 	case isAPI:
@@ -336,14 +374,33 @@ func newRateLimiter(burst int, refillWindow time.Duration) *rateLimiter {
 	return &rateLimiter{buckets: map[string]*bucket{}, burst: float64(burst), rate: rate}
 }
 
+const maxRateBuckets = 10000
+
+// evictFullLocked drops buckets that have refilled to full; a full bucket
+// is equivalent to no bucket, so evicting it grants the key nothing.
+func (l *rateLimiter) evictFullLocked(now time.Time) {
+	for k, b := range l.buckets {
+		tokens := b.tokens + now.Sub(b.last).Seconds()*l.rate
+		if tokens >= l.burst {
+			delete(l.buckets, k)
+		}
+	}
+}
+
 func (l *rateLimiter) Allow(key string) bool {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	now := time.Now()
 	b, ok := l.buckets[key]
 	if !ok {
-		if len(l.buckets) > 10000 {
-			l.buckets = map[string]*bucket{}
+		if len(l.buckets) >= maxRateBuckets {
+			l.evictFullLocked(now)
+			if len(l.buckets) >= maxRateBuckets {
+				// At capacity with active buckets: deny the new key
+				// rather than wiping/resetting existing buckets, which
+				// would hand a flooded attacker a fresh burst.
+				return false
+			}
 		}
 		b = &bucket{tokens: l.burst, last: now}
 		l.buckets[key] = b
@@ -413,7 +470,7 @@ func subject(r *http.Request) string {
 
 // beginTx starts an RLS-bound transaction for the authenticated user.
 func (s *Server) beginTx(r *http.Request) (pgx.Tx, error) {
-	return store.BeginTx(r.Context(), s.pool, userID(r), subject(r))
+	return store.BeginTx(r.Context(), s.pool, userID(r), subject(r), s.cfg.AuthIssuer)
 }
 
 func (s *Server) handleHealthz(w http.ResponseWriter, r *http.Request) {
@@ -421,31 +478,85 @@ func (s *Server) handleHealthz(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) handleReadyz(w http.ResponseWriter, r *http.Request) {
-	if s.pool == nil {
+	if s.pool == nil && s.pingFn == nil {
 		httpx.WriteJSON(w, r, 503, map[string]string{"status": "not_ready"})
+		return
+	}
+	// Cache the ping result briefly: /readyz is unauthenticated, and a
+	// ping costs a pool checkout. Concurrent callers share one refresh.
+	s.readyMu.Lock()
+	defer s.readyMu.Unlock()
+	if !s.readyAt.IsZero() && time.Since(s.readyAt) < s.readyTTL {
+		if s.readyOK {
+			httpx.WriteJSON(w, r, 200, map[string]string{"status": "ready"})
+		} else {
+			httpx.WriteJSON(w, r, 503, map[string]string{"status": "not_ready"})
+		}
 		return
 	}
 	ctx, cancel := context.WithTimeout(r.Context(), 2*time.Second)
 	defer cancel()
-	if err := s.pool.Ping(ctx); err != nil {
+	err := s.pingFn(ctx)
+	s.readyAt = time.Now()
+	s.readyOK = err == nil
+	if err != nil {
 		httpx.WriteJSON(w, r, 503, map[string]string{"status": "not_ready"})
 		return
 	}
 	httpx.WriteJSON(w, r, 200, map[string]string{"status": "ready"})
 }
 
+// trustedRequestOrigin returns the same-origin base URL when the
+// request Host is trusted: configured (PUBLIC_APP_URL / ALLOWED_ORIGINS
+// hosts, returned with their configured scheme) or a loopback host
+// (local dev stack binds 127.0.0.1 only). Caller-supplied Host values
+// outside that set are never reflected into /config.
+func (s *Server) trustedRequestOrigin(r *http.Request) string {
+	if r.Host == "" {
+		return ""
+	}
+	configured := map[string]string{}
+	for _, raw := range append([]string{s.cfg.PublicAppURL}, s.cfg.AllowedOrigins...) {
+		if u, err := url.Parse(raw); err == nil && u.Host != "" {
+			configured[u.Host] = u.Scheme + "://" + u.Host
+		}
+	}
+	if origin, ok := configured[r.Host]; ok {
+		return origin
+	}
+	host := r.Host
+	if h, _, err := net.SplitHostPort(host); err == nil {
+		host = h
+	}
+	hostname := strings.Trim(host, "[]")
+	if hostname == "localhost" {
+		scheme := "http"
+		if r.TLS != nil {
+			scheme = "https"
+		}
+		return scheme + "://" + r.Host
+	}
+	if ip := net.ParseIP(hostname); ip != nil && ip.IsLoopback() {
+		scheme := "http"
+		if r.TLS != nil {
+			scheme = "https"
+		}
+		return scheme + "://" + r.Host
+	}
+	return ""
+}
+
 func (s *Server) handleConfig(w http.ResponseWriter, r *http.Request) {
 	authURL := ""
 	if s.cfg.LocalAuthProxy {
-		scheme := "http"
-		if r.TLS != nil || r.Header.Get("X-Forwarded-Proto") == "https" {
-			scheme = "https"
-		}
 		// Same-origin: the browser calls {origin}/auth/v1/* (proxied).
 		// supabase-js url is the project origin; returning the origin
 		// keeps dev (5173 proxy) and static (8080) deployments working.
-		if r.Host != "" {
-			authURL = scheme + "://" + r.Host
+		// Untrusted Host headers fall back to the configured public URL
+		// instead of being reflected.
+		authURL = s.trustedRequestOrigin(r)
+		if authURL == "" {
+			authURL = strings.TrimRight(s.cfg.PublicAppURL, "/")
 		}
 	} else {
 		authURL = strings.TrimRight(s.cfg.AuthIssuer, "/")

@@ -62,7 +62,7 @@ func mutationHash(wsID string, m Mutation) string {
 // receipt replay, workspace change_seq bump, optimistic version check,
 // then item/tags/revision/activity/receipt in one transaction.
 // Returns the result item JSON (or purge receipt) and whether it replayed.
-func Apply(ctx context.Context, pool *pgxpool.Pool, userID, subject, wsID string, m Mutation) (json.RawMessage, bool, error) {
+func Apply(ctx context.Context, pool *pgxpool.Pool, userID, subject, issuer, wsID string, m Mutation) (json.RawMessage, bool, error) {
 	if m.MutationID == "" || len(m.MutationID) > 200 {
 		return nil, false, httpx.Validation("mutationId is required", map[string]string{"mutationId": "required"})
 	}
@@ -81,23 +81,29 @@ func Apply(ctx context.Context, pool *pgxpool.Pool, userID, subject, wsID string
 	}
 	hash := mutationHash(wsID, hashM)
 
-	tx, err := BeginTx(ctx, pool, userID, subject)
+	tx, err := BeginTx(ctx, pool, userID, subject, issuer)
 	if err != nil {
 		return nil, false, err
 	}
 	defer tx.Rollback(ctx)
 
 	// 1. Receipt replay.
-	var storedHash string
-	var storedResult json.RawMessage
-	err = tx.QueryRow(ctx,
-		`SELECT request_hash, result::text FROM mutation_receipts WHERE workspace_id=$1 AND mutation_id=$2`,
-		wsID, m.MutationID).Scan(&storedHash, &storedResult)
-	if err == nil {
+	fetchReceipt := func() (string, json.RawMessage, error) {
+		var storedHash string
+		var storedResult json.RawMessage
+		err := tx.QueryRow(ctx,
+			`SELECT request_hash, result::text FROM mutation_receipts WHERE workspace_id=$1 AND mutation_id=$2`,
+			wsID, m.MutationID).Scan(&storedHash, &storedResult)
+		return storedHash, storedResult, err
+	}
+	replayOrConflict := func(storedHash string, storedResult json.RawMessage) (json.RawMessage, bool, error) {
 		if storedHash != hash {
 			return nil, false, httpx.Conflict("mutation_reused", "mutationId was already used with a different request")
 		}
 		return storedResult, true, nil
+	}
+	if storedHash, storedResult, err := fetchReceipt(); err == nil {
+		return replayOrConflict(storedHash, storedResult)
 	} else if err != pgx.ErrNoRows {
 		return nil, false, err
 	}
@@ -112,10 +118,26 @@ func Apply(ctx context.Context, pool *pgxpool.Pool, userID, subject, wsID string
 		return nil, false, err
 	}
 
-	// 2. Serialize writers per workspace.
-	var wsSeq int64
-	if err := tx.QueryRow(ctx,
-		`UPDATE workspaces SET change_seq = change_seq + 1 WHERE id=$1 RETURNING change_seq`, wsID).Scan(&wsSeq); err != nil {
+	// 2. Serialize writers per workspace. The bump goes through a
+	// SECURITY DEFINER function (app_bump_change_seq) that re-checks
+	// membership: direct UPDATE on workspaces is owner-only at the RLS
+	// level, but any member writer must be able to allocate a seq, and
+	// the row lock taken here serializes writers per workspace.
+	var wsSeqPtr *int64
+	if err := tx.QueryRow(ctx, `SELECT app_bump_change_seq($1)`, wsID).Scan(&wsSeqPtr); err != nil {
+		return nil, false, err
+	}
+	if wsSeqPtr == nil {
+		return nil, false, httpx.NotFound("workspace not found")
+	}
+	wsSeq := *wsSeqPtr
+
+	// Re-check the receipt now that the workspace lock is held: a
+	// concurrent duplicate that committed while we waited on the lock
+	// must replay its result instead of failing on the receipt PK.
+	if storedHash, storedResult, err := fetchReceipt(); err == nil {
+		return replayOrConflict(storedHash, storedResult)
+	} else if err != pgx.ErrNoRows {
 		return nil, false, err
 	}
 
@@ -204,18 +226,47 @@ func (s *applySvc) activity(action string, it *Item) error {
 	return err
 }
 
+const maxRevisionsPerItem = 100
+
 func (s *applySvc) revision(it *Item) error {
 	def, _ := registry.ByType(it.Type)
 	if def == nil || !def.Revisions {
 		return nil
 	}
 	dataB, _ := json.Marshal(it.Data)
-	_, err := s.tx.Exec(s.ctx,
+	if _, err := s.tx.Exec(s.ctx,
 		`INSERT INTO revisions (workspace_id, item_id, version, title, body, data, actor_id, created_at)
 		 VALUES ($1,$2,$3,$4,$5,$6,$7,$8)
 		 ON CONFLICT (workspace_id, item_id, version) DO NOTHING`,
-		s.wsID, it.ID, it.Version, it.Title, it.Body, string(dataB), s.userID, s.now)
+		s.wsID, it.ID, it.Version, it.Title, it.Body, string(dataB), s.userID, s.now); err != nil {
+		return err
+	}
+	// Retention: keep only the newest snapshots so repeated edits cannot
+	// grow storage (and revision-list responses) without bound.
+	_, err := s.tx.Exec(s.ctx, `
+		DELETE FROM revisions WHERE workspace_id=$1 AND item_id=$2
+		  AND id NOT IN (
+		    SELECT id FROM revisions WHERE workspace_id=$1 AND item_id=$2
+		    ORDER BY version DESC LIMIT $3)`,
+		s.wsID, it.ID, maxRevisionsPerItem)
 	return err
+}
+
+// allocSeq allocates a distinct change_seq for an additional row changed
+// by this mutation (spawned occurrence, purge referrer, tombstone).
+// The sync cursor is a bare change_seq (`> since`), so rows sharing one
+// seq could be skipped at a page boundary; every changed row therefore
+// gets its own seq. Writers are serialized on the workspace row lock.
+func (s *applySvc) allocSeq() (int64, error) {
+	var seq *int64
+	if err := s.tx.QueryRow(s.ctx, `SELECT app_bump_change_seq($1)`, s.wsID).Scan(&seq); err != nil {
+		return 0, err
+	}
+	if seq == nil {
+		return 0, httpx.NotFound("workspace not found")
+	}
+	s.wsSeq = *seq
+	return *seq, nil
 }
 
 func (s *applySvc) replaceTags(it *Item, names []string) error {
@@ -242,7 +293,7 @@ func (s *applySvc) replaceTags(it *Item, names []string) error {
 	return nil
 }
 
-func (s *applySvc) insertItem(it *Item) error {
+func (s *applySvc) insertItem(it *Item, seq int64) error {
 	dataB, _ := json.Marshal(it.Data)
 	_, err := s.tx.Exec(s.ctx, `
 		INSERT INTO items (id, workspace_id, type, title, body, data, status, priority,
@@ -253,7 +304,7 @@ func (s *applySvc) insertItem(it *Item) error {
 		it.ID, s.wsID, it.Type, it.Title, it.Body, string(dataB), it.Status, it.Priority,
 		it.ProjectID, it.ParentID, it.StartAt, it.EndAt, strPtr(it.StartDate), strPtr(it.DueDate),
 		it.AmountMinor, it.Currency, it.Position, it.Pinned, it.CompletedAt, it.ArchivedAt, it.DeletedAt,
-		it.Version, s.wsSeq, s.now, s.now)
+		it.Version, seq, s.now, s.now)
 	return err
 }
 
@@ -264,7 +315,7 @@ func strPtr(s *string) any {
 	return *s
 }
 
-func (s *applySvc) updateItem(it *Item) error {
+func (s *applySvc) updateItem(it *Item, seq int64) error {
 	dataB, _ := json.Marshal(it.Data)
 	_, err := s.tx.Exec(s.ctx, `
 		UPDATE items SET type=$3, title=$4, body=$5, data=$6, status=$7, priority=$8,
@@ -276,7 +327,7 @@ func (s *applySvc) updateItem(it *Item) error {
 		s.wsID, it.ID, it.Type, it.Title, it.Body, string(dataB), it.Status, it.Priority,
 		it.ProjectID, it.ParentID, it.StartAt, it.EndAt, strPtr(it.StartDate), strPtr(it.DueDate),
 		it.AmountMinor, it.Currency, it.Position, it.Pinned, it.CompletedAt, it.ArchivedAt, it.DeletedAt,
-		it.Version, s.wsSeq, s.now)
+		it.Version, seq, s.now)
 	return err
 }
 
@@ -356,17 +407,10 @@ func DocumentObjectKey(wsID, itemID string) string {
 	return wsID + "/documents/" + itemID
 }
 
-// DocumentKeyFromItem returns the stored objectKey when present and sane,
-// otherwise the deterministic key.
+// DocumentKeyFromItem always returns the deterministic key for the item.
+// A client-writable data.objectKey must never redirect downloads,
+// finalization or purge-time blob deletes at another workspace's object.
 func DocumentKeyFromItem(it *Item) string {
-	if it != nil && it.Data != nil {
-		if raw, ok := it.Data["objectKey"]; ok {
-			var k string
-			if json.Unmarshal(raw, &k) == nil && k != "" && !strings.HasPrefix(k, "/") && !strings.Contains(k, "..") {
-				return k
-			}
-		}
-	}
 	if it == nil {
 		return ""
 	}
@@ -439,7 +483,7 @@ func (s *applySvc) doCreate() (json.RawMessage, error) {
 	} else {
 		tags = nt
 	}
-	if err := s.insertItem(it); err != nil {
+	if err := s.insertItem(it, s.wsSeq); err != nil {
 		return nil, mapDBErr(err)
 	}
 	if err := s.replaceTags(it, tags); err != nil {
@@ -547,8 +591,23 @@ func (s *applySvc) doUpdate() (json.RawMessage, error) {
 			tags = nt
 		}
 	}
-	if err := s.updateItem(&it); err != nil {
+	// A PATCH straight to done on a recurring task spawns the next
+	// occurrence exactly like /complete does (idempotent via the marker).
+	var spawn *Item
+	if it.Type == "task" && nowDone && !prevDone {
+		var occKey string
+		spawn, occKey = s.prepareSpawn(&it)
+		if spawn != nil {
+			setDataString(it.Data, spawnMarkerKey, occKey)
+		}
+	}
+	if err := s.updateItem(&it, s.wsSeq); err != nil {
 		return nil, mapDBErr(err)
+	}
+	if spawn != nil {
+		if err := s.insertSpawn(spawn); err != nil {
+			return nil, err
+		}
 	}
 	if tagsPresent {
 		if err := s.replaceTags(&it, tags); err != nil {
@@ -593,7 +652,7 @@ func (s *applySvc) doDelete() (json.RawMessage, error) {
 	it := *cur
 	it.DeletedAt = &s.now
 	it.Version = cur.Version + 1
-	if err := s.updateItem(&it); err != nil {
+	if err := s.updateItem(&it, s.wsSeq); err != nil {
 		return nil, err
 	}
 	fresh, err := s.fetch(it.ID)
@@ -611,7 +670,7 @@ func (s *applySvc) doRestore() (json.RawMessage, error) {
 	if err != nil {
 		return nil, err
 	}
-	if err := s.checkBase(cur, false); err != nil {
+	if err := s.checkBase(cur, true); err != nil {
 		return nil, err
 	}
 	if cur.DeletedAt == nil {
@@ -623,7 +682,17 @@ func (s *applySvc) doRestore() (json.RawMessage, error) {
 	it := *cur
 	it.DeletedAt = nil
 	it.Version = cur.Version + 1
-	if err := s.updateItem(&it); err != nil {
+	// Restore re-validates like update: resurrecting an item whose
+	// project/parent was trashed in the meantime is a clean 422, never a
+	// raw trigger 500 or a silently dangling reference. Restore the
+	// referenced item first, then retry.
+	if fields := s.validateItem(&it); len(fields) > 0 {
+		return nil, httpx.Validation("invalid item", fields)
+	}
+	if fields := s.validateReferences(&it); len(fields) > 0 {
+		return nil, httpx.Validation("invalid item", fields)
+	}
+	if err := s.updateItem(&it, s.wsSeq); err != nil {
 		return nil, mapDBErr(err)
 	}
 	fresh, err := s.fetch(it.ID)
@@ -650,30 +719,29 @@ func (s *applySvc) doComplete() (json.RawMessage, error) {
 	if cur.DeletedAt != nil {
 		return nil, httpx.NotFound("item not found")
 	}
-	if err := s.checkBase(cur, false); err != nil {
+	if err := s.checkBase(cur, true); err != nil {
 		return nil, err
 	}
 	if cur.Status == "done" && cur.CompletedAt != nil {
 		return cur.JSON(), nil
 	}
+	// Recurring: spawn the next occurrence exactly once per anchor. The
+	// marker is persisted on the source in this same transaction, so a
+	// later reopen+complete (or PATCH-to-done) cannot spawn a duplicate.
+	nxt, occKey := s.prepareSpawn(cur)
 	it := *cur
+	it.Data = cloneData(cur.Data)
+	if nxt != nil {
+		setDataString(it.Data, spawnMarkerKey, occKey)
+	}
 	it.Status = "done"
 	it.CompletedAt = &s.now
 	it.Version = cur.Version + 1
-	if err := s.updateItem(&it); err != nil {
+	if err := s.updateItem(&it, s.wsSeq); err != nil {
 		return nil, err
 	}
-	// Recurring: create the next occurrence exactly once (status guard above).
-	if nxt := NextOccurrence(cur, s.wsTZ); nxt != nil {
-		nxt.CreatedAt = s.now
-		nxt.UpdatedAt = s.now
-		if err := s.insertItem(nxt); err != nil {
-			return nil, mapDBErr(err)
-		}
-		if err := s.replaceTags(nxt, nxt.Tags); err != nil {
-			return nil, err
-		}
-		if err := s.activity("create", nxt); err != nil {
+	if nxt != nil {
+		if err := s.insertSpawn(nxt); err != nil {
 			return nil, err
 		}
 	}
@@ -698,7 +766,7 @@ func (s *applySvc) doReopen() (json.RawMessage, error) {
 	if cur.DeletedAt != nil {
 		return nil, httpx.NotFound("item not found")
 	}
-	if err := s.checkBase(cur, false); err != nil {
+	if err := s.checkBase(cur, true); err != nil {
 		return nil, err
 	}
 	if cur.Status != "done" {
@@ -708,7 +776,7 @@ func (s *applySvc) doReopen() (json.RawMessage, error) {
 	it.Status = registry.Types["task"].Default
 	it.CompletedAt = nil
 	it.Version = cur.Version + 1
-	if err := s.updateItem(&it); err != nil {
+	if err := s.updateItem(&it, s.wsSeq); err != nil {
 		return nil, err
 	}
 	fresh, err := s.fetch(it.ID)
@@ -726,7 +794,7 @@ func (s *applySvc) doPurge() (json.RawMessage, error) {
 	if err != nil {
 		return nil, err
 	}
-	if err := s.checkBase(cur, false); err != nil {
+	if err := s.checkBase(cur, true); err != nil {
 		return nil, err
 	}
 	if cur.DeletedAt == nil {
@@ -734,19 +802,51 @@ func (s *applySvc) doPurge() (json.RawMessage, error) {
 	}
 	ctx := s.ctx
 	// Nullify references with a versioned change so sync clients see them.
+	// Each referrer (and the tombstone below) gets its own change_seq:
+	// sharing one seq would let a paged sync client skip rows at the
+	// page boundary.
 	for _, col := range []string{"project_id", "parent_id"} {
-		if _, err := s.tx.Exec(ctx, fmt.Sprintf(
-			`UPDATE items SET %s=NULL, version=version+1, change_seq=$3, updated_at=$4 WHERE workspace_id=$1 AND %s=$2`,
-			col, col), s.wsID, cur.ID, s.wsSeq, s.now); err != nil {
+		rows, err := s.tx.Query(ctx, fmt.Sprintf(
+			`SELECT id::text FROM items WHERE workspace_id=$1 AND %s=$2 ORDER BY id`, col),
+			s.wsID, cur.ID)
+		if err != nil {
 			return nil, err
 		}
+		var referrerIDs []string
+		for rows.Next() {
+			var rid string
+			if err := rows.Scan(&rid); err != nil {
+				rows.Close()
+				return nil, err
+			}
+			referrerIDs = append(referrerIDs, rid)
+		}
+		rows.Close()
+		if err := rows.Err(); err != nil {
+			return nil, err
+		}
+		for _, rid := range referrerIDs {
+			seq, err := s.allocSeq()
+			if err != nil {
+				return nil, err
+			}
+			if _, err := s.tx.Exec(ctx, fmt.Sprintf(
+				`UPDATE items SET %s=NULL, version=version+1, change_seq=$3, updated_at=$4 WHERE workspace_id=$1 AND id=$2`,
+				col), s.wsID, rid, seq, s.now); err != nil {
+				return nil, err
+			}
+		}
+	}
+	tombSeq, err := s.allocSeq()
+	if err != nil {
+		return nil, err
 	}
 	objKey := ""
 	if cur.Type == "document" {
 		objKey = DocumentKeyFromItem(cur)
 	}
 	payload, _ := json.Marshal(map[string]any{
-		"itemId": cur.ID, "type": cur.Type, "changeSeq": s.wsSeq, "objectKey": objKey,
+		"itemId": cur.ID, "type": cur.Type, "changeSeq": tombSeq, "objectKey": objKey,
 	})
 	if _, err := s.tx.Exec(ctx,
 		`INSERT INTO outbox (workspace_id, kind, payload, state) VALUES ($1,'item_purged',$2,'pending')`,
@@ -755,7 +855,7 @@ func (s *applySvc) doPurge() (json.RawMessage, error) {
 	}
 	if cur.Type == "document" && objKey != "" {
 		blobPayload, _ := json.Marshal(map[string]any{
-			"itemId": cur.ID, "workspaceId": s.wsID, "objectKey": objKey, "key": objKey, "changeSeq": s.wsSeq,
+			"itemId": cur.ID, "workspaceId": s.wsID, "objectKey": objKey, "key": objKey, "changeSeq": tombSeq,
 		})
 		if _, err := s.tx.Exec(ctx,
 			`INSERT INTO outbox (workspace_id, kind, payload, state) VALUES ($1,'blob_delete',$2,'pending')`,
@@ -765,6 +865,19 @@ func (s *applySvc) doPurge() (json.RawMessage, error) {
 	}
 	if _, err := s.tx.Exec(ctx, `DELETE FROM items WHERE workspace_id=$1 AND id=$2`, s.wsID, cur.ID); err != nil {
 		return nil, mapDBErr(err)
+	}
+	// Purge must erase content: scrub every mutation receipt captured for
+	// this item (create/update/delete results embed title/body/data), so
+	// neither a later replay nor a backup-bound copy resurrects it. The
+	// receipts themselves stay (idempotent replay returns the scrubbed,
+	// content-free result). Revisions/links/tags already cascade with
+	// the item row above.
+	if _, err := s.tx.Exec(ctx, `
+		UPDATE mutation_receipts
+		   SET result = result || '{"title":"","body":"","data":{},"purged":true}'::jsonb
+		 WHERE workspace_id=$1 AND result->>'id'=$2`,
+		s.wsID, cur.ID); err != nil {
+		return nil, err
 	}
 	if err := s.activity("purge", cur); err != nil {
 		return nil, err
@@ -786,7 +899,7 @@ func (s *applySvc) doConvert() (json.RawMessage, error) {
 	if err != nil {
 		return nil, err
 	}
-	if err := s.checkBase(cur, false); err != nil {
+	if err := s.checkBase(cur, true); err != nil {
 		return nil, err
 	}
 	targetDef, ok := registry.ByType(s.m.TargetType)
@@ -826,7 +939,7 @@ func (s *applySvc) doConvert() (json.RawMessage, error) {
 	if fields := s.validateReferences(&it); len(fields) > 0 {
 		return nil, httpx.Validation("invalid item", fields)
 	}
-	if err := s.updateItem(&it); err != nil {
+	if err := s.updateItem(&it, s.wsSeq); err != nil {
 		return nil, mapDBErr(err)
 	}
 	fresh, err := s.fetch(it.ID)
@@ -840,6 +953,87 @@ func (s *applySvc) doConvert() (json.RawMessage, error) {
 		return nil, err
 	}
 	return fresh.JSON(), nil
+}
+
+// spawnMarkerKey records, on the completed source task, which next
+// occurrence was already spawned from it. Completion of a recurring task
+// (via /complete or a PATCH to done) spawns exactly that occurrence once;
+// reopening and completing again must not spawn a duplicate.
+const spawnMarkerKey = "recurrenceSpawnedFor"
+
+func occurrenceKey(it *Item) string {
+	switch {
+	case it.DueDate != nil && *it.DueDate != "":
+		return "due:" + *it.DueDate
+	case it.StartDate != nil && *it.StartDate != "":
+		return "startDate:" + *it.StartDate
+	case it.StartAt != nil:
+		return "startAt:" + it.StartAt.UTC().Format(time.RFC3339)
+	default:
+		return ""
+	}
+}
+
+func spawnedFor(it *Item) string {
+	if it == nil || it.Data == nil {
+		return ""
+	}
+	raw, ok := it.Data[spawnMarkerKey]
+	if !ok {
+		return ""
+	}
+	var s string
+	if json.Unmarshal(raw, &s) != nil {
+		return ""
+	}
+	return s
+}
+
+// prepareSpawn computes the next occurrence to spawn from src, or nil when
+// the rule does not produce one or this occurrence was already spawned.
+// Dangling references (trashed/invalid project or parent) are dropped on
+// the spawn instead of failing the completion. The caller persists
+// occKey on the source via setDataString(src.Data, spawnMarkerKey, occKey)
+// in the same transaction as the source update.
+func (s *applySvc) prepareSpawn(src *Item) (*Item, string) {
+	nxt := NextOccurrence(src, s.wsTZ)
+	if nxt == nil {
+		return nil, ""
+	}
+	key := occurrenceKey(nxt)
+	if key == "" || spawnedFor(src) == key {
+		return nil, ""
+	}
+	delete(nxt.Data, spawnMarkerKey)
+	if fields := s.validateReferences(nxt); len(fields) > 0 {
+		if _, bad := fields["projectId"]; bad {
+			nxt.ProjectID = nil
+		}
+		if _, bad := fields["parentId"]; bad {
+			nxt.ParentID = nil
+		}
+	}
+	if fields := s.validateItem(nxt); len(fields) > 0 {
+		return nil, ""
+	}
+	return nxt, key
+}
+
+// insertSpawn writes the next occurrence with its own change_seq.
+func (s *applySvc) insertSpawn(nxt *Item) error {
+	seq, err := s.allocSeq()
+	if err != nil {
+		return err
+	}
+	nxt.CreatedAt = s.now
+	nxt.UpdatedAt = s.now
+	if err := s.insertItem(nxt, seq); err != nil {
+		return mapDBErr(err)
+	}
+	if err := s.replaceTags(nxt, nxt.Tags); err != nil {
+		return err
+	}
+	return s.activity("create", nxt)
 }
 
 func setDataString(data map[string]json.RawMessage, key, val string) {

@@ -36,16 +36,18 @@ Types and collections: `task/tasks`, `note/notes`, `project/projects`, `inbox/in
 
 ### Database roles and RLS
 
-`akashi_owner` owns tables and runs migrations. `akashi_app` is the runtime role: not an owner, no `BYPASSRLS`, no DDL. RLS is forced on every workspace table. Each request runs in a transaction that does `set_config('app.user_id', …, true)`; policies allow rows only for workspaces where that user is a member.
+`akashi_owner` owns tables and runs migrations. `akashi_app` is the runtime role: not an owner, no `BYPASSRLS`, no DDL. RLS is forced on every workspace table. Each request runs in a transaction that sets `app.user_id`, `app.subject` and `app.issuer` (transaction-local); policies allow rows only for workspaces where that user is a member. Workspace `UPDATE` is owner-only and membership insert requires the workspace owner (`app_is_owner`); member writers allocate `change_seq` through the SECURITY DEFINER `app_bump_change_seq(workspace)` function, which re-checks membership and takes the workspace row lock. The outbox worker runs user-less (`app.worker='1'` with no `app.user_id` bound) and only deletes blobs under the row workspace's deterministic document key.
 
 ## Writes
 
 All writes, REST or offline replay, go through one function: `Apply(ctx, workspace, Mutation)` in one transaction:
 
-1. Return the stored result if `(workspace, mutationId)` has a receipt; same id with a different request hash is `409 mutation_reused`.
-2. `UPDATE workspaces SET change_seq = change_seq + 1 … RETURNING` (serializes writers per workspace, so the sync cursor has no gaps).
-3. Check `baseVersion`; mismatch is `409 version_conflict` with the current item.
-4. Validate, write the item, tags, revision, activity and receipt.
+1. Return the stored result if `(workspace, mutationId)` has a receipt; same id with a different request hash is `409 mutation_reused`. The receipt is re-checked after the workspace lock is taken, so concurrent duplicates replay instead of failing.
+2. Allocate `change_seq` via `app_bump_change_seq` (serializes writers per workspace). Every additional row changed by the mutation (recurrence spawn, purge referrers, purge tombstone) allocates its own distinct seq, so the `change_seq > since` sync cursor can never skip a row at a page boundary.
+3. Check `baseVersion`; mismatch is `409 version_conflict` with the current item. `baseVersion` is required for update/delete/restore/purge/complete/reopen/convert (REST and sync alike).
+4. Validate (including references — restore included), write the item, tags, revision, activity and receipt. The newest 100 revisions per item are kept. Purge also scrubs content (`title`/`body`/`data`) from every mutation receipt for the purged item.
+
+Link create/delete take the same workspace lock + seq bump (cycle checks are race-free); links and habit logs are not part of the sync-changes stream (they have dedicated endpoints). Recurrence spawn is idempotent by construction: the completed source records `data.recurrenceSpawnedFor`, PATCH-to-`done` spawns through the same path as `/complete`, and a spawn never copies a dangling project/parent reference.
 
 `Mutation = {mutationId, op: create|update|delete|restore|complete|reopen, type, id (client uuid), baseVersion, patch}`.
 
@@ -67,8 +69,8 @@ Errors: `{error:{code,message,requestId,fields?}}` with 401, 403, 404, 409, 413,
 | `POST …/{collection}/{id}/restore`, `…/purge` | purge only from trash |
 | `POST …/tasks/{id}/complete`, `…/reopen` | recurring task creates the next occurrence once |
 | `POST …/inbox/{id}/convert` | `{type}`; idempotent |
-| `GET …/notes/{id}/revisions`, `POST …/revisions/{rev}/restore` | restore makes a new revision |
-| `GET, POST …/links`, `DELETE …/links/{id}`, `GET …/items/{id}/links` | outgoing and backlinks |
+| `GET …/notes/{id}/revisions`, `POST …/revisions/{rev}/restore` | restore makes a new revision; list paginated (`limit`/`cursor`), newest 100 kept |
+| `GET, POST …/links`, `DELETE …/links/{id}`, `GET …/items/{id}/links` | outgoing and backlinks; writes serialized per workspace; lists paginated |
 | `GET …/tags` | |
 | `GET …/graph?root&depth&type&relation` | at most 200 nodes, 500 edges, depth 3: `{nodes,edges,truncated}` |
 | `GET …/search?q&type&tag&cursor` | `{results:[{item,excerpt,rank}],nextCursor}` |
@@ -82,7 +84,7 @@ Errors: `{error:{code,message,requestId,fields?}}` with 401, 403, 404, 409, 413,
 
 ## Auth
 
-Sign-up is disabled in GoTrue. `AKASHI_OWNER_EMAIL` is the only account the API provisions; a script creates it through the GoTrue admin API. The API verifies signature (JWKS, asymmetric), `iss`, `aud`, `exp`, `sub`. The browser uses the official `@supabase/auth-js` client; tokens live in browser storage, so CSRF does not apply and XSS controls (CSP, no raw HTML) carry the risk.
+Sign-up is disabled in GoTrue. `AKASHI_OWNER_EMAIL` is the only account the API provisions; a script creates it through the GoTrue admin API. The API verifies signature (JWKS, asymmetric), `iss`, `aud`, `exp`, `sub`, and rejects tokens whose `role` claim is present and not `authenticated`, `is_anonymous=true`, or an explicitly unverified `email_verified`. JWKS responses are cached for their `Cache-Control: max-age` (capped at 1h); on expiry the key set is refreshed even for known `kid`s and rotated-out keys stop verifying. Production config fails fast: https issuer/JWKS/public URLs, DB `sslmode=require|verify-full`, no local auth proxy, non-wildcard CORS origins. The browser uses the official `@supabase/auth-js` client; tokens live in browser storage, so CSRF does not apply and XSS controls (CSP, no raw HTML) carry the risk. `/auth/v1/token` through the local proxy is login-rate-limited (burst 5, refill 5/min/IP); GoTrue-side `GOTRUE_RATE_LIMIT_*` values are pinned in compose.
 
 ## Frontend
 

@@ -187,6 +187,11 @@ func (s *Server) handleCalendar(w http.ResponseWriter, r *http.Request) {
 	}
 	entries := []calendarEntry{}
 	for _, it := range items {
+		// Bound total expansion work/response size: per-item RRULE
+		// expansion is already capped, this caps the aggregate.
+		if len(entries) >= 10000 {
+			break
+		}
 		if it.Type == "event" {
 			entries = append(entries, calendarEventEntries(it, ws.Timezone, fromS, toS)...)
 		} else {

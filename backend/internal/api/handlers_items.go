@@ -75,7 +75,7 @@ func (s *Server) handleCreateItem(w http.ResponseWriter, r *http.Request) {
 		ID:         itemID,
 		Patch:      patchB,
 	}
-	result, replayed, err := store.Apply(r.Context(), s.pool, userID(r), subject(r), wsID, mut)
+	result, replayed, err := store.Apply(r.Context(), s.pool, userID(r), subject(r), s.cfg.AuthIssuer, wsID, mut)
 	if err != nil {
 		s.writeHandlerError(w, r, err)
 		return
@@ -138,7 +138,7 @@ func (s *Server) handlePatchItem(w http.ResponseWriter, r *http.Request) {
 		BaseVersion: version,
 		Patch:       patchB,
 	}
-	result, replayed, err := store.Apply(r.Context(), s.pool, userID(r), subject(r), wsID, mut)
+	result, replayed, err := store.Apply(r.Context(), s.pool, userID(r), subject(r), s.cfg.AuthIssuer, wsID, mut)
 	if err != nil {
 		s.writeHandlerError(w, r, err)
 		return
@@ -180,7 +180,7 @@ func (s *Server) handleDeleteItem(w http.ResponseWriter, r *http.Request) {
 		ID:          id,
 		BaseVersion: version,
 	}
-	result, replayed, err := store.Apply(r.Context(), s.pool, userID(r), subject(r), wsID, mut)
+	result, replayed, err := store.Apply(r.Context(), s.pool, userID(r), subject(r), s.cfg.AuthIssuer, wsID, mut)
 	if err != nil {
 		s.writeHandlerError(w, r, err)
 		return
@@ -240,7 +240,7 @@ func (s *Server) itemSimpleOp(w http.ResponseWriter, r *http.Request, op string)
 		ID:          id,
 		BaseVersion: extractVersion(r, m),
 	}
-	result, replayed, err := store.Apply(r.Context(), s.pool, userID(r), subject(r), wsID, mut)
+	result, replayed, err := store.Apply(r.Context(), s.pool, userID(r), subject(r), s.cfg.AuthIssuer, wsID, mut)
 	if err != nil {
 		s.writeHandlerError(w, r, err)
 		return
@@ -287,7 +287,7 @@ func (s *Server) handleConvert(w http.ResponseWriter, r *http.Request) {
 		TargetType:  target,
 		BaseVersion: extractVersion(r, m),
 	}
-	result, replayed, err := store.Apply(r.Context(), s.pool, userID(r), subject(r), wsID, mut)
+	result, replayed, err := store.Apply(r.Context(), s.pool, userID(r), subject(r), s.cfg.AuthIssuer, wsID, mut)
 	if err != nil {
 		s.writeHandlerError(w, r, err)
 		return

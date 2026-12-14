@@ -139,7 +139,9 @@ func (c *Config) Validate() error {
 	if c.DatabaseURL == "" {
 		errs = append(errs, errors.New("DATABASE_URL is required"))
 	} else if u, err := url.Parse(c.DatabaseURL); err != nil {
-		errs = append(errs, fmt.Errorf("DATABASE_URL invalid: %w", err))
+		// Never wrap the parse error: *url.Error formats the full URL,
+		// which contains the database password, into startup logs.
+		errs = append(errs, errors.New("DATABASE_URL invalid"))
 	} else if u.User != nil {
 		user := u.User.Username()
 		if user == "akashi_owner" || user == "postgres" {
@@ -166,6 +168,9 @@ func (c *Config) Validate() error {
 	if c.LocalAuthProxy && c.GotrueURL == "" {
 		errs = append(errs, errors.New("GOTRUE_INTERNAL_URL is required when LOCAL_AUTH_PROXY=true"))
 	}
+	if c.IsProduction() {
+		errs = append(errs, c.validateProduction()...)
+	}
 	if c.StaticDir != "" {
 		info, err := os.Stat(c.StaticDir)
 		if err != nil {
@@ -180,6 +185,43 @@ func (c *Config) Validate() error {
 		errs = append(errs, fmt.Errorf("PUBLIC_APP_URL invalid: %q", c.PublicAppURL))
 	}
 	return errors.Join(errs...)
+}
+
+// validateProduction fails fast on transport/config combinations that
+// would silently downgrade production security (plain-HTTP auth
+// endpoints whose JWKS could be forged by a network attacker, a plaintext
+// database connection, the dev-only auth proxy, or a wildcard CORS policy).
+func (c *Config) validateProduction() []error {
+	var errs []error
+	requireHTTPS := func(name, raw string) {
+		u, err := url.Parse(raw)
+		if err != nil || u.Scheme != "https" || u.Host == "" {
+			errs = append(errs, fmt.Errorf("%s must be an https URL in production", name))
+		}
+	}
+	requireHTTPS("AUTH_ISSUER", c.AuthIssuer)
+	requireHTTPS("AUTH_JWKS_URL", c.AuthJWKSURL)
+	requireHTTPS("PUBLIC_APP_URL", c.PublicAppURL)
+	if c.LocalAuthProxy {
+		errs = append(errs, errors.New("LOCAL_AUTH_PROXY must be false in production"))
+	}
+	if u, err := url.Parse(c.DatabaseURL); err == nil {
+		switch sslmode := u.Query().Get("sslmode"); sslmode {
+		case "require", "verify-full":
+		default:
+			errs = append(errs, errors.New("DATABASE_URL must set sslmode=require or verify-full in production"))
+		}
+	}
+	if len(c.AllowedOrigins) == 0 {
+		errs = append(errs, errors.New("ALLOWED_ORIGINS must not be empty in production"))
+	}
+	for _, o := range c.AllowedOrigins {
+		if o == "*" || o == "" {
+			errs = append(errs, errors.New("ALLOWED_ORIGINS must not contain * in production"))
+			break
+		}
+	}
+	return errs
 }
 
 func (c *Config) IsProduction() bool { return c.Env == "production" }

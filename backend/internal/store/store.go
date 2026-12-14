@@ -15,7 +15,9 @@ import (
 func NewPool(ctx context.Context, databaseURL string, maxConns int32) (*pgxpool.Pool, error) {
 	cfg, err := pgxpool.ParseConfig(databaseURL)
 	if err != nil {
-		return nil, err
+		// Do not propagate: connection-string parse errors can embed the
+		// URL (and its password) in startup logs.
+		return nil, fmt.Errorf("invalid database configuration")
 	}
 	if maxConns > 0 {
 		cfg.MaxConns = maxConns
@@ -35,12 +37,14 @@ func NewPool(ctx context.Context, databaseURL string, maxConns int32) (*pgxpool.
 func NewUUID() string { return logging.NewRequestID() }
 
 // BeginTx starts a transaction and binds the request identity for RLS.
-func BeginTx(ctx context.Context, pool *pgxpool.Pool, userID, subject string) (pgx.Tx, error) {
+// The issuer travels with the subject so users-table policies can tell
+// issuers apart when two providers reuse a subject string.
+func BeginTx(ctx context.Context, pool *pgxpool.Pool, userID, subject, issuer string) (pgx.Tx, error) {
 	tx, err := pool.BeginTx(ctx, pgx.TxOptions{AccessMode: pgx.ReadWrite})
 	if err != nil {
 		return nil, err
 	}
-	if _, err := tx.Exec(ctx, `SELECT set_config('app.user_id', $1, true), set_config('app.subject', $2, true)`, userID, subject); err != nil {
+	if _, err := tx.Exec(ctx, `SELECT set_config('app.user_id', $1, true), set_config('app.subject', $2, true), set_config('app.issuer', $3, true)`, userID, subject, issuer); err != nil {
 		tx.Rollback(ctx)
 		return nil, err
 	}
@@ -229,7 +233,7 @@ type User struct {
 // new workspace because owner_id equals that id.
 func EnsureUser(ctx context.Context, pool *pgxpool.Pool, issuer, subject, email, ownerEmail string) (*User, bool, error) {
 	email = lowerTrim(email)
-	tx, err := BeginTx(ctx, pool, NewUUID(), subject)
+	tx, err := BeginTx(ctx, pool, NewUUID(), subject, issuer)
 	if err != nil {
 		return nil, false, err
 	}
@@ -262,8 +266,24 @@ func EnsureUser(ctx context.Context, pool *pgxpool.Pool, issuer, subject, email,
 		return nil, false, err
 	}
 	u = User{ID: newID, Issuer: issuer, Subject: subject, Email: email}
-	if _, err := tx.Exec(ctx, `INSERT INTO users (id, issuer, subject, email) VALUES ($1,$2,$3,$4)`, u.ID, issuer, subject, email); err != nil {
+	// ON CONFLICT DO NOTHING makes concurrent first logins for the same
+	// subject converge on one row instead of failing the loser with a
+	// unique-violation 500 (the earlier select raced the insert).
+	tag, err := tx.Exec(ctx, `INSERT INTO users (id, issuer, subject, email) VALUES ($1,$2,$3,$4) ON CONFLICT (issuer, subject) DO NOTHING`, u.ID, issuer, subject, email)
+	if err != nil {
 		return nil, false, err
+	}
+	if tag.RowsAffected() == 0 {
+		// A concurrent login provisioned this subject first; adopt its row.
+		var existing User
+		if err := tx.QueryRow(ctx, `SELECT id::text, issuer, subject, email FROM users WHERE issuer=$1 AND subject=$2`, issuer, subject).
+			Scan(&existing.ID, &existing.Issuer, &existing.Subject, &existing.Email); err != nil {
+			return nil, false, err
+		}
+		if err := tx.Commit(ctx); err != nil {
+			return nil, false, err
+		}
+		return &existing, false, nil
 	}
 	wsID := NewUUID()
 	if _, err := tx.Exec(ctx, `INSERT INTO workspaces (id, owner_id, name, kind) VALUES ($1,$2,'Personal','personal')`, wsID, u.ID); err != nil {

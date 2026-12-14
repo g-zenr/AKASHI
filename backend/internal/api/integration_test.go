@@ -436,13 +436,20 @@ func b64seg(s string) []byte {
 }
 
 func parsePrivateJWK(raw string) (*rsa.PrivateKey, string, error) {
-	var arr []map[string]string
+	// Fields are decoded loosely: setup-minted JWKs carry non-string
+	// members (e.g. key_ops arrays) that a map[string]string rejects.
+	var arr []map[string]json.RawMessage
 	if err := json.Unmarshal([]byte(raw), &arr); err != nil || len(arr) == 0 {
 		return nil, "", fmt.Errorf("bad jwk set")
 	}
+	strField := func(m map[string]json.RawMessage, k string) string {
+		var s string
+		_ = json.Unmarshal(m[k], &s)
+		return s
+	}
 	j := arr[0]
-	bi := func(k string) *big.Int { return new(big.Int).SetBytes(b64seg(j[k])) }
-	eBytes := b64seg(j["e"])
+	bi := func(k string) *big.Int { return new(big.Int).SetBytes(b64seg(strField(j, k))) }
+	eBytes := b64seg(strField(j, "e"))
 	e := 0
 	for _, b := range eBytes {
 		e = e<<8 | int(b)
@@ -453,7 +460,7 @@ func parsePrivateJWK(raw string) (*rsa.PrivateKey, string, error) {
 		Primes:    []*big.Int{bi("p"), bi("q")},
 	}
 	priv.Precompute()
-	return priv, j["kid"], nil
+	return priv, strField(j, "kid"), nil
 }
 
 // signReal mints a token with GoTrue's real private key (claim-level tests).

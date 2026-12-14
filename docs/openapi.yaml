@@ -527,33 +527,36 @@ paths:
       - { name: collection, in: path, required: true, schema: { type: string } }
       - $ref: '#/components/parameters/ItemId'
     post:
-      summary: Restore from trash (409 not_in_trash when active; optional version)
+      summary: Restore from trash (version required; 409 not_in_trash when active; 422 when the item's project/parent is trashed or invalid — restore that item first)
       parameters: [{ $ref: '#/components/parameters/IdempotencyKey' }]
       requestBody:
-        required: false
+        required: true
         content:
           application/json:
             schema:
               type: object
-              properties: { version: { type: integer } }
+              required: [version]
+              properties: { version: { type: integer, description: Current item version (optimistic concurrency; missing is 422). } }
       responses:
         '200': { description: Restored, content: { application/json: { schema: { $ref: '#/components/schemas/Item' } } } }
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/BadRequest' }
   /api/v1/workspaces/{ws}/{collection}/{id}/purge:
     parameters:
       - $ref: '#/components/parameters/WorkspaceId'
       - { name: collection, in: path, required: true, schema: { type: string } }
       - $ref: '#/components/parameters/ItemId'
     post:
-      summary: Permanently delete (trash only, else 409 not_in_trash; emits outbox item_purged tombstone for sync)
+      summary: Permanently delete (version required; trash only, else 409 not_in_trash; emits outbox item_purged tombstone for sync; content is scrubbed from mutation receipts so replays cannot resurrect it)
       parameters: [{ $ref: '#/components/parameters/IdempotencyKey' }]
       requestBody:
-        required: false
+        required: true
         content:
           application/json:
             schema:
               type: object
+              required: [version]
               properties: { version: { type: integer } }
       responses:
         '200':
@@ -570,48 +573,13 @@ paths:
                   deletedAt: { oneOf: [{ type: string, format: date-time }, { type: 'null' }] }
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/BadRequest' }
   /api/v1/workspaces/{ws}/tasks/{id}/complete:
     parameters:
       - $ref: '#/components/parameters/WorkspaceId'
       - $ref: '#/components/parameters/ItemId'
     post:
-      summary: Complete task (idempotent; recurring tasks spawn the next occurrence exactly once)
-      parameters: [{ $ref: '#/components/parameters/IdempotencyKey' }]
-      requestBody:
-        required: false
-        content:
-          application/json:
-            schema:
-              type: object
-              properties: { version: { type: integer, description: Optional optimistic-concurrency guard. } }
-      responses:
-        '200': { description: Completed task, content: { application/json: { schema: { $ref: '#/components/schemas/Item' } } } }
-        '404': { $ref: '#/components/responses/NotFound' }
-        '409': { $ref: '#/components/responses/Conflict' }
-  /api/v1/workspaces/{ws}/tasks/{id}/reopen:
-    parameters:
-      - $ref: '#/components/parameters/WorkspaceId'
-      - $ref: '#/components/parameters/ItemId'
-    post:
-      summary: Reopen completed task (409 not_completed when not done)
-      parameters: [{ $ref: '#/components/parameters/IdempotencyKey' }]
-      requestBody:
-        required: false
-        content:
-          application/json:
-            schema:
-              type: object
-              properties: { version: { type: integer } }
-      responses:
-        '200': { description: Reopened task, content: { application/json: { schema: { $ref: '#/components/schemas/Item' } } } }
-        '404': { $ref: '#/components/responses/NotFound' }
-        '409': { $ref: '#/components/responses/Conflict' }
-  /api/v1/workspaces/{ws}/inbox/{id}/convert:
-    parameters:
-      - $ref: '#/components/parameters/WorkspaceId'
-      - $ref: '#/components/parameters/ItemId'
-    post:
-      summary: Convert inbox item to another type (idempotent for same target; 409 already_converted for a different target)
+      summary: Complete task (version required; idempotent; recurring tasks spawn the next occurrence exactly once — also when a PATCH sets status done)
       parameters: [{ $ref: '#/components/parameters/IdempotencyKey' }]
       requestBody:
         required: true
@@ -619,7 +587,47 @@ paths:
           application/json:
             schema:
               type: object
-              required: [type]
+              required: [version]
+              properties: { version: { type: integer } }
+      responses:
+        '200': { description: Completed task, content: { application/json: { schema: { $ref: '#/components/schemas/Item' } } } }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/BadRequest' }
+  /api/v1/workspaces/{ws}/tasks/{id}/reopen:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+      - $ref: '#/components/parameters/ItemId'
+    post:
+      summary: Reopen completed task (version required; 409 not_completed when not done)
+      parameters: [{ $ref: '#/components/parameters/IdempotencyKey' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [version]
+              properties: { version: { type: integer } }
+      responses:
+        '200': { description: Reopened task, content: { application/json: { schema: { $ref: '#/components/schemas/Item' } } } }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/BadRequest' }
+  /api/v1/workspaces/{ws}/inbox/{id}/convert:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+      - $ref: '#/components/parameters/ItemId'
+    post:
+      summary: Convert inbox item to another type (version required; idempotent for same target; 409 already_converted for a different target)
+      parameters: [{ $ref: '#/components/parameters/IdempotencyKey' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [type, version]
               properties:
                 type: { $ref: '#/components/schemas/ItemType', description: Target type; inbox and document are rejected. }
                 version: { type: integer }
@@ -633,7 +641,10 @@ paths:
       - $ref: '#/components/parameters/WorkspaceId'
       - $ref: '#/components/parameters/ItemId'
     get:
-      summary: List note revisions (newest first)
+      summary: List note revisions (newest first; paginated, newest 100 kept per item)
+      parameters:
+        - $ref: '#/components/parameters/Limit'
+        - { name: cursor, in: query, required: false, schema: { type: string } }
       responses:
         '200':
           description: OK
@@ -642,6 +653,7 @@ paths:
               schema:
                 type: object
                 properties:
+                  nextCursor: { oneOf: [{ type: string }, { type: 'null' }] }
                   revisions:
                     type: array
                     items:
@@ -678,11 +690,13 @@ paths:
   /api/v1/workspaces/{ws}/links:
     parameters: [{ $ref: '#/components/parameters/WorkspaceId' }]
     get:
-      summary: List links (filters sourceId, targetId, relation)
+      summary: List links (filters sourceId, targetId, relation; paginated by created_at,id)
       parameters:
         - { name: sourceId, in: query, required: false, schema: { type: string, format: uuid } }
         - { name: targetId, in: query, required: false, schema: { type: string, format: uuid } }
         - { name: relation, in: query, required: false, schema: { type: string, enum: [related, references, depends_on, supersedes, attachment] } }
+        - $ref: '#/components/parameters/Limit'
+        - { name: cursor, in: query, required: false, schema: { type: string } }
       responses:
         '200':
           description: OK
@@ -692,6 +706,7 @@ paths:
                 type: object
                 properties:
                   links: { type: array, items: { $ref: '#/components/schemas/Link' } }
+                  nextCursor: { oneOf: [{ type: string }, { type: 'null' }] }
         '404': { $ref: '#/components/responses/NotFound' }
         '422': { $ref: '#/components/responses/BadRequest' }
     post:
@@ -727,7 +742,11 @@ paths:
       - $ref: '#/components/parameters/WorkspaceId'
       - $ref: '#/components/parameters/ItemId'
     get:
-      summary: Outgoing links and backlinks (incoming) for an item
+      summary: Outgoing links and backlinks (incoming) for an item (each direction paginated separately)
+      parameters:
+        - $ref: '#/components/parameters/Limit'
+        - { name: outgoingCursor, in: query, required: false, schema: { type: string } }
+        - { name: incomingCursor, in: query, required: false, schema: { type: string } }
       responses:
         '200':
           description: OK
@@ -738,11 +757,16 @@ paths:
                 properties:
                   outgoing: { type: array, items: { $ref: '#/components/schemas/Link' } }
                   incoming: { type: array, items: { $ref: '#/components/schemas/Link' } }
+                  outgoingNextCursor: { oneOf: [{ type: string }, { type: 'null' }] }
+                  incomingNextCursor: { oneOf: [{ type: string }, { type: 'null' }] }
         '404': { $ref: '#/components/responses/NotFound' }
   /api/v1/workspaces/{ws}/tags:
     parameters: [{ $ref: '#/components/parameters/WorkspaceId' }]
     get:
-      summary: List tags with item counts (sorted by normalized name)
+      summary: List tags with item counts (sorted by normalized name; paginated)
+      parameters:
+        - $ref: '#/components/parameters/Limit'
+        - { name: cursor, in: query, required: false, schema: { type: string } }
       responses:
         '200':
           description: OK
@@ -752,6 +776,7 @@ paths:
                 type: object
                 properties:
                   tags: { type: array, items: { $ref: '#/components/schemas/Tag' } }
+                  nextCursor: { oneOf: [{ type: string }, { type: 'null' }] }
         '404': { $ref: '#/components/responses/NotFound' }
   /api/v1/workspaces/{ws}/graph:
     parameters: [{ $ref: '#/components/parameters/WorkspaceId' }]
@@ -1085,7 +1110,7 @@ paths:
   /api/v1/workspaces/{ws}/exports:
     parameters: [{ $ref: '#/components/parameters/WorkspaceId' }]
     post:
-      summary: Export the workspace as a zip (manifest.json with sha256 checksums, items.json, links.json, habit_logs.json when present, notes/*.md, files/*)
+      summary: Export the workspace as a zip (manifest.json with sha256 checksums, items.json, links.json, habit_logs.json when present, notes/*.md, files/*; 422 export_too_large beyond 100000 items)
       requestBody:
         required: false
         content:
@@ -1175,7 +1200,7 @@ paths:
   /api/v1/workspaces/{ws}/sync/changes:
     parameters: [{ $ref: '#/components/parameters/WorkspaceId' }]
     get:
-      summary: Changes since a workspace change_seq cursor (includes soft-delete and purge tombstones)
+      summary: Changes since a workspace change_seq cursor (includes soft-delete and purge tombstones; every changed row carries a distinct changeSeq, so limit=1 paging cannot skip rows)
       parameters:
         - { name: since, in: query, required: false, description: Exclusive lower bound on changeSeq. Default 0., schema: { type: integer, format: int64, minimum: 0 } }
         - $ref: '#/components/parameters/Limit'

@@ -1,4 +1,4 @@
-import { readFileSync, writeFileSync, existsSync } from 'node:fs';
+import { readFileSync, writeFileSync, existsSync, chmodSync } from 'node:fs';
 
 export function parseEnv(text) {
   const map = new Map();
@@ -38,7 +38,11 @@ export function writeEnvFile(map, path = '.env') {
       lines.push(`${k}=${v}`);
     }
   }
-  writeFileSync(path, lines.join('\n') + '\n');
+  // .env holds DB passwords, the GoTrue signing key and the owner login
+  // password: owner-only from creation, and tightened on every rewrite
+  // (setup re-runs must not leave a previously loose file readable).
+  writeFileSync(path, lines.join('\n') + '\n', { mode: 0o600 });
+  try { chmodSync(path, 0o600); } catch { /* best effort (e.g. Windows) */ }
 }
 
 export function applyToProcess(map) {

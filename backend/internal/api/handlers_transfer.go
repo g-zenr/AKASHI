@@ -56,11 +56,27 @@ func sha256Hex(b []byte) string {
 	return hex.EncodeToString(s[:])
 }
 
+const maxExportItems = 100000
+
 func (s *Server) handleExport(w http.ResponseWriter, r *http.Request) {
 	wsID := r.PathValue("ws")
 	tx, _, err := s.workspaceTx(r, wsID)
 	if err != nil {
 		httpx.WriteError(w, r, err)
+		return
+	}
+	// The export is assembled in memory (items/links JSON); refuse
+	// workspaces beyond a generous personal-use bound instead of
+	// risking an OOM that takes the API down for everyone.
+	var itemCount int64
+	if err := tx.QueryRow(r.Context(), `SELECT COUNT(*) FROM items WHERE workspace_id=$1`, wsID).Scan(&itemCount); err != nil {
+		tx.Rollback(r.Context())
+		httpx.WriteError(w, r, err)
+		return
+	}
+	if itemCount > maxExportItems {
+		tx.Rollback(r.Context())
+		httpx.WriteError(w, r, importErr(422, "export_too_large", "workspace is too large to export in one archive"))
 		return
 	}
 	rows, err := tx.Query(r.Context(), `
@@ -752,7 +768,7 @@ func (s *Server) runImport(r *http.Request, wsID, zipFileHash, itemsHash string,
 				if it.DeletedAt != nil && !info.deleted {
 					patchB, _ := json.Marshal(map[string]any{})
 					mut := store.Mutation{MutationID: mutationFor("del", it, patchB), Op: "delete", Type: info.typ, ID: targetID, BaseVersion: &info.version, Patch: patchB}
-					if _, _, err := store.Apply(ctx, s.pool, userID(r), subject(r), wsID, mut); err == nil {
+					if _, _, err := store.Apply(ctx, s.pool, userID(r), subject(r), s.cfg.AuthIssuer, wsID, mut); err == nil {
 						info.deleted = true
 						info.version++
 					} else {
@@ -804,6 +820,11 @@ func (s *Server) runImport(r *http.Request, wsID, zipFileHash, itemsHash string,
 						errs = append(errs, fmt.Sprintf("item %s: could not read document file", it.ID))
 						continue
 					}
+					if copied > maxDocumentBytes {
+						blobCleanup()
+						errs = append(errs, fmt.Sprintf("item %s: document file too large", it.ID))
+						continue
+					}
 					shaHex := hex.EncodeToString(h.Sum(nil))
 					if want := dataStrVal(it.Data, "sha256"); want != "" && want != shaHex {
 						blobCleanup()
@@ -835,7 +856,7 @@ func (s *Server) runImport(r *http.Request, wsID, zipFileHash, itemsHash string,
 			}
 			patchB := buildImportPatch(it, wsID, targetID)
 			mut := store.Mutation{MutationID: mutationFor("create", it, patchB), Op: "create", Type: it.Type, ID: targetID, Patch: patchB}
-			result, _, aerr := store.Apply(ctx, s.pool, userID(r), subject(r), wsID, mut)
+			result, _, aerr := store.Apply(ctx, s.pool, userID(r), subject(r), s.cfg.AuthIssuer, wsID, mut)
 			if aerr != nil {
 				blobCleanup()
 				var ae *httpx.APIError
@@ -859,7 +880,7 @@ func (s *Server) runImport(r *http.Request, wsID, zipFileHash, itemsHash string,
 			if it.DeletedAt != nil {
 				delPatch, _ := json.Marshal(map[string]any{})
 				dmut := store.Mutation{MutationID: mutationFor("del", it, delPatch), Op: "delete", Type: it.Type, ID: targetID, BaseVersion: &ver, Patch: delPatch}
-				if _, _, derr := store.Apply(ctx, s.pool, userID(r), subject(r), wsID, dmut); derr == nil {
+				if _, _, derr := store.Apply(ctx, s.pool, userID(r), subject(r), s.cfg.AuthIssuer, wsID, dmut); derr == nil {
 					existing[targetID].deleted = true
 					existing[targetID].version++
 				} else {
@@ -999,6 +1020,9 @@ func (s *Server) importLinks(r *http.Request, wsID string, links []exportedLink,
 		return []string{"links: workspace unavailable"}
 	}
 	defer tx.Rollback(ctx)
+	if err := bumpWorkspaceSeq(ctx, tx, wsID); err != nil {
+		return []string{"links: workspace unavailable"}
+	}
 	seenIDs := map[string]bool{}
 	seenEdge := map[string]bool{}
 	rows, err := tx.Query(ctx, `SELECT id::text, source_id::text, target_id::text, relation FROM links WHERE workspace_id=$1`, wsID)

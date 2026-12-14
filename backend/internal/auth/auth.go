@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -18,8 +19,10 @@ import (
 
 type Claims struct {
 	jwt.RegisteredClaims
-	Email string `json:"email"`
-	Role  string `json:"role"`
+	Email         string `json:"email"`
+	Role          string `json:"role"`
+	IsAnonymous   *bool  `json:"is_anonymous"`
+	EmailVerified *bool  `json:"email_verified"`
 }
 
 // Verifier validates RS256/ES256/EdDSA tokens against a remote JWKS.
@@ -30,11 +33,18 @@ type Verifier struct {
 	client   *http.Client
 
 	mu          sync.Mutex
+	fetchMu     sync.Mutex
 	keys        map[string]any
 	fetchedAt   time.Time
 	lastFetch   time.Time
 	fetchCooldn time.Duration
+	// ttl bounds how long a fetched key set is trusted before a refresh
+	// is forced even for known kids. The JWKS Cache-Control max-age
+	// (capped at 1h) overrides the default when present.
+	ttl time.Duration
 }
+
+const maxJWKSTTL = time.Hour
 
 func NewVerifier(issuer, audience, jwksURL string) *Verifier {
 	return &Verifier{
@@ -44,6 +54,7 @@ func NewVerifier(issuer, audience, jwksURL string) *Verifier {
 		client:      &http.Client{Timeout: 5 * time.Second},
 		keys:        map[string]any{},
 		fetchCooldn: time.Minute,
+		ttl:         maxJWKSTTL,
 	}
 }
 
@@ -68,7 +79,22 @@ type jwksDoc struct {
 	Keys []jwk `json:"keys"`
 }
 
+func parseCacheMaxAge(h string) (time.Duration, bool) {
+	for _, part := range strings.Split(h, ",") {
+		part = strings.TrimSpace(part)
+		if strings.HasPrefix(part, "max-age=") {
+			n, err := strconv.Atoi(strings.Trim(strings.TrimSpace(part[len("max-age="):]), `"`))
+			if err == nil && n >= 0 {
+				return time.Duration(n) * time.Second, true
+			}
+		}
+	}
+	return 0, false
+}
+
 func (v *Verifier) refresh(ctx context.Context) error {
+	v.fetchMu.Lock()
+	defer v.fetchMu.Unlock()
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, v.jwksURL, nil)
 	if err != nil {
 		return err
@@ -105,9 +131,17 @@ func (v *Verifier) refresh(ctx context.Context) error {
 		return fmt.Errorf("JWKS contains no usable keys")
 	}
 	v.mu.Lock()
+	// A successful refresh replaces the key set wholesale: keys rotated
+	// out of the JWKS stop verifying once the cache is refreshed.
 	v.keys = keys
 	v.fetchedAt = time.Now()
 	v.lastFetch = time.Now()
+	if maxAge, ok := parseCacheMaxAge(resp.Header.Get("Cache-Control")); ok {
+		if maxAge > maxJWKSTTL {
+			maxAge = maxJWKSTTL
+		}
+		v.ttl = maxAge
+	}
 	v.mu.Unlock()
 	return nil
 }
@@ -181,6 +215,28 @@ func (v *Verifier) keyFor(kid string) (any, bool) {
 	return nil, false
 }
 
+// lookupKey returns the cached key for kid, refreshing first when the
+// cache is stale (TTL expired). A successful refresh replaces the whole
+// key set, so a kid rotated out of the JWKS is reported missing. When the
+// refresh itself fails, the cached key is served so a JWKS outage does
+// not immediately reject valid tokens.
+func (v *Verifier) lookupKey(ctx context.Context, kid string) (any, bool) {
+	v.mu.Lock()
+	key, ok := v.keys[kid]
+	fetchedAt, ttl := v.fetchedAt, v.ttl
+	v.mu.Unlock()
+	if !ok {
+		return nil, false
+	}
+	if ttl < 0 || time.Since(fetchedAt) < ttl {
+		return key, true
+	}
+	if err := v.refresh(ctx); err != nil {
+		return key, true
+	}
+	return v.keyFor(kid)
+}
+
 // Verify parses and validates the token. Unknown kids trigger one JWKS
 // refresh (rate-limited), which covers key rotation.
 func (v *Verifier) Verify(ctx context.Context, tokenString string) (*Claims, error) {
@@ -192,7 +248,7 @@ func (v *Verifier) Verify(ctx context.Context, tokenString string) (*Claims, err
 		}
 		kid, _ := tok.Header["kid"].(string)
 		if kid != "" {
-			if key, ok := v.keyFor(kid); ok {
+			if key, ok := v.lookupKey(ctx, kid); ok {
 				return key, nil
 			}
 			v.mu.Lock()
@@ -202,19 +258,25 @@ func (v *Verifier) Verify(ctx context.Context, tokenString string) (*Claims, err
 				if err := v.refresh(ctx); err != nil {
 					return nil, err
 				}
-				if key, ok := v.keyFor(kid); ok {
+				if key, ok := v.lookupKey(ctx, kid); ok {
 					return key, nil
 				}
 			}
 			return nil, fmt.Errorf("unknown kid")
 		}
 		v.mu.Lock()
-		defer v.mu.Unlock()
 		if len(v.keys) == 1 {
-			for _, key := range v.keys {
+			var soleKid string
+			for k := range v.keys {
+				soleKid = k
+			}
+			v.mu.Unlock()
+			if key, ok := v.lookupKey(ctx, soleKid); ok {
 				return key, nil
 			}
+			return nil, fmt.Errorf("missing kid")
 		}
+		v.mu.Unlock()
 		return nil, fmt.Errorf("missing kid and multiple keys available")
 	}
 	opts := []jwt.ParserOption{
@@ -234,6 +296,19 @@ func (v *Verifier) Verify(ctx context.Context, tokenString string) (*Claims, err
 	}
 	if claims.Subject == "" {
 		return nil, fmt.Errorf("missing subject")
+	}
+	// Second line of defense beyond aud: only end-user tokens count.
+	// A subject-bearing service_role/anon/anonymous token must never
+	// authenticate as a user, and provisioning must not trust an
+	// explicitly unverified email claim.
+	if claims.Role != "" && claims.Role != "authenticated" {
+		return nil, fmt.Errorf("unexpected token role")
+	}
+	if claims.IsAnonymous != nil && *claims.IsAnonymous {
+		return nil, fmt.Errorf("anonymous tokens are not accepted")
+	}
+	if claims.EmailVerified != nil && !*claims.EmailVerified {
+		return nil, fmt.Errorf("email is not verified")
 	}
 	return claims, nil
 }

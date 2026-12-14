@@ -113,11 +113,21 @@ func (s *Server) handleGraph(w http.ResponseWriter, r *http.Request) {
 		for d := 0; d < depth && len(frontier) > 0; d++ {
 			next := []string{}
 			for _, fid := range frontier {
+				if len(nodes) >= maxNodes {
+					truncated = true
+					break
+				}
+				// Cap the neighbor fetch at the remaining node budget
+				// (+1 to detect truncation) instead of materializing a
+				// hub item's entire adjacency list.
+				budget := maxNodes - len(nodes) + 1
 				rows, err := tx.Query(r.Context(), `
-					SELECT target_id::text FROM links WHERE workspace_id=$1 AND source_id=$2
-					UNION
-					SELECT source_id::text FROM links WHERE workspace_id=$1 AND target_id=$2`,
-					wsID, fid)
+					SELECT nid FROM (
+						SELECT target_id::text AS nid FROM links WHERE workspace_id=$1 AND source_id=$2
+						UNION
+						SELECT source_id::text AS nid FROM links WHERE workspace_id=$1 AND target_id=$2
+					) s LIMIT $3`,
+					wsID, fid, budget)
 				if err != nil {
 					httpx.WriteError(w, r, err)
 					return
@@ -136,6 +146,10 @@ func (s *Server) handleGraph(w http.ResponseWriter, r *http.Request) {
 				for _, nid := range neigh {
 					if _, seen := nodes[nid]; seen {
 						continue
+					}
+					if len(nodes) >= maxNodes {
+						truncated = true
+						break
 					}
 					nn, err := loadNode(nid)
 					if err != nil {
@@ -600,7 +614,7 @@ func (s *Server) handleSyncMutations(w http.ResponseWriter, r *http.Request) {
 			results = append(results, entry)
 			continue
 		}
-		res, replayed, err := store.Apply(r.Context(), s.pool, userID(r), subject(r), wsID, m)
+		res, replayed, err := store.Apply(r.Context(), s.pool, userID(r), subject(r), s.cfg.AuthIssuer, wsID, m)
 		if err != nil {
 			var apiErr *httpx.APIError
 			if errors.As(err, &apiErr) {

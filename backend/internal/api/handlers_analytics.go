@@ -1,7 +1,6 @@
 package api
 
 import (
-	"bytes"
 	"encoding/csv"
 	"encoding/json"
 	"fmt"
@@ -179,8 +178,11 @@ func (s *Server) handleAnalytics(w http.ResponseWriter, r *http.Request) {
 
 func learningMinutesInRange(tx pgx.Tx, r *http.Request, wsID, wsTZ, fromS, toS string) (int64, error) {
 	tzLit := "'" + strings.ReplaceAll(wsTZ, "'", "''") + "'"
+	// Light projection: only the fields the sum needs (full item rows
+	// would drag every session body/data blob through the handler).
 	rows, err := tx.Query(r.Context(), `
-		SELECT `+itemColumnsForAlias()+` FROM items i
+		SELECT i.data::text, COALESCE(i.start_date::text,''), COALESCE(i.due_date::text,''), i.start_at
+		FROM items i
 		WHERE i.workspace_id=$1 AND i.type='session' AND i.deleted_at IS NULL
 		  AND (i.start_date BETWEEN $2::date AND $3::date
 		    OR i.due_date BETWEEN $2::date AND $3::date
@@ -191,9 +193,15 @@ func learningMinutesInRange(tx pgx.Tx, r *http.Request, wsID, wsTZ, fromS, toS s
 	defer rows.Close()
 	total := 0.0
 	for rows.Next() {
-		it, err := store.ScanItemRow(rows)
-		if err != nil {
+		var dataText, startDateS, dueDateS string
+		var startAt *time.Time
+		if err := rows.Scan(&dataText, &startDateS, &dueDateS, &startAt); err != nil {
 			return 0, err
+		}
+		it := &store.Item{StartDate: &startDateS, DueDate: &dueDateS, StartAt: startAt,
+			Data: map[string]json.RawMessage{}}
+		if dataText != "" {
+			_ = json.Unmarshal([]byte(dataText), &it.Data)
 		}
 		if dateInRange(itemDate(it, wsTZ), fromS, toS) {
 			total += sessionMinutes(it)
@@ -400,9 +408,14 @@ func (s *Server) handleExpensesCSV(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	defer rows.Close()
-	var buf bytes.Buffer
-	cw := csv.NewWriter(&buf)
+	// Stream rows to the client instead of buffering the whole export
+	// (with every expense body) in memory first.
+	w.Header().Set("Content-Type", "text/csv; charset=utf-8")
+	w.Header().Set("Content-Disposition", "attachment; filename=\"expenses.csv\"")
+	w.WriteHeader(200)
+	cw := csv.NewWriter(w)
 	_ = cw.Write([]string{"date", "title", "kind", "category", "currency", "amount_minor", "amount", "notes"})
+	rowCount := 0
 	for rows.Next() {
 		it, dateStr, err := scanItemWithDate(rows)
 		if err != nil {
@@ -432,20 +445,20 @@ func (s *Server) handleExpensesCSV(w http.ResponseWriter, r *http.Request) {
 			minorToDecimalString(amount, curVal),
 			sanitizeCSVCell(it.Body),
 		})
+		rowCount++
+		if rowCount%100 == 0 {
+			cw.Flush()
+		}
 	}
 	if err := rows.Err(); err != nil {
-		httpx.WriteError(w, r, err)
+		// Headers (and possibly rows) are already sent; log and stop.
+		s.log.Error("expenses csv stream failed", "error", err)
 		return
 	}
 	cw.Flush()
 	if err := cw.Error(); err != nil {
-		httpx.WriteError(w, r, err)
-		return
+		s.log.Error("expenses csv flush failed", "error", err)
 	}
-	w.Header().Set("Content-Type", "text/csv; charset=utf-8")
-	w.Header().Set("Content-Disposition", "attachment; filename=\"expenses.csv\"")
-	w.WriteHeader(200)
-	_, _ = w.Write(buf.Bytes())
 }
 
 func scanItemWithDate(rows pgx.Rows) (*store.Item, string, error) {

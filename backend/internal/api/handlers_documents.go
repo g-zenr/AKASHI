@@ -332,7 +332,7 @@ func (s *Server) uploadDocument(w http.ResponseWriter, r *http.Request) {
 		mutationHdr = store.NewUUID()
 	}
 	mut := store.Mutation{MutationID: mutationHdr, Op: "create", Type: "document", ID: itemID, Patch: patchB, ServerGeneratedID: clientID == ""}
-	result, replayed, err := store.Apply(r.Context(), s.pool, userID(r), subject(r), wsID, mut)
+	result, replayed, err := store.Apply(r.Context(), s.pool, userID(r), subject(r), s.cfg.AuthIssuer, wsID, mut)
 	if err != nil {
 		if uploaded {
 			s.cleanupBlob(r, wsID, objectKey)
@@ -525,7 +525,7 @@ func (s *Server) handleFinalizeDocument(w http.ResponseWriter, r *http.Request) 
 		baseV = &v
 	}
 	mut := store.Mutation{MutationID: mutationID(r, m), Op: "update", Type: "document", ID: id, BaseVersion: baseV, Patch: patchB}
-	result, replayed, err := store.Apply(r.Context(), s.pool, userID(r), subject(r), wsID, mut)
+	result, replayed, err := store.Apply(r.Context(), s.pool, userID(r), subject(r), s.cfg.AuthIssuer, wsID, mut)
 	if err != nil {
 		s.writeHandlerError(w, r, err)
 		return
@@ -546,5 +546,5 @@ func (s *Server) markDocumentFailed(r *http.Request, wsID string, it *store.Item
 	}
 	patchB, _ := json.Marshal(map[string]any{"status": "failed"})
 	mut := store.Mutation{MutationID: store.NewUUID(), Op: "update", Type: "document", ID: it.ID, BaseVersion: baseV, Patch: patchB}
-	_, _, _ = store.Apply(r.Context(), s.pool, userID(r), subject(r), wsID, mut)
+	_, _, _ = store.Apply(r.Context(), s.pool, userID(r), subject(r), s.cfg.AuthIssuer, wsID, mut)
 }

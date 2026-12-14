@@ -168,12 +168,12 @@ func TestItemLifecycleAndVersioning(t *testing.T) {
 	if items := listItems(t, ownerToken, wsID, "tasks", "trash=true"); len(items) != 1 {
 		t.Fatalf("trash list: %v", items)
 	}
-	r = request(t, "POST", fmt.Sprintf("%s/tasks/%s/restore", wsPath(ws, ""), task["id"]), ownerToken, map[string]any{}, nil)
+	r = request(t, "POST", fmt.Sprintf("%s/tasks/%s/restore", wsPath(ws, ""), task["id"]), ownerToken, map[string]any{"version": 3}, nil)
 	if r.status != 200 || r.json(t)["deletedAt"] != nil {
 		t.Fatalf("restore: %d %s", r.status, r.body)
 	}
 	ver := int(r.json(t)["version"].(float64))
-	r = request(t, "POST", fmt.Sprintf("%s/tasks/%s/purge", wsPath(ws, ""), task["id"]), ownerToken, map[string]any{}, nil)
+	r = request(t, "POST", fmt.Sprintf("%s/tasks/%s/purge", wsPath(ws, ""), task["id"]), ownerToken, map[string]any{"version": ver}, nil)
 	if r.status != 409 {
 		t.Fatalf("purge outside trash: %d %s", r.status, r.body)
 	}
@@ -181,7 +181,7 @@ func TestItemLifecycleAndVersioning(t *testing.T) {
 	if r.status != 200 {
 		t.Fatalf("re-delete: %d %s", r.status, r.body)
 	}
-	r = request(t, "POST", fmt.Sprintf("%s/tasks/%s/purge", wsPath(ws, ""), task["id"]), ownerToken, map[string]any{}, nil)
+	r = request(t, "POST", fmt.Sprintf("%s/tasks/%s/purge", wsPath(ws, ""), task["id"]), ownerToken, map[string]any{"version": ver + 1}, nil)
 	if r.status != 200 || r.json(t)["purged"] != true {
 		t.Fatalf("purge: %d %s", r.status, r.body)
 	}
@@ -355,7 +355,7 @@ func TestSyncMutationsChangesAndConflicts(t *testing.T) {
 		t.Fatalf("delete tombstone missing deletedAt: %v", last)
 	}
 	// Purge via REST, then re-read feed from before the purge.
-	r = request(t, "POST", base+"/tasks/"+taskID+"/purge", ownerToken, map[string]any{}, nil)
+	r = request(t, "POST", base+"/tasks/"+taskID+"/purge", ownerToken, map[string]any{"version": 3}, nil)
 	if r.status != 200 {
 		t.Fatalf("purge: %d %s", r.status, r.body)
 	}
@@ -387,7 +387,7 @@ func TestRecurringTaskCompletesOnce(t *testing.T) {
 		"data": map[string]any{"recurrence": map[string]any{"rrule": "FREQ=WEEKLY", "timezone": "Asia/Manila"}},
 	})
 	base := fmt.Sprintf("/api/v1/workspaces/%s/tasks/%s", wsID, task["id"])
-	r := request(t, "POST", base+"/complete", ownerToken, map[string]any{}, nil)
+	r := request(t, "POST", base+"/complete", ownerToken, map[string]any{"version": 1}, nil)
 	if r.status != 200 || r.json(t)["status"] != "done" || r.json(t)["completedAt"] == nil {
 		t.Fatalf("complete: %d %s", r.status, r.body)
 	}
@@ -410,7 +410,7 @@ func TestRecurringTaskCompletesOnce(t *testing.T) {
 		t.Fatalf("duplicate occurrence created: %d tasks", len(items))
 	}
 	// Reopen clears completion.
-	r = request(t, "POST", base+"/reopen", ownerToken, map[string]any{}, nil)
+	r = request(t, "POST", base+"/reopen", ownerToken, map[string]any{"version": ver}, nil)
 	if r.status != 200 || r.json(t)["status"] != "todo" || r.json(t)["completedAt"] != nil {
 		t.Fatalf("reopen: %d %s", r.status, r.body)
 	}
@@ -486,32 +486,32 @@ func TestInboxConvert(t *testing.T) {
 		t.Fatal("inbox title should default from body")
 	}
 	r := request(t, "POST", fmt.Sprintf("/api/v1/workspaces/%s/inbox/%s/convert", wsID, inbox["id"]),
-		ownerToken, map[string]any{"type": "note"}, nil)
+		ownerToken, map[string]any{"type": "note", "version": 1}, nil)
 	if r.status != 200 || r.json(t)["type"] != "note" {
 		t.Fatalf("convert: %d %s", r.status, r.body)
 	}
 	ver := r.json(t)["version"]
 	// Idempotent: converting again to the same type returns the same item.
 	r = request(t, "POST", fmt.Sprintf("/api/v1/workspaces/%s/inbox/%s/convert", wsID, inbox["id"]),
-		ownerToken, map[string]any{"type": "note"}, nil)
+		ownerToken, map[string]any{"type": "note", "version": ver}, nil)
 	if r.status != 200 || r.json(t)["version"] != ver {
 		t.Fatalf("convert again: %d %s", r.status, r.body)
 	}
 	// Converting to a different type conflicts.
 	r = request(t, "POST", fmt.Sprintf("/api/v1/workspaces/%s/inbox/%s/convert", wsID, inbox["id"]),
-		ownerToken, map[string]any{"type": "task"}, nil)
+		ownerToken, map[string]any{"type": "task", "version": ver}, nil)
 	if r.status != 409 {
 		t.Fatalf("reconvert different: %d %s", r.status, r.body)
 	}
 	// Bookmark conversion requires a url in data.
 	inbox2 := createItem(t, ownerToken, wsID, "inbox", map[string]any{"title": "read later"})
 	r = request(t, "POST", fmt.Sprintf("/api/v1/workspaces/%s/inbox/%s/convert", wsID, inbox2["id"]),
-		ownerToken, map[string]any{"type": "bookmark"}, nil)
+		ownerToken, map[string]any{"type": "bookmark", "version": 1}, nil)
 	if r.status != 422 {
 		t.Fatalf("bookmark without url: %d %s", r.status, r.body)
 	}
 	r = request(t, "POST", fmt.Sprintf("/api/v1/workspaces/%s/inbox/%s/convert", wsID, inbox2["id"]),
-		ownerToken, map[string]any{"type": "bogus"}, nil)
+		ownerToken, map[string]any{"type": "bogus", "version": 1}, nil)
 	if r.status != 422 {
 		t.Fatalf("bogus convert target: %d %s", r.status, r.body)
 	}
