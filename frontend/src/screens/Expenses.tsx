@@ -346,11 +346,11 @@ export default function Expenses() {
       </div>
 
       {summaries.length ? (
-        <section aria-label="Summaries by currency" className={`${cardCls} mb-5 overflow-x-auto p-0`}>
+        <section aria-label="Summaries by currency" tabIndex={0} className={`${cardCls} mb-5 overflow-x-auto p-0`}>
           <table className="w-full text-left text-sm">
             <caption className="px-4 pt-3 text-left font-semibold">Summaries by currency{month ? ` — ${month}` : ''}</caption>
             <thead>
-              <tr className="border-b border-zinc-200 text-xs text-zinc-500 dark:border-zinc-800">
+              <tr className="border-b border-zinc-200 text-xs text-zinc-600 dark:border-zinc-800 dark:text-zinc-400">
                 <th scope="col" className="px-4 py-2">Currency</th>
                 <th scope="col" className="px-4 py-2">Income</th>
                 <th scope="col" className="px-4 py-2">Expenses</th>

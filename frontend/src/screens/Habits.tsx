@@ -34,7 +34,7 @@ function HabitEditor({
     <ItemForm
       initialItem={initialItem ?? undefined}
       defaultStatus="active"
-      statuses={['active', 'paused', 'archived']}
+      statuses={['active', 'paused']}
       showBody
       submitLabel={submitLabel}
       isPending={isPending}

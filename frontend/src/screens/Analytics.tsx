@@ -116,11 +116,11 @@ export default function Analytics() {
             </Suspense>
           </section>
 
-          <section aria-label="Tasks per day table" className={`${cardCls} max-h-80 overflow-auto p-0`}>
+          <section aria-label="Tasks per day table" tabIndex={0} className={`${cardCls} max-h-80 overflow-auto p-0`}>
             <table className="w-full text-left text-sm">
               <caption className="px-4 pt-3 text-left font-semibold">Tasks per day (table equivalent of the chart)</caption>
               <thead>
-                <tr className="border-b border-zinc-200 text-xs text-zinc-500 dark:border-zinc-800">
+                <tr className="border-b border-zinc-200 text-xs text-zinc-600 dark:border-zinc-800 dark:text-zinc-400">
                   <th scope="col" className="px-4 py-2">Date</th>
                   <th scope="col" className="px-4 py-2">Created</th>
                   <th scope="col" className="px-4 py-2">Completed</th>
@@ -142,7 +142,7 @@ export default function Analytics() {
             <table className="w-full text-left text-sm">
               <caption className="px-4 pt-3 text-left font-semibold">Expenses by currency in range</caption>
               <thead>
-                <tr className="border-b border-zinc-200 text-xs text-zinc-500 dark:border-zinc-800">
+                <tr className="border-b border-zinc-200 text-xs text-zinc-600 dark:border-zinc-800 dark:text-zinc-400">
                   <th scope="col" className="px-4 py-2">Currency</th>
                   <th scope="col" className="px-4 py-2">Income</th>
                   <th scope="col" className="px-4 py-2">Expenses</th>

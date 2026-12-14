@@ -115,12 +115,12 @@ export default function OfflineSettings() {
           </button>
         </div>
         <dl className="mt-3 grid gap-2 text-sm text-zinc-600 sm:grid-cols-2 dark:text-zinc-300">
-          <div>Pending changes: <strong>{offline.pending}</strong></div>
-          <div>Failed changes: <strong>{offline.failed}</strong></div>
-          <div>Conflicts to review: <strong>{offline.conflicts}</strong></div>
-          <div>Last synced: <strong>{offline.lastSyncAt ? formatDateTime(offline.lastSyncAt) : 'not yet on this device'}</strong></div>
-          <div>Active workspace: <strong>{workspace?.name ?? 'none'}</strong></div>
-          <div>No-cache mode: <strong>{offline.noCacheMode ? 'on' : 'off'}</strong></div>
+          <div><dt className="inline">Pending changes: </dt><dd className="inline"><strong>{offline.pending}</strong></dd></div>
+          <div><dt className="inline">Failed changes: </dt><dd className="inline"><strong>{offline.failed}</strong></dd></div>
+          <div><dt className="inline">Conflicts to review: </dt><dd className="inline"><strong>{offline.conflicts}</strong></dd></div>
+          <div><dt className="inline">Last synced: </dt><dd className="inline"><strong>{offline.lastSyncAt ? formatDateTime(offline.lastSyncAt) : 'not yet on this device'}</strong></dd></div>
+          <div><dt className="inline">Active workspace: </dt><dd className="inline"><strong>{workspace?.name ?? 'none'}</strong></dd></div>
+          <div><dt className="inline">No-cache mode: </dt><dd className="inline"><strong>{offline.noCacheMode ? 'on' : 'off'}</strong></dd></div>
         </dl>
         <p className="mt-3 text-xs text-zinc-500 dark:text-zinc-400">
           Sync also runs when the app launches, when this tab regains focus, and when the connection returns.

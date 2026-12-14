@@ -29,6 +29,15 @@ body {
 .dark .tiptap a { color: #fbbf24; }
 .tiptap blockquote { border-left: 3px solid #d97706; padding-left: 0.75em; margin: 0.4em 0; }
 
+.fc-col-header-cell-cushion,
+.fc-daygrid-day-number { color: #3f3f46; }
+
+.dark .fc-theme-standard td,
+.dark .fc-theme-standard th { background-color: #18181b; }
+
+.dark .fc-col-header-cell-cushion,
+.dark .fc-daygrid-day-number { color: #e4e4e7; }
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
 }

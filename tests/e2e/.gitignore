@@ -1,0 +1,5 @@
+auth-*.json
+screenshots-results/
+probe*.mjs
+probe-out.txt
+axe-out.txt

@@ -11,6 +11,9 @@ import { errorMessage, formatDateTime } from '../lib/format';
 import { useWorkspace } from '../workspace/WorkspaceContext';
 import { registryTypes, routeForItem } from '../views/registry';
 
+/** Conversion targets the server accepts without extra required fields. */
+const CONVERTIBLE = new Set(['task', 'note', 'project', 'journal', 'decision', 'habit', 'goal', 'learning']);
+
 function InboxRow({
   item,
   timezone,
@@ -25,7 +28,7 @@ function InboxRow({
   onDelete: (item: Item) => void;
 }) {
   const [type, setType] = useState('task');
-  const options = registryTypes.filter((t) => t.type !== 'inbox');
+  const options = registryTypes.filter((t) => CONVERTIBLE.has(t.type));
   return (
     <li className={`${cardCls} px-4 py-3`}>
       <p className="font-medium text-zinc-900 dark:text-zinc-50">{item.title || '(untitled)'}</p>
@@ -87,7 +90,7 @@ export default function Inbox() {
   const convertMut = useMutation({
     mutationFn: ({ item, type }: { item: Item; type: string }) => {
       if (!workspaceId) throw new Error('No workspace selected');
-      return api.convertInbox(workspaceId, item.id, type);
+      return api.convertInbox(workspaceId, item.id, type, item.version);
     },
     onSuccess: (result, vars) => {
       setConverted(result);

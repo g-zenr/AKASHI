@@ -9,6 +9,17 @@ import { errorMessage } from '../lib/format';
 import { useWorkspace } from '../workspace/WorkspaceContext';
 import { routeForItem } from '../views/registry';
 
+/** The server wraps matched terms in <b>…</b>; show the text without raw HTML. */
+export function plainExcerpt(excerpt: string): string {
+  return excerpt
+    .replace(/<[^>]*>/g, '')
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;/g, "'")
+    .replace(/&amp;/g, '&');
+}
+
 export default function Search() {
   const { workspaceId } = useWorkspace();
   const navigate = useNavigate();
@@ -84,7 +95,7 @@ export default function Search() {
                     <span key={t} className={badgeCls}>#{t}</span>
                   ))}
                 </span>
-                {r.excerpt ? <span className="mt-1 block text-sm text-zinc-600 dark:text-zinc-300">{r.excerpt}</span> : r.item.body ? (
+                {r.excerpt ? <span className="mt-1 block text-sm text-zinc-600 dark:text-zinc-300">{plainExcerpt(r.excerpt)}</span> : r.item.body ? (
                   <span className="mt-1 line-clamp-2 block text-sm text-zinc-600 dark:text-zinc-300">{r.item.body}</span>
                 ) : null}
               </button>

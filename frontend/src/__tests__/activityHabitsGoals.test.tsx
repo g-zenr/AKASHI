@@ -95,7 +95,7 @@ describe('goals', () => {
 
     await user.click(screen.getByRole('checkbox', { name: 'Complete milestone Run the 10k race' }));
     expect(await screen.findByText(/2 of 2 milestones done · 100%/)).toBeInTheDocument();
-    expect(mock.items('milestones').find((m) => m.id === 'ms-2')?.status).toBe('done');
+    expect(mock.items('milestones').find((m) => m.id === 'ms-2')?.status).toBe('achieved');
   });
 
   it('adds a milestone and recalculates progress', async () => {

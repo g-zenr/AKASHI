@@ -140,6 +140,9 @@ export function OfflineProvider({ children }: { children: ReactNode }) {
       } finally {
         syncingRef.current = false;
         setSyncing(false);
+        // Link queries may have raced the replay and 404ed before the
+        // created item existed; refetch them now that sync has settled.
+        void queryClient.invalidateQueries({ queryKey: ['links', ws] });
         void refreshCounts();
         emitSyncChanged();
       }

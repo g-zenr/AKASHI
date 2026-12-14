@@ -35,7 +35,10 @@ export function renderWithProviders(
   } = {},
 ) {
   const queryClient = new QueryClient({
-    defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
+    defaultOptions: {
+      queries: { retry: false, networkMode: 'always' },
+      mutations: { retry: false, networkMode: 'always' },
+    },
   });
   const session = options.session === undefined ? makeSession() : options.session;
   const result = render(

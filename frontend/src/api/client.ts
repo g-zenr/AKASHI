@@ -355,10 +355,10 @@ class ApiClient {
     });
   }
 
-  async convertInbox(ws: string, id: string, type: string): Promise<Item> {
+  async convertInbox(ws: string, id: string, type: string, version?: number): Promise<Item> {
     return this.request(this.collPath(ws, 'inbox', `/${encodeURIComponent(id)}/convert`), {
       method: 'POST',
-      body: { type },
+      body: { type, version },
       mutationId: newMutationId(),
       parse: (raw) => normalizeItem(unwrap(raw)),
     });

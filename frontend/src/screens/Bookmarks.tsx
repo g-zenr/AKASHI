@@ -210,8 +210,8 @@ export default function Bookmarks() {
         <section aria-label="New bookmark" className={`${cardCls} mb-5 p-4`}>
           <h2 className="mb-3 font-semibold">New bookmark</h2>
           <ItemForm
-            defaultStatus="active"
-            statuses={['active', 'archived']}
+            defaultStatus="unread"
+            statuses={['unread', 'reading', 'saved']}
             projects={projects}
             submitLabel="Save bookmark"
             isPending={createMut.isPending}
@@ -264,7 +264,7 @@ export default function Bookmarks() {
                   </div>
                   <p className="mt-0.5 truncate text-xs text-zinc-500 dark:text-zinc-400">{urlHost(url) || url}</p>
                   <div className="mt-1.5 flex flex-wrap gap-1.5 text-xs text-zinc-500 dark:text-zinc-400">
-                    <span className={badgeCls}>{b.status ?? 'active'}</span>
+                    <span className={badgeCls}>{b.status ?? 'unread'}</span>
                     {projectName(b.projectId) ? <span className={badgeCls}>{projectName(b.projectId)}</span> : null}
                     {b.tags.map((t) => (
                       <span key={t} className={badgeCls}>#{t}</span>
@@ -338,8 +338,8 @@ function BookmarkEditForm({
   return (
     <ItemForm
       initialItem={item}
-      defaultStatus="active"
-      statuses={['active', 'archived']}
+      defaultStatus="unread"
+      statuses={['unread', 'reading', 'saved']}
       projects={projects}
       submitLabel="Save changes"
       isPending={isPending}

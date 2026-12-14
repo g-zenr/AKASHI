@@ -38,7 +38,7 @@ function JournalForm({
   const [title, setTitle] = useState(initialItem?.title ?? '');
   const [date, setDate] = useState(initialItem?.startDate ?? defaultDate);
   const [body, setBody] = useState(initialItem?.body ?? '');
-  const [status, setStatus] = useState(initialItem?.status ?? 'active');
+  const [status, setStatus] = useState(initialItem?.status ?? 'draft');
   const [template, setTemplate] = useState(
     typeof initialItem?.data.template === 'string' ? initialItem.data.template : 'none',
   );
@@ -83,7 +83,7 @@ function JournalForm({
           <label htmlFor={`${uid}-status`} className={labelCls}>Status</label>
           <select id={`${uid}-status`} className={inputCls} value={status} onChange={(e) => setStatus(e.target.value)}>
             <option value="draft">draft</option>
-            <option value="active">active</option>
+            <option value="published">published</option>
           </select>
         </div>
       </div>
@@ -280,7 +280,7 @@ export default function Journal() {
                 <h2 className="font-semibold text-zinc-950 dark:text-zinc-50">{selected.title || '(untitled entry)'}</h2>
                 <p className="mt-1 flex flex-wrap gap-1.5 text-xs text-zinc-500">
                   <span className={badgeCls}>{selected.startDate ? formatDate(selected.startDate, 'UTC') : 'No date'}</span>
-                  <span className={badgeCls}>{selected.status ?? 'active'}</span>
+                  <span className={badgeCls}>{selected.status ?? 'draft'}</span>
                   {typeof selected.data.template === 'string' && selected.data.template !== 'none' ? (
                     <span className={badgeCls}>Template: {selected.data.template}</span>
                   ) : null}

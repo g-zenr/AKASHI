@@ -15,7 +15,7 @@ import { errorMessage, todayInTz } from '../lib/format';
 import { useSelectedId } from '../lib/useSelectedId';
 import { useWorkspace } from '../workspace/WorkspaceContext';
 
-const STATUSES = ['learning', 'paused', 'completed'];
+const STATUSES = ['planned', 'in_progress', 'paused', 'completed'];
 const KINDS = ['course', 'book', 'skill', 'resource', 'other'];
 
 function LearningEditor({
@@ -49,7 +49,7 @@ function LearningEditor({
   return (
     <ItemForm
       initialItem={initialItem ?? undefined}
-      defaultStatus="learning"
+      defaultStatus="planned"
       statuses={STATUSES}
       projects={projects}
       submitLabel={submitLabel}
@@ -276,7 +276,7 @@ export default function Learning() {
               <div>
                 <h2 className="font-semibold text-zinc-950 dark:text-zinc-50">{selected.title || '(untitled item)'}</h2>
                 <div className="mt-1.5 flex flex-wrap gap-1.5 text-xs text-zinc-500">
-                  <span className={badgeCls}>{selected.status ?? 'learning'}</span>
+                  <span className={badgeCls}>{selected.status ?? 'planned'}</span>
                   <span className={badgeCls}>{String(selected.data.kind ?? 'course')}</span>
                   <span className={badgeCls}>{progress}% complete</span>
                   <span className={badgeCls}>{totalMinutes} minutes studied</span>

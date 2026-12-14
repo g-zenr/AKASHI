@@ -286,7 +286,7 @@ export default function Documents() {
                     {contentType ? ` · ${contentType}` : ''}
                   </p>
                   <div className="mt-1.5 flex flex-wrap gap-1.5 text-xs text-zinc-500 dark:text-zinc-400">
-                    <span className={badgeCls}>{showTrash ? 'in trash' : (d.status ?? 'active')}</span>
+                    <span className={badgeCls}>{showTrash ? 'in trash' : (d.status ?? 'ready')}</span>
                     {sha ? <span className={badgeCls} title={sha}>sha256 {sha.slice(0, 8)}…</span> : null}
                     <span>{formatDateTime(d.createdAt, tz)}</span>
                   </div>

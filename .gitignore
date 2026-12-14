@@ -9,3 +9,5 @@ playwright-report/
 *.log
 coverage/
 backups/
+tests/e2e/auth-*.json
+tests/e2e/*-out.txt

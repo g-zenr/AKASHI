@@ -37,6 +37,43 @@ const COLLECTION_TYPE: Record<string, string> = {
   sessions: 'session',
 };
 
+/** Mirrors backend/internal/registry statuses; invalid statuses are 422. */
+const VALID_STATUSES: Record<string, string[]> = {
+  task: ['todo', 'in_progress', 'done', 'cancelled'],
+  note: ['draft', 'active'],
+  project: ['planning', 'active', 'on_hold', 'completed', 'cancelled'],
+  inbox: ['captured', 'processed'],
+  event: ['scheduled', 'completed', 'cancelled'],
+  journal: ['draft', 'published'],
+  bookmark: ['unread', 'reading', 'saved'],
+  document: ['uploading', 'ready', 'failed'],
+  decision: ['proposed', 'accepted', 'superseded', 'rejected'],
+  habit: ['active', 'paused'],
+  goal: ['active', 'achieved', 'abandoned'],
+  milestone: ['pending', 'achieved', 'missed'],
+  expense: ['pending', 'recorded'],
+  learning: ['planned', 'in_progress', 'completed', 'paused'],
+  session: ['planned', 'completed', 'cancelled'],
+};
+
+const DEFAULT_STATUS: Record<string, string> = {
+  task: 'todo',
+  note: 'active',
+  project: 'planning',
+  inbox: 'captured',
+  event: 'scheduled',
+  journal: 'draft',
+  bookmark: 'unread',
+  document: 'uploading',
+  decision: 'proposed',
+  habit: 'active',
+  goal: 'active',
+  milestone: 'pending',
+  expense: 'recorded',
+  learning: 'planned',
+  session: 'planned',
+};
+
 const DOCUMENT_ALLOWLIST = [
   '.pdf',
   '.txt',
@@ -202,8 +239,8 @@ export function installMockFetch(): MockController {
       }),
     ],
     journal: [
-      makeItem({ id: 'journal-today', type: 'journal', title: `Journal — ${today}`, body: 'Shipped the prototype and went for a walk.', status: 'active', startDate: today }),
-      makeItem({ id: 'journal-yesterday', type: 'journal', title: `Journal — ${yesterday}`, body: 'Quiet day of reading.', status: 'active', startDate: yesterday }),
+      makeItem({ id: 'journal-today', type: 'journal', title: `Journal — ${today}`, body: 'Shipped the prototype and went for a walk.', status: 'published', startDate: today }),
+      makeItem({ id: 'journal-yesterday', type: 'journal', title: `Journal — ${yesterday}`, body: 'Quiet day of reading.', status: 'published', startDate: yesterday }),
     ],
     bookmarks: [
       makeItem({
@@ -211,7 +248,7 @@ export function installMockFetch(): MockController {
         type: 'bookmark',
         title: 'Akashi architecture notes',
         body: 'Reference article on storage.',
-        status: 'active',
+        status: 'saved',
         projectId: 'proj-1',
         tags: ['research'],
         data: { url: 'https://example.com/akashi/architecture' },
@@ -221,7 +258,7 @@ export function installMockFetch(): MockController {
         type: 'bookmark',
         title: 'Example recipes',
         body: 'Weeknight ideas.',
-        status: 'active',
+        status: 'unread',
         tags: ['cooking'],
         data: { url: 'https://example.com/recipes' },
       }),
@@ -231,7 +268,7 @@ export function installMockFetch(): MockController {
         id: 'doc-1',
         type: 'document',
         title: 'Studio floor plan',
-        status: 'active',
+        status: 'ready',
         projectId: 'proj-1',
         data: { filename: 'floor-plan.pdf', contentType: 'application/pdf', size: 204800, sha256: 'a'.repeat(64) },
       }),
@@ -259,8 +296,8 @@ export function installMockFetch(): MockController {
       makeItem({ id: 'goal-1', type: 'goal', title: 'Run a 10k race', body: 'Regain fitness steadily.', status: 'active', dueDate: shiftDate(today, 30), data: { progress: 40 } }),
     ],
     milestones: [
-      makeItem({ id: 'ms-1', type: 'milestone', title: 'Run 5k without stopping', status: 'done', parentId: 'goal-1' }),
-      makeItem({ id: 'ms-2', type: 'milestone', title: 'Run the 10k race', status: 'todo', parentId: 'goal-1', dueDate: shiftDate(today, 30) }),
+      makeItem({ id: 'ms-1', type: 'milestone', title: 'Run 5k without stopping', status: 'achieved', parentId: 'goal-1' }),
+      makeItem({ id: 'ms-2', type: 'milestone', title: 'Run the 10k race', status: 'pending', parentId: 'goal-1', dueDate: shiftDate(today, 30) }),
     ],
     expenses: [
       makeItem({
@@ -296,7 +333,7 @@ export function installMockFetch(): MockController {
       }),
     ],
     learning: [
-      makeItem({ id: 'learn-1', type: 'learning', title: 'TypeScript deep dive', body: 'Generics and narrowing.', status: 'learning', data: { kind: 'course', progress: 60 } }),
+      makeItem({ id: 'learn-1', type: 'learning', title: 'TypeScript deep dive', body: 'Generics and narrowing.', status: 'in_progress', data: { kind: 'course', progress: 60 } }),
     ],
     sessions: [
       makeItem({ id: 'sess-1', type: 'session', title: 'Generics workshop', status: 'completed', parentId: 'learn-1', startDate: today, data: { minutes: 45 } }),
@@ -462,7 +499,7 @@ export function installMockFetch(): MockController {
         overdue: tasks.filter((t) => t.dueDate && t.dueDate < today && openTask(t)).sort(byDue),
         upcoming: tasks.filter((t) => t.dueDate && t.dueDate > today && openTask(t)).sort(byDue),
         inboxCount: store.inbox.filter((i) => !i.deletedAt).length,
-        activeProjects: store.projects.filter((p) => p.status === 'active' && !p.deletedAt),
+        activeProjects: store.projects.filter((p) => ['planning', 'active', 'on_hold'].includes(String(p.status)) && !p.deletedAt),
         pinnedNotes: store.notes.filter((n) => n.pinned && !n.deletedAt),
       });
     }
@@ -628,7 +665,7 @@ export function installMockFetch(): MockController {
         .filter((s) => !s.deletedAt && s.startDate && s.startDate >= from && s.startDate <= to)
         .reduce((sum, s) => sum + (typeof s.data.minutes === 'number' ? s.data.minutes : 0), 0);
       const expMap = new Map<string, { currency: string; incomeMinor: number; expenseMinor: number }>();
-      for (const e of store.expenses.filter((x) => !x.deletedAt)) {
+      for (const e of store.expenses.filter((x) => !x.deletedAt && x.startDate && x.startDate >= from && x.startDate <= to)) {
         const cur = e.currency ?? 'PHP';
         const row = expMap.get(cur) ?? { currency: cur, incomeMinor: 0, expenseMinor: 0 };
         if (e.data.kind === 'income') row.incomeMinor += e.amountMinor ?? 0;
@@ -829,7 +866,7 @@ export function installMockFetch(): MockController {
             id: `item-${counter++}`,
             type: 'document',
             title: typeof titleVal === 'string' && titleVal.trim() ? titleVal.trim() : fileVal.name,
-            status: 'active',
+            status: 'ready',
             projectId: typeof projectVal === 'string' && projectVal ? projectVal : null,
             data: {
               filename: fileVal.name,
@@ -843,6 +880,30 @@ export function installMockFetch(): MockController {
           collItems.unshift(doc);
           recordActivity('created', doc);
           return jsonResponse(201, doc);
+        }
+        const createType = COLLECTION_TYPE[collection];
+        if (typeof body?.status === 'string' && !(VALID_STATUSES[createType] ?? []).includes(body.status)) {
+          return errorResponse(422, 'validation_failed', 'invalid item', {
+            fields: { status: `invalid status for type ${createType}` },
+          });
+        }
+        if (createType === 'bookmark') {
+          const url = (body?.data as Record<string, unknown> | undefined)?.url;
+          if (typeof url !== 'string' || !/^https?:\/\//i.test(url)) {
+            return errorResponse(422, 'validation_failed', 'invalid item', {
+              fields: { 'data.url': 'url is required for bookmarks' },
+            });
+          }
+        }
+        if (createType === 'expense') {
+          const fields: Record<string, string> = {};
+          if (typeof body?.amountMinor !== 'number') fields.amountMinor = 'required for expenses';
+          if (typeof body?.currency !== 'string' || !body.currency) fields.currency = 'required for expenses';
+          const kind = (body?.data as Record<string, unknown> | undefined)?.kind;
+          if (kind !== 'income' && kind !== 'expense') fields['data.kind'] = 'required for expenses';
+          if (Object.keys(fields).length > 0) {
+            return errorResponse(422, 'validation_failed', 'invalid item', { fields });
+          }
         }
         const item: Item = makeItem({
           id: `item-${counter++}`,
@@ -886,6 +947,11 @@ export function installMockFetch(): MockController {
         return conflict(item);
       }
       if (body?.version !== item.version) return conflict(item);
+      if (typeof body?.status === 'string' && !(VALID_STATUSES[item.type] ?? []).includes(body.status)) {
+        return errorResponse(422, 'validation_failed', 'invalid item', {
+          fields: { status: `invalid status for type ${item.type}` },
+        });
+      }
       if (collection === 'notes') snapshotRevision(item);
       for (const key of ['title', 'body', 'status', 'priority', 'projectId', 'parentId', 'startDate', 'dueDate', 'startAt', 'endAt', 'amountMinor', 'currency', 'pinned', 'tags', 'data', 'archivedAt'] as const) {
         if (body && key in body) {
@@ -956,6 +1022,12 @@ export function installMockFetch(): MockController {
     }
 
     if (collection === 'inbox' && rest.length === 3 && rest[2] === 'convert' && method === 'POST') {
+      if (typeof body?.version !== 'number') {
+        return errorResponse(422, 'validation_failed', 'baseVersion is required', {
+          fields: { version: 'required' },
+        });
+      }
+      if (body.version !== item.version) return conflict(item);
       const existingId = item.data.convertedId;
       if (typeof existingId === 'string') {
         for (const coll of Object.keys(store)) {
@@ -964,6 +1036,11 @@ export function installMockFetch(): MockController {
         }
       }
       const targetType = typeof body?.type === 'string' ? body.type : 'task';
+      if (['event', 'bookmark', 'document', 'expense'].includes(targetType)) {
+        return errorResponse(422, 'validation_failed', 'invalid conversion target', {
+          fields: { type: 'invalid conversion target' },
+        });
+      }
       const targetColl = Object.keys(COLLECTION_TYPE).find((c) => COLLECTION_TYPE[c] === targetType) ?? 'tasks';
       const created = makeItem({
         id: `item-${counter++}`,
@@ -971,7 +1048,7 @@ export function installMockFetch(): MockController {
         title: item.title,
         body: item.body,
         tags: [...item.tags],
-        status: { task: 'todo', note: 'active', project: 'planning', inbox: 'captured' }[targetType] ?? 'todo',
+        status: DEFAULT_STATUS[targetType] ?? 'todo',
         createdAt: new Date().toISOString(),
         updatedAt: new Date().toISOString(),
       });

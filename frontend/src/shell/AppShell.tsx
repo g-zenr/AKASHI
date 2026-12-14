@@ -245,11 +245,11 @@ export function AppShell({ children }: { children?: ReactNode }) {
           </ul>
         </nav>
         <div className="mt-auto space-y-2">
-          <button type="button" onClick={() => openCapture('inbox')} className="flex w-full items-center justify-center gap-2 rounded-md bg-amber-700 px-3 py-2.5 text-sm font-medium text-white hover:bg-amber-800 dark:bg-amber-600 dark:hover:bg-amber-500" aria-label="Quick capture (C)">
+          <button type="button" onClick={() => openCapture('inbox')} className="flex w-full items-center justify-center gap-2 rounded-md bg-amber-800 px-3 py-2.5 text-sm font-medium text-white hover:bg-amber-900 dark:bg-amber-800 dark:hover:bg-amber-900" aria-label="Quick capture (C)">
             <Plus className="h-5 w-5" aria-hidden />
             <span className={collapsed ? 'sr-only' : ''}>Capture</span>
           </button>
-          <button type="button" onClick={openPalette} className={`${btnGhost} w-full ${collapsed ? 'px-2' : ''}`} aria-label="Open command palette (Control K)">
+          <button type="button" onClick={openPalette} className={`${btnGhost} w-full ${collapsed ? 'px-2' : ''}`} aria-label="Commands (Control K)">
             <Search className="h-4 w-4" aria-hidden />
             <span className={collapsed ? 'sr-only' : ''}>Commands</span>
           </button>
@@ -337,7 +337,7 @@ export function AppShell({ children }: { children?: ReactNode }) {
         type="button"
         onClick={() => openCapture('inbox')}
         aria-label="Quick capture"
-        className="fixed bottom-[calc(4.75rem+env(safe-area-inset-bottom))] right-4 z-40 flex h-12 w-12 items-center justify-center rounded-full bg-amber-700 text-white shadow-lg hover:bg-amber-800 md:bottom-6 dark:bg-amber-600"
+        className="fixed bottom-[calc(4.75rem+env(safe-area-inset-bottom))] right-4 z-40 flex h-12 w-12 items-center justify-center rounded-full bg-amber-800 text-white shadow-lg hover:bg-amber-900 md:bottom-6 dark:bg-amber-800 dark:hover:bg-amber-900"
       >
         <Plus className="h-6 w-6" aria-hidden />
       </button>

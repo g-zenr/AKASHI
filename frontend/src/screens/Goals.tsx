@@ -10,11 +10,15 @@ import { ItemList } from '../components/ItemList';
 import { LinkManager } from '../components/LinkManager';
 import { EmptyState, ErrorState, LoadingState, NoWorkspaceState, PageHeader } from '../components/States';
 import { badgeCls, btnDanger, btnGhost, btnPrimary, cardCls, inputCls, labelCls } from '../components/ui';
-import { errorMessage, isDone } from '../lib/format';
+import { errorMessage } from '../lib/format';
 import { useSelectedId } from '../lib/useSelectedId';
 import { useWorkspace } from '../workspace/WorkspaceContext';
 
-const STATUSES = ['active', 'paused', 'completed', 'archived'];
+const STATUSES = ['active', 'achieved', 'abandoned'];
+
+function isAchieved(status: string | null): boolean {
+  return status === 'achieved';
+}
 
 function GoalEditor({
   initialItem,
@@ -96,7 +100,7 @@ export default function Goals() {
   const goals = goalsQuery.data?.items ?? [];
   const selected = goals.find((g) => g.id === selectedId) ?? null;
   const milestones = milestonesQuery.data?.items ?? [];
-  const doneMs = milestones.filter((m) => isDone(m.status)).length;
+  const doneMs = milestones.filter((m) => isAchieved(m.status)).length;
   const manualProgress = typeof selected?.data.progress === 'number' ? selected.data.progress : 0;
   const progress = milestones.length > 0 ? Math.round((doneMs / milestones.length) * 100) : manualProgress;
   const projects = (projectsQuery.data?.items ?? []).map((p) => ({ id: p.id, name: p.title || p.id }));
@@ -165,7 +169,7 @@ export default function Goals() {
       if (!workspaceId || !selected) throw new Error('No goal selected');
       return api.createItem(workspaceId, 'milestones', {
         title: msTitle.trim(),
-        status: 'todo',
+        status: 'pending',
         parentId: selected.id,
         dueDate: msDue || null,
       });
@@ -183,13 +187,13 @@ export default function Goals() {
     mutationFn: (m: Item) => {
       if (!workspaceId) throw new Error('No workspace selected');
       return api.patchItem(workspaceId, 'milestones', m.id, {
-        status: isDone(m.status) ? 'todo' : 'done',
+        status: isAchieved(m.status) ? 'pending' : 'achieved',
         version: m.version,
       });
     },
     onSuccess: (updated) => {
       if (workspaceId) updateCached(workspaceId, 'milestones', updated);
-      setMessage(`Milestone “${updated.title}” ${isDone(updated.status) ? 'done' : 'reopened'}.`);
+      setMessage(`Milestone “${updated.title}” ${isAchieved(updated.status) ? 'done' : 'reopened'}.`);
       refresh();
     },
     onError: (e) => setMessage(errorMessage(e)),
@@ -315,11 +319,11 @@ export default function Goals() {
                         <input
                           type="checkbox"
                           className="h-4.5 w-4.5 shrink-0 accent-amber-700"
-                          checked={isDone(m.status)}
+                          checked={isAchieved(m.status)}
                           onChange={() => toggleMsMut.mutate(m)}
-                          aria-label={`${isDone(m.status) ? 'Reopen' : 'Complete'} milestone ${m.title}`}
+                          aria-label={`${isAchieved(m.status) ? 'Reopen' : 'Complete'} milestone ${m.title}`}
                         />
-                        <span className={`min-w-0 flex-1 truncate ${isDone(m.status) ? 'text-zinc-400 line-through dark:text-zinc-500' : ''}`}>
+                        <span className={`min-w-0 flex-1 truncate ${isAchieved(m.status) ? 'text-zinc-400 line-through dark:text-zinc-500' : ''}`}>
                           {m.title || '(untitled milestone)'}
                         </span>
                         {m.dueDate ? <span className="shrink-0 text-xs text-zinc-500">{m.dueDate}</span> : null}

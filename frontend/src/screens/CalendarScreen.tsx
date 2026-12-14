@@ -1,5 +1,5 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { useMemo, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
 import FullCalendar from '@fullcalendar/react';
 import dayGridPlugin from '@fullcalendar/daygrid';
@@ -62,8 +62,18 @@ export default function CalendarScreen() {
   const navigate = useNavigate();
   const qc = useQueryClient();
   const calendarRef = useRef<FullCalendar>(null);
+  const calendarWrapRef = useRef<HTMLDivElement>(null);
   const [initialView] = useState<ViewName>(() => (isSmallScreen() ? 'timeGridDay' : 'timeGridWeek'));
   const [view, setView] = useState<ViewName>(initialView);
+
+  // FullCalendar renders decorative icon spans with role="img" and no
+  // label; hide them from assistive tech (the buttons keep their names).
+  useEffect(() => {
+    calendarWrapRef.current?.querySelectorAll('.fc-icon').forEach((el) => {
+      el.setAttribute('aria-hidden', 'true');
+      el.removeAttribute('role');
+    });
+  });
   const [range, setRange] = useState(() => {
     const monday = addDaysISO(today, -7);
     return { from: monday, to: addDaysISO(today, 21) };
@@ -117,7 +127,6 @@ export default function CalendarScreen() {
 
   const changeView = (next: ViewName) => {
     setView(next);
-    calendarRef.current?.getApi().changeView(next);
   };
 
   const openCreate = (startValue: string, allDay: boolean) => {
@@ -325,11 +334,12 @@ export default function CalendarScreen() {
         <ErrorState message={errorMessage(calendarQuery.error)} onRetry={() => void calendarQuery.refetch()} />
       ) : (
         <>
-          <div className={`${cardCls} overflow-hidden p-2 sm:p-3`}>
+          <div ref={calendarWrapRef} className={`${cardCls} overflow-hidden p-2 sm:p-3`}>
             <FullCalendar
+              key={view}
               ref={calendarRef}
               plugins={[dayGridPlugin, timeGridPlugin, interactionPlugin]}
-              initialView={initialView}
+              initialView={view}
               initialDate={today}
               timeZone={tz}
               headerToolbar={{ left: 'prev,next today', center: 'title', right: '' }}
@@ -385,7 +395,7 @@ export default function CalendarScreen() {
 
           <section aria-label="Agenda list" className="mt-5">
             <h2 className="mb-2 font-semibold text-zinc-900 dark:text-zinc-50">
-              Agenda <span className="text-sm font-normal text-zinc-500">({range.from} to {range.to})</span>
+              Agenda <span className="text-sm font-normal text-zinc-500 dark:text-zinc-400">({range.from} to {range.to})</span>
             </h2>
             {entries.length === 0 ? (
               <EmptyState title="Nothing scheduled in this range" message="Events and tasks with due dates will appear here and on the calendar. Click a day or use New event to add one." />

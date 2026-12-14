@@ -5,7 +5,7 @@ import { useInvalidateItems } from '../api/hooks';
 import type { Item } from '../api/types';
 import { Dialog } from '../components/Dialog';
 import { btnGhost, btnPrimary, inputCls, labelCls } from '../components/ui';
-import { errorMessage } from '../lib/format';
+import { errorMessage, todayInTz } from '../lib/format';
 import { submitItemMutation } from '../offline/client';
 import { useWorkspace } from '../workspace/WorkspaceContext';
 import { capturableTypes, routeForItem, viewForType } from '../views/registry';
@@ -19,12 +19,13 @@ export function CaptureDialog({
   initialType?: string;
   onClose: () => void;
 }) {
-  const { workspaceId } = useWorkspace();
+  const { workspaceId, workspace } = useWorkspace();
   const invalidate = useInvalidateItems();
   const navigate = useNavigate();
   const uid = useId().replace(/:/g, '');
   const [title, setTitle] = useState('');
   const [body, setBody] = useState('');
+  const [url, setUrl] = useState('');
   const [type, setType] = useState(initialType);
   const [created, setCreated] = useState<Item | null>(null);
   const [queued, setQueued] = useState(false);
@@ -38,6 +39,10 @@ export function CaptureDialog({
     mutationFn: () => {
       if (!workspaceId) throw new Error('Create a workspace in Settings first.');
       const view = viewForType(type) ?? viewForType('inbox')!;
+      const trimmedUrl = url.trim();
+      if (view.type === 'bookmark' && trimmedUrl && !/^https?:\/\//i.test(trimmedUrl)) {
+        throw new Error('Enter an http:// or https:// URL for a bookmark.');
+      }
       return submitItemMutation({
         workspaceId,
         collection: view.collection,
@@ -47,7 +52,8 @@ export function CaptureDialog({
           title: title.trim(),
           body: body.trim(),
           status: view.defaultStatus,
-          data: {},
+          startDate: view.type === 'journal' ? todayInTz(workspace?.timezone ?? 'Asia/Manila') : undefined,
+          data: view.type === 'bookmark' ? { url: trimmedUrl || body.trim() } : {},
         },
       });
     },
@@ -120,6 +126,7 @@ export function CaptureDialog({
                 setQueued(false);
                 setTitle('');
                 setBody('');
+                setUrl('');
               }}
             >
               Capture another
@@ -162,6 +169,19 @@ export function CaptureDialog({
             <label htmlFor={`${uid}-body`} className={labelCls}>Details (optional)</label>
             <textarea id={`${uid}-body`} className={inputCls} rows={3} value={body} onChange={(e) => setBody(e.target.value)} />
           </div>
+          {type === 'bookmark' ? (
+            <div>
+              <label htmlFor={`${uid}-url`} className={labelCls}>URL</label>
+              <input
+                id={`${uid}-url`}
+                className={inputCls}
+                value={url}
+                onChange={(e) => setUrl(e.target.value)}
+                placeholder="https://example.com/article"
+                inputMode="url"
+              />
+            </div>
+          ) : null}
           <div>
             <label htmlFor={`${uid}-type`} className={labelCls}>Save as</label>
             <select id={`${uid}-type`} className={inputCls} value={type} onChange={(e) => setType(e.target.value)}>

@@ -60,7 +60,7 @@ export function errorMessage(err: unknown): string {
   return 'Something went wrong.';
 }
 
-export const DONE_STATUSES = ['done', 'completed', 'complete', 'closed'];
+export const DONE_STATUSES = ['done', 'completed', 'complete', 'closed', 'achieved'];
 export function isDone(status: string | null): boolean {
   return Boolean(status && DONE_STATUSES.includes(status.toLowerCase()));
 }

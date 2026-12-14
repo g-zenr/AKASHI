@@ -9,13 +9,7 @@
     <link rel="icon" type="image/svg+xml" href="/icon.svg" />
     <!-- manifest.webmanifest is generated and linked by vite-plugin-pwa -->
     <title>Akashi</title>
-    <script>
-      try {
-        var t = localStorage.getItem('akashi-theme');
-        var dark = t === 'dark' || (!t && true) || (t === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches);
-        if (dark) document.documentElement.classList.add('dark');
-      } catch (e) { document.documentElement.classList.add('dark'); }
-    </script>
+    <script src="/theme-init.js"></script>
   </head>
   <body>
     <div id="root"></div>

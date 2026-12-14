@@ -36,7 +36,7 @@ export function ItemRow({
     <li
       className={`${cardCls} flex items-start gap-3 px-3.5 py-3 ${selected ? 'ring-2 ring-amber-600 dark:ring-amber-500' : ''}`}
     >
-      {onToggleComplete ? (
+      {onToggleComplete && item.type === 'task' ? (
         <input
           type="checkbox"
           className="mt-1 h-5 w-5 shrink-0 accent-amber-700"

@@ -257,7 +257,7 @@ export default function Settings() {
                   <span className="font-medium text-zinc-900 dark:text-zinc-50">{w.name}</span>{' '}
                   <span className="text-zinc-500 dark:text-zinc-400">({w.kind} · {w.timezone} · {w.currency}){w.archivedAt ? ' · archived' : ''}</span>
                   {w.id === workspaceId ? <span className="ml-2 text-amber-700 dark:text-amber-400">active</span> : null}
-                  {w.id === meQuery.data?.defaultWorkspaceId ? <span className="ml-2 text-zinc-500">default</span> : null}
+                  {w.id === meQuery.data?.defaultWorkspaceId ? <span className="ml-2 text-zinc-500 dark:text-zinc-400">default</span> : null}
                 </span>
                 <span className="flex gap-1.5">
                   {w.id !== workspaceId ? (

@@ -36,9 +36,13 @@ export default function NoteEditor({ content, onChange, ariaLabel = 'Note body' 
   });
 
   useEffect(() => {
-    if (!editor) return;
+    if (!editor || editor.isDestroyed) return;
     if (isDoc(content) && JSON.stringify(content) !== JSON.stringify(lastEmitted.current)) {
-      editor.commands.setContent(content as never);
+      try {
+        editor.commands.setContent(content as never);
+      } catch {
+        return;
+      }
       lastEmitted.current = content;
     }
     // Only react to an external reset (server version load), tracked via content identity changes from parent key resets.

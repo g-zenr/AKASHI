@@ -1,3 +1,4 @@
 ts	phase	decision	why	evidence	result
 2026-12-14T08:04:52Z	start	OpenCode muse-ember-1.1-free builds; Claude architects and verifies	owner instruction	docs/execution/WORK_PACKAGES.md	open
 2026-12-14T09:15:27Z	WP02	fix REVIEW_SECURITY_1 findings 1-12 after lane C	avoid two writers in backend/	docs/execution/REVIEW_SECURITY_1.md	open
+2026-12-14T12:45:29Z	WP10	F15 offline journey failed once in a full chromium run, then passed 9/9 alone and 35/35 twice	intermittent, cause not found	tests/e2e/journeys.spec.ts:323	open

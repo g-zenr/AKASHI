@@ -17,8 +17,11 @@ if (typeof window !== 'undefined' && 'serviceWorker' in navigator) {
 
 const queryClient = new QueryClient({
   defaultOptions: {
-    queries: { retry: 1, staleTime: 30_000 },
-    mutations: { retry: 0 },
+    // 'always': offline task/note mutations must still run so they can be
+    // queued in IndexedDB, and queries must run to serve offline cache
+    // fallbacks instead of pausing forever while offline.
+    queries: { retry: 1, staleTime: 30_000, networkMode: 'always' },
+    mutations: { retry: 0, networkMode: 'always' },
   },
 });
 
