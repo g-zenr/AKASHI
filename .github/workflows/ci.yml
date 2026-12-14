@@ -41,13 +41,12 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: "22"
-      - name: Root lint (go vet + script syntax)
+      - name: Install frontend dependencies
+        run: npm --prefix frontend ci
+      - name: Root lint (frontend lint + go vet + script syntax)
         run: npm run lint
-      - name: Frontend lint and typecheck
-        run: |
-          npm --prefix frontend ci
-          npm --prefix frontend run lint
-          npm --prefix frontend run typecheck
+      - name: Frontend typecheck
+        run: npm --prefix frontend run typecheck
 
   unit:
     name: Unit tests

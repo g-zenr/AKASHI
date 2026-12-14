@@ -323,7 +323,7 @@ export default function Goals() {
                           onChange={() => toggleMsMut.mutate(m)}
                           aria-label={`${isAchieved(m.status) ? 'Reopen' : 'Complete'} milestone ${m.title}`}
                         />
-                        <span className={`min-w-0 flex-1 truncate ${isAchieved(m.status) ? 'text-zinc-400 line-through dark:text-zinc-500' : ''}`}>
+                        <span className={`min-w-0 flex-1 truncate ${isAchieved(m.status) ? 'text-zinc-500 line-through dark:text-zinc-400' : ''}`}>
                           {m.title || '(untitled milestone)'}
                         </span>
                         {m.dueDate ? <span className="shrink-0 text-xs text-zinc-500">{m.dueDate}</span> : null}

@@ -220,11 +220,17 @@ func (s *Server) wrap(next http.Handler) http.Handler {
 
 		sw := &statusWriter{ResponseWriter: w, status: 200}
 		start := time.Now()
+		var gz *gzipResponseWriter
 		s.metrics.inflight.Add(1)
 		defer func() {
 			if rec := recover(); rec != nil {
 				s.log.Error("panic", "error", fmt.Sprint(rec))
-				httpx.WriteError(sw, r, httpx.Internal())
+				if gz != nil && gz.started() {
+					httpx.WriteError(gz, r, httpx.Internal())
+					_ = gz.Close()
+				} else {
+					httpx.WriteError(sw, r, httpx.Internal())
+				}
 			}
 			s.metrics.inflight.Add(-1)
 			s.metrics.record(metricsRouteLabel(r), sw.status, time.Since(start))
@@ -274,11 +280,8 @@ func (s *Server) wrap(next http.Handler) http.Handler {
 		// auth keeps this out of ambient-credential compression attack
 		// shape; document downloads (binary streams) are excluded.
 		var out http.ResponseWriter = sw
-		var gz *gzipResponseWriter
 		if r.Method == http.MethodGet && strings.HasPrefix(r.URL.Path, "/api/v1/") && !strings.HasSuffix(r.URL.Path, "/download") && acceptsGzip(r) {
-			gz = &gzipResponseWriter{ResponseWriter: sw, gz: gzip.NewWriter(sw)}
-			sw.Header().Set("Content-Encoding", "gzip")
-			sw.Header().Add("Vary", "Accept-Encoding")
+			gz = &gzipResponseWriter{ResponseWriter: sw, method: r.Method}
 			out = gz
 		}
 		next.ServeHTTP(out, r)
@@ -289,16 +292,77 @@ func (s *Server) wrap(next http.Handler) http.Handler {
 }
 
 // gzipResponseWriter compresses the response body through gzip.Writer.
+// The decision is deferred until the handler picks a status: no
+// Content-Encoding is emitted for 204/304/1xx, error statuses (>=400),
+// HEAD, ranged replies, handler-encoded replies, or attachment
+// downloads (Content-Disposition). Content-Length is dropped when
+// compressing because the compressed length is unknown.
 type gzipResponseWriter struct {
 	http.ResponseWriter
-	gz *gzip.Writer
+	gz            *gzip.Writer
+	method        string
+	headerWritten bool
+	compress      bool
+	closed        bool
+}
+
+func (w *gzipResponseWriter) WriteHeader(status int) {
+	if w.headerWritten {
+		return
+	}
+	w.headerWritten = true
+	switch {
+	case w.method == http.MethodHead, status == http.StatusNoContent,
+		status == http.StatusNotModified, status < 200, status >= 400:
+		// Never compress: no body is allowed (204/304/HEAD) or the
+		// payload is an error the client must read verbatim.
+	default:
+		h := w.Header()
+		if h.Get("Content-Encoding") == "" && h.Get("Content-Range") == "" &&
+			!strings.Contains(h.Get("Content-Disposition"), "attachment") {
+			w.compress = true
+			h.Set("Content-Encoding", "gzip")
+			h.Add("Vary", "Accept-Encoding")
+			h.Del("Content-Length")
+			w.gz = gzip.NewWriter(w.ResponseWriter)
+		}
+	}
+	w.ResponseWriter.WriteHeader(status)
 }
 
 func (w *gzipResponseWriter) Write(b []byte) (int, error) {
-	return w.gz.Write(b)
+	if !w.headerWritten {
+		w.WriteHeader(http.StatusOK)
+	}
+	if w.compress {
+		return w.gz.Write(b)
+	}
+	return w.ResponseWriter.Write(b)
 }
 
-func (w *gzipResponseWriter) Close() error { return w.gz.Close() }
+func (w *gzipResponseWriter) Flush() {
+	if w.gz != nil {
+		_ = w.gz.Flush()
+	}
+	if f, ok := w.ResponseWriter.(http.Flusher); ok {
+		f.Flush()
+	}
+}
+
+func (w *gzipResponseWriter) Unwrap() http.ResponseWriter { return w.ResponseWriter }
+
+func (w *gzipResponseWriter) started() bool { return w.gz != nil }
+
+func (w *gzipResponseWriter) Close() error {
+	if w.closed {
+		return nil
+	}
+	w.closed = true
+	if w.gz != nil {
+		return w.gz.Close()
+	}
+	return nil
+}
 
 func (s *Server) securityHeaders(r *http.Request, w http.ResponseWriter) {
 	h := w.Header()
@@ -767,11 +831,27 @@ func (s *Server) serveStaticFile(w http.ResponseWriter, r *http.Request, full st
 }
 
 func acceptsGzip(r *http.Request) bool {
+	// An explicit gzip entry wins over "*"; q=0 refuses that encoding.
+	starOK := false
 	for _, part := range strings.Split(r.Header.Get("Accept-Encoding"), ",") {
-		part = strings.TrimSpace(strings.Split(part, ";")[0])
-		if part == "gzip" || part == "*" {
-			return true
+		pieces := strings.Split(part, ";")
+		token := strings.ToLower(strings.TrimSpace(pieces[0]))
+		if token != "gzip" && token != "*" {
+			continue
 		}
+		accepted := true
+		for _, p := range pieces[1:] {
+			kv := strings.SplitN(strings.TrimSpace(p), "=", 2)
+			if len(kv) == 2 && strings.TrimSpace(kv[0]) == "q" {
+				if q, err := strconv.ParseFloat(strings.TrimSpace(kv[1]), 64); err == nil && q <= 0 {
+					accepted = false
+				}
+			}
+		}
+		if token == "gzip" {
+			return accepted
+		}
+		starOK = accepted
 	}
-	return false
+	return starOK
 }

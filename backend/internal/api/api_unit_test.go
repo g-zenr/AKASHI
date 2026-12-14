@@ -209,6 +209,84 @@ func TestAPIGzipResponse(t *testing.T) {
 	}
 }
 
+// The lazy gzip writer must never label bodyless or error replies as
+// gzip: 204/304/HEAD, >=400 error paths, attachment downloads, and
+// clients sending gzip;q=0 all stay plain.
+func TestAPIGzipExclusions(t *testing.T) {
+	s := testServer(t, nil)
+	// Error paths through the full handler stay plain JSON.
+	for _, tc := range []struct{ path, wantBody string }{
+		{"/api/v1/nope", "not_found"},
+		{"/api/v1/me", "unauthorized"},
+	} {
+		req := httptest.NewRequest(http.MethodGet, tc.path, nil)
+		req.Header.Set("Accept-Encoding", "gzip")
+		rec := httptest.NewRecorder()
+		s.Handler().ServeHTTP(rec, req)
+		if rec.Header().Get("Content-Encoding") != "" {
+			t.Fatalf("%s: error response got Content-Encoding %q", tc.path, rec.Header().Get("Content-Encoding"))
+		}
+		if !strings.Contains(rec.Body.String(), tc.wantBody) {
+			t.Fatalf("%s: plain error body expected, got %q", tc.path, rec.Body.String())
+		}
+	}
+	// gzip;q=0 is an explicit refusal.
+	req := httptest.NewRequest(http.MethodGet, "/api/v1/config", nil)
+	req.Header.Set("Accept-Encoding", "gzip;q=0")
+	rec := httptest.NewRecorder()
+	s.Handler().ServeHTTP(rec, req)
+	if rec.Header().Get("Content-Encoding") != "" || !strings.Contains(rec.Body.String(), "authUrl") {
+		t.Fatalf("gzip;q=0 must stay plain: %q %q", rec.Header().Get("Content-Encoding"), rec.Body.String())
+	}
+	// HEAD never gets Content-Encoding.
+	req = httptest.NewRequest(http.MethodHead, "/api/v1/config", nil)
+	req.Header.Set("Accept-Encoding", "gzip")
+	rec = httptest.NewRecorder()
+	s.Handler().ServeHTTP(rec, req)
+	if rec.Header().Get("Content-Encoding") != "" {
+		t.Fatalf("HEAD got Content-Encoding %q", rec.Header().Get("Content-Encoding"))
+	}
+	// Writer-level: 204/304 carry no encoding and no body bytes.
+	for _, status := range []int{http.StatusNoContent, http.StatusNotModified} {
+		base := httptest.NewRecorder()
+		gw := &gzipResponseWriter{ResponseWriter: base, method: http.MethodGet}
+		gw.WriteHeader(status)
+		_ = gw.Close()
+		if base.Header().Get("Content-Encoding") != "" || base.Body.Len() != 0 || base.Code != status {
+			t.Fatalf("status %d: encoding=%q body=%q code=%d", status, base.Header().Get("Content-Encoding"), base.Body.String(), base.Code)
+		}
+	}
+	// Attachment downloads keep their Content-Length and stay plain.
+	base := httptest.NewRecorder()
+	gw := &gzipResponseWriter{ResponseWriter: base, method: http.MethodGet}
+	gw.Header().Set("Content-Disposition", "attachment; filename=\"expenses.csv\"")
+	gw.Header().Set("Content-Length", "5")
+	gw.WriteHeader(http.StatusOK)
+	if _, err := gw.Write([]byte("hello")); err != nil {
+		t.Fatal(err)
+	}
+	if err := gw.Close(); err != nil {
+		t.Fatal(err)
+	}
+	// Close is idempotent.
+	if err := gw.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if base.Header().Get("Content-Encoding") != "" || base.Header().Get("Content-Length") != "5" || base.Body.String() != "hello" {
+		t.Fatalf("attachment must stay plain: ce=%q cl=%q body=%q", base.Header().Get("Content-Encoding"), base.Header().Get("Content-Length"), base.Body.String())
+	}
+	// A compressible 200 drops a stale Content-Length.
+	base = httptest.NewRecorder()
+	gw = &gzipResponseWriter{ResponseWriter: base, method: http.MethodGet}
+	gw.Header().Set("Content-Length", "5")
+	gw.WriteHeader(http.StatusOK)
+	_, _ = gw.Write([]byte("hello"))
+	_ = gw.Close()
+	if base.Header().Get("Content-Encoding") != "gzip" || base.Header().Get("Content-Length") != "" {
+		t.Fatalf("compressible 200: ce=%q cl=%q", base.Header().Get("Content-Encoding"), base.Header().Get("Content-Length"))
+	}
+}
+
 // BD-03: refresh grants must not draw from the password-grant bucket, and
 // Retry-After must reflect the real refill interval (5/min -> ~12s), not 60.
 func TestTokenRateLimitSeparatesRefreshGrant(t *testing.T) {

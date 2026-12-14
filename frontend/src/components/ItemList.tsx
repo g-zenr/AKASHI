@@ -48,7 +48,7 @@ export function ItemRow({
       <div className="min-w-0 flex-1">
         {onSelect ? (
           <button type="button" onClick={() => onSelect(item)} className="block w-full text-left">
-            <span className={`block truncate font-medium ${isDone(item.status) ? 'text-zinc-400 line-through dark:text-zinc-500' : 'text-zinc-900 dark:text-zinc-50'}`}>
+            <span className={`block truncate font-medium ${isDone(item.status) ? 'text-zinc-500 line-through dark:text-zinc-400' : 'text-zinc-900 dark:text-zinc-50'}`}>
               {item.title || '(untitled)'}
             </span>
           </button>

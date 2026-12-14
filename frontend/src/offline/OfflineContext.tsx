@@ -147,7 +147,7 @@ export function OfflineProvider({ children }: { children: ReactNode }) {
         emitSyncChanged();
       }
     },
-    [workspaceId, refreshCounts],
+    [workspaceId, refreshCounts, queryClient],
   );
 
   useEffect(() => subscribeSyncChanged(() => void refreshCounts()), [refreshCounts]);

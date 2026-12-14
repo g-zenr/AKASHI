@@ -218,7 +218,16 @@ export async function expectNoAxeViolations(page: Page, label: string): Promise<
   await page.route('**/axe-injected.js', async (route) => {
     await route.fulfill({ contentType: 'application/javascript', body: axeSource });
   });
-  await page.addScriptTag({ url: `${BASE_URL}/axe-injected.js` });
+  try {
+    await page.addScriptTag({ url: `${BASE_URL}/axe-injected.js` });
+  } catch {
+    // WebKit does not route-intercept script requests from
+    // service-worker-controlled pages, so the fulfilled route is
+    // unreachable there; evaluate the same local axe source instead.
+    await page.evaluate((src: string) => {
+      (0, eval)(src);
+    }, axeSource);
+  }
   const violations = await page.evaluate(async () => {
     const axe = (window as any).axe;
     const result = await axe.run(document, { resultTypes: ['violations'] });

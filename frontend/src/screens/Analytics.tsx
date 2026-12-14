@@ -116,7 +116,9 @@ export default function Analytics() {
             </Suspense>
           </section>
 
-          <section aria-label="Tasks per day table" tabIndex={0} className={`${cardCls} max-h-80 overflow-auto p-0`}>
+          <section aria-label="Tasks per day table" className={`${cardCls} p-0`}>
+            {/* eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- scrollable region must be keyboard-focusable */}
+            <div role="region" aria-label="Tasks per day table, scrollable" tabIndex={0} className="max-h-80 overflow-auto">
             <table className="w-full text-left text-sm">
               <caption className="px-4 pt-3 text-left font-semibold">Tasks per day (table equivalent of the chart)</caption>
               <thead>
@@ -136,6 +138,7 @@ export default function Analytics() {
                 ))}
               </tbody>
             </table>
+            </div>
           </section>
 
           <section aria-label="Expenses by currency" className={`${cardCls} overflow-x-auto p-0`}>

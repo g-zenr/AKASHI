@@ -346,7 +346,9 @@ export default function Expenses() {
       </div>
 
       {summaries.length ? (
-        <section aria-label="Summaries by currency" tabIndex={0} className={`${cardCls} mb-5 overflow-x-auto p-0`}>
+        <section aria-label="Summaries by currency" className={`${cardCls} mb-5 p-0`}>
+          {/* eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- scrollable region must be keyboard-focusable */}
+          <div role="region" aria-label="Summaries by currency, scrollable" tabIndex={0} className="overflow-x-auto">
           <table className="w-full text-left text-sm">
             <caption className="px-4 pt-3 text-left font-semibold">Summaries by currency{month ? ` — ${month}` : ''}</caption>
             <thead>
@@ -368,6 +370,7 @@ export default function Expenses() {
               ))}
             </tbody>
           </table>
+          </div>
         </section>
       ) : null}
 
