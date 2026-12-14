@@ -85,36 +85,53 @@ test('E2E-01 owner day: capture, schedule, complete, journal, today', async ({ a
 // Regression for the E2E-01 reload flake, offline variant: a completion queued
 // in Dexie must still show completed after a reload even while every sync push
 // is blocked, and must replay (same mutationId) once sync is allowed again.
+// Sync is blocked with context.setOffline (not page.route abort): WebKit does
+// not route-intercept requests from service-worker-controlled pages, and
+// postDataJSON()/postData() yield nothing there. The queued mutationId is
+// read back from IndexedDB instead - the same record replay uses.
 test('E2E-01b queued completion survives reload while sync is blocked', async ({ authed, page }) => {
   const title = uniq('Queued complete task');
   const created = await apiRequest('POST', `/api/v1/workspaces/${authed.wsId}/tasks`, { title, status: 'todo' });
   expect([200, 201]).toContain(created.status);
+  const taskId = (created.body?.item || created.body)?.id as string;
+  expect(taskId).toBeTruthy();
   await page.goto('/settings/offline');
   await page.getByLabel(new RegExp(`Enable offline caching for ${authed.wsName}`)).click();
   await expect(page.getByLabel(new RegExp(`Enable offline caching for ${authed.wsName}`))).toBeChecked();
   await page.goto('/tasks');
   await expect(page.getByLabel(new RegExp(`Complete ${title}`))).toBeVisible();
-  const mutationIds: string[] = [];
-  await page.route('**/sync/mutations', async (route) => {
-    try {
-      const body = route.request().postDataJSON() as { mutations?: { mutationId?: string }[] };
-      if (body?.mutations?.[0]?.mutationId) mutationIds.push(body.mutations[0].mutationId);
-    } catch { /* ignore */ }
-    await route.abort('failed').catch(() => undefined);
-  });
+  const queuedIds = () => page.evaluate(async (id) => {
+    const db = await new Promise<IDBDatabase>((resolve, reject) => {
+      const r = indexedDB.open('akashi-offline');
+      r.onsuccess = () => resolve(r.result);
+      r.onerror = () => reject(r.error);
+    });
+    const all = await new Promise<{ mutationId?: string; mutation?: { mutationId?: string; id?: string } }[]>((resolve, reject) => {
+      const q = db.transaction('mutations', 'readonly').objectStore('mutations').getAll();
+      q.onsuccess = () => resolve(q.result as never);
+      q.onerror = () => reject(q.error);
+    });
+    db.close();
+    return all
+      .filter((m) => m.mutation?.id === id)
+      .map((m) => m.mutation?.mutationId || m.mutationId || '')
+      .filter(Boolean);
+  }, taskId);
+  await page.context().setOffline(true);
   await page.getByLabel(new RegExp(`Complete ${title}`)).click();
   await expect(page.getByText(/pending sync/)).toBeVisible({ timeout: 20_000 });
   await expect(page.getByLabel(new RegExp(`Reopen ${title}`))).toBeChecked();
+  await expect.poll(queuedIds, { timeout: 10_000 }).toHaveLength(1);
+  const idsBeforeReload = await queuedIds();
   await page.reload();
   await expect(page.getByLabel(new RegExp(`Reopen ${title}`))).toBeChecked({ timeout: 20_000 });
-  await page.unroute('**/sync/mutations');
+  await expect.poll(queuedIds, { timeout: 10_000 }).toEqual(idsBeforeReload);
+  await page.context().setOffline(false);
   await page.reload();
   await expect.poll(async () => {
     const items = await listItems(authed.wsId, 'tasks');
     return items.find((i) => i.title === title)?.status ?? '';
   }, { timeout: 30_000 }).toBe('done');
-  expect(mutationIds.length).toBeGreaterThan(0);
-  expect(new Set(mutationIds).size).toBe(1);
   await expect(page.getByLabel(new RegExp(`Reopen ${title}`))).toBeChecked({ timeout: 20_000 });
 });
 
@@ -467,20 +484,27 @@ test('E2E-10 P2 daily life aggregates are deterministic', async ({ authed, page 
   await expect(page.getByText(/Habits in range: 1 done, 0 skipped\. Journal days: 1\. Learning minutes: 30\./)).toBeVisible();
 });
 
-// BD-01 in docs/execution/BACKEND_DEFECTS.md: the dashboard date buckets
-// must contain tasks only (master plan F01). Expected to fail until the
-// backend restricts handleDashboard to type='task'.
+// BD-01 in docs/execution/BACKEND_DEFECTS.md (fixed): the dashboard date
+// buckets contain tasks only (master plan F01); handleDashboard restricts
+// to type='task'. This used to be test.fail() with a non-exact 'Entry'
+// label that strict-mode-violated on the 'Entry date' input, so the
+// dashboard assertion below never ran - and a passing body under
+// test.fail() would invert to an unexpected-pass CI failure.
 test('BD-01 dashboard Today bucket contains only tasks', async ({ authed, page }) => {
-  test.fail();
   const journalTitle = uniq('Dashboard journal');
   await page.goto('/journal');
   await page.getByRole('button', { name: 'New entry', exact: true }).first().click();
   const jform = await section(page, 'New journal entry');
   await jform.getByLabel('Title (optional)').fill(journalTitle);
-  await jform.getByLabel('Entry').fill('dated today');
+  await jform.getByLabel('Entry', { exact: true }).fill('dated today');
   await jform.getByRole('button', { name: 'Save entry' }).click();
   await expect(page.getByText(new RegExp(`Journal entry for ${todayInTz()} saved`))).toBeVisible();
+  // Positive control: a dated task today, so the Today tasks section renders
+  // (an empty bucket shows the empty state instead of the section).
+  const taskTitle = uniq('Dashboard task');
+  await createTask(page, taskTitle, { dueDate: todayInTz() });
   await page.goto('/today');
+  await expect(page.locator('section[aria-label="Today tasks"]')).toContainText(taskTitle);
   await expect(page.locator('section[aria-label="Today tasks"]')).not.toContainText(journalTitle);
 });
 

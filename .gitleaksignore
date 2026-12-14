@@ -1,0 +1,163 @@
+# gitleaks history-scan ignores, exact fingerprints only (no path/regex ignores,
+# no .gitleaks.toml - a custom config would replace the default ruleset).
+#
+# 1) Synthetic test password: backend/internal/api/integration_flows_test.go
+#    asserts sign-up stays disabled (commit 95925c1 line 822, before the
+#    inline gitleaks:allow on that line existed).
+# 2) docs/sbom/govulncheck.json false positives in commit d3d64e3: the raw
+#    govulncheck JSON embeds Go advisory URLs of the form
+#    https://go.googlesource.com/go/+/<40-hex public commit hash>, which the
+#    sourcegraph-access-token rule matches. Verified by inspecting the
+#    matches: every one is such a public commit hash, none is a secret.
+#    The regenerated evidence replaces that file with a compact summary;
+#    these fingerprints cover the already-committed historical version.
+# Any other finding - same secret elsewhere, same files in other commits,
+# or anything new - still fails the scan.
+95925c19a36f5d5d9c24ae6dbda092116005f666:backend/internal/api/integration_flows_test.go:generic-api-key:822
+d3d64e3d9ba7cba633bb4ed94d4f53c583784593:docs/sbom/govulncheck.json:sourcegraph-access-token:1037
+d3d64e3d9ba7cba633bb4ed94d4f53c583784593:docs/sbom/govulncheck.json:sourcegraph-access-token:1114
+d3d64e3d9ba7cba633bb4ed94d4f53c583784593:docs/sbom/govulncheck.json:sourcegraph-access-token:1191
+d3d64e3d9ba7cba633bb4ed94d4f53c583784593:docs/sbom/govulncheck.json:sourcegraph-access-token:1275
+d3d64e3d9ba7cba633bb4ed94d4f53c583784593:docs/sbom/govulncheck.json:sourcegraph-access-token:1355
+d3d64e3d9ba7cba633bb4ed94d4f53c583784593:docs/sbom/govulncheck.json:sourcegraph-access-token:137
+d3d64e3d9ba7cba633bb4ed94d4f53c583784593:docs/sbom/govulncheck.json:sourcegraph-access-token:1435
+d3d64e3d9ba7cba633bb4ed94d4f53c583784593:docs/sbom/govulncheck.json:sourcegraph-access-token:1515
+d3d64e3d9ba7cba633bb4ed94d4f53c583784593:docs/sbom/govulncheck.json:sourcegraph-access-token:1595
+d3d64e3d9ba7cba633bb4ed94d4f53c583784593:docs/sbom/govulncheck.json:sourcegraph-access-token:1672
+d3d64e3d9ba7cba633bb4ed94d4f53c583784593:docs/sbom/govulncheck.json:sourcegraph-access-token:1749
+d3d64e3d9ba7cba633bb4ed94d4f53c583784593:docs/sbom/govulncheck.json:sourcegraph-access-token:1827
+d3d64e3d9ba7cba633bb4ed94d4f53c583784593:docs/sbom/govulncheck.json:sourcegraph-access-token:1907
+d3d64e3d9ba7cba633bb4ed94d4f53c583784593:docs/sbom/govulncheck.json:sourcegraph-access-token:1986
+d3d64e3d9ba7cba633bb4ed94d4f53c583784593:docs/sbom/govulncheck.json:sourcegraph-access-token:2063
+d3d64e3d9ba7cba633bb4ed94d4f53c583784593:docs/sbom/govulncheck.json:sourcegraph-access-token:209
+d3d64e3d9ba7cba633bb4ed94d4f53c583784593:docs/sbom/govulncheck.json:sourcegraph-access-token:21241
+d3d64e3d9ba7cba633bb4ed94d4f53c583784593:docs/sbom/govulncheck.json:sourcegraph-access-token:2140
+d3d64e3d9ba7cba633bb4ed94d4f53c583784593:docs/sbom/govulncheck.json:sourcegraph-access-token:21565
+d3d64e3d9ba7cba633bb4ed94d4f53c583784593:docs/sbom/govulncheck.json:sourcegraph-access-token:21569
+d3d64e3d9ba7cba633bb4ed94d4f53c583784593:docs/sbom/govulncheck.json:sourcegraph-access-token:21573
+d3d64e3d9ba7cba633bb4ed94d4f53c583784593:docs/sbom/govulncheck.json:sourcegraph-access-token:21577
+d3d64e3d9ba7cba633bb4ed94d4f53c583784593:docs/sbom/govulncheck.json:sourcegraph-access-token:21796
+d3d64e3d9ba7cba633bb4ed94d4f53c583784593:docs/sbom/govulncheck.json:sourcegraph-access-token:21910
+d3d64e3d9ba7cba633bb4ed94d4f53c583784593:docs/sbom/govulncheck.json:sourcegraph-access-token:21976
+d3d64e3d9ba7cba633bb4ed94d4f53c583784593:docs/sbom/govulncheck.json:sourcegraph-access-token:22054
+d3d64e3d9ba7cba633bb4ed94d4f53c583784593:docs/sbom/govulncheck.json:sourcegraph-access-token:2217
+d3d64e3d9ba7cba633bb4ed94d4f53c583784593:docs/sbom/govulncheck.json:sourcegraph-access-token:2297
+d3d64e3d9ba7cba633bb4ed94d4f53c583784593:docs/sbom/govulncheck.json:sourcegraph-access-token:2378
+d3d64e3d9ba7cba633bb4ed94d4f53c583784593:docs/sbom/govulncheck.json:sourcegraph-access-token:2457
+d3d64e3d9ba7cba633bb4ed94d4f53c583784593:docs/sbom/govulncheck.json:sourcegraph-access-token:2540
+d3d64e3d9ba7cba633bb4ed94d4f53c583784593:docs/sbom/govulncheck.json:sourcegraph-access-token:2623
+d3d64e3d9ba7cba633bb4ed94d4f53c583784593:docs/sbom/govulncheck.json:sourcegraph-access-token:2703
+d3d64e3d9ba7cba633bb4ed94d4f53c583784593:docs/sbom/govulncheck.json:sourcegraph-access-token:2789
+d3d64e3d9ba7cba633bb4ed94d4f53c583784593:docs/sbom/govulncheck.json:sourcegraph-access-token:283
+d3d64e3d9ba7cba633bb4ed94d4f53c583784593:docs/sbom/govulncheck.json:sourcegraph-access-token:2893
+d3d64e3d9ba7cba633bb4ed94d4f53c583784593:docs/sbom/govulncheck.json:sourcegraph-access-token:3008
+d3d64e3d9ba7cba633bb4ed94d4f53c583784593:docs/sbom/govulncheck.json:sourcegraph-access-token:3086
+d3d64e3d9ba7cba633bb4ed94d4f53c583784593:docs/sbom/govulncheck.json:sourcegraph-access-token:3270
+d3d64e3d9ba7cba633bb4ed94d4f53c583784593:docs/sbom/govulncheck.json:sourcegraph-access-token:3358
+d3d64e3d9ba7cba633bb4ed94d4f53c583784593:docs/sbom/govulncheck.json:sourcegraph-access-token:3432
+d3d64e3d9ba7cba633bb4ed94d4f53c583784593:docs/sbom/govulncheck.json:sourcegraph-access-token:3514
+d3d64e3d9ba7cba633bb4ed94d4f53c583784593:docs/sbom/govulncheck.json:sourcegraph-access-token:3594
+d3d64e3d9ba7cba633bb4ed94d4f53c583784593:docs/sbom/govulncheck.json:sourcegraph-access-token:3790
+d3d64e3d9ba7cba633bb4ed94d4f53c583784593:docs/sbom/govulncheck.json:sourcegraph-access-token:3867
+d3d64e3d9ba7cba633bb4ed94d4f53c583784593:docs/sbom/govulncheck.json:sourcegraph-access-token:3944
+d3d64e3d9ba7cba633bb4ed94d4f53c583784593:docs/sbom/govulncheck.json:sourcegraph-access-token:4024
+d3d64e3d9ba7cba633bb4ed94d4f53c583784593:docs/sbom/govulncheck.json:sourcegraph-access-token:4103
+d3d64e3d9ba7cba633bb4ed94d4f53c583784593:docs/sbom/govulncheck.json:sourcegraph-access-token:4175
+d3d64e3d9ba7cba633bb4ed94d4f53c583784593:docs/sbom/govulncheck.json:sourcegraph-access-token:4247
+d3d64e3d9ba7cba633bb4ed94d4f53c583784593:docs/sbom/govulncheck.json:sourcegraph-access-token:4330
+d3d64e3d9ba7cba633bb4ed94d4f53c583784593:docs/sbom/govulncheck.json:sourcegraph-access-token:4402
+d3d64e3d9ba7cba633bb4ed94d4f53c583784593:docs/sbom/govulncheck.json:sourcegraph-access-token:441
+d3d64e3d9ba7cba633bb4ed94d4f53c583784593:docs/sbom/govulncheck.json:sourcegraph-access-token:4474
+d3d64e3d9ba7cba633bb4ed94d4f53c583784593:docs/sbom/govulncheck.json:sourcegraph-access-token:4554
+d3d64e3d9ba7cba633bb4ed94d4f53c583784593:docs/sbom/govulncheck.json:sourcegraph-access-token:457
+d3d64e3d9ba7cba633bb4ed94d4f53c583784593:docs/sbom/govulncheck.json:sourcegraph-access-token:461
+d3d64e3d9ba7cba633bb4ed94d4f53c583784593:docs/sbom/govulncheck.json:sourcegraph-access-token:4640
+d3d64e3d9ba7cba633bb4ed94d4f53c583784593:docs/sbom/govulncheck.json:sourcegraph-access-token:465
+d3d64e3d9ba7cba633bb4ed94d4f53c583784593:docs/sbom/govulncheck.json:sourcegraph-access-token:4720
+d3d64e3d9ba7cba633bb4ed94d4f53c583784593:docs/sbom/govulncheck.json:sourcegraph-access-token:4829
+d3d64e3d9ba7cba633bb4ed94d4f53c583784593:docs/sbom/govulncheck.json:sourcegraph-access-token:4907
+d3d64e3d9ba7cba633bb4ed94d4f53c583784593:docs/sbom/govulncheck.json:sourcegraph-access-token:4984
+d3d64e3d9ba7cba633bb4ed94d4f53c583784593:docs/sbom/govulncheck.json:sourcegraph-access-token:544
+d3d64e3d9ba7cba633bb4ed94d4f53c583784593:docs/sbom/govulncheck.json:sourcegraph-access-token:548
+d3d64e3d9ba7cba633bb4ed94d4f53c583784593:docs/sbom/govulncheck.json:sourcegraph-access-token:629
+d3d64e3d9ba7cba633bb4ed94d4f53c583784593:docs/sbom/govulncheck.json:sourcegraph-access-token:701
+d3d64e3d9ba7cba633bb4ed94d4f53c583784593:docs/sbom/govulncheck.json:sourcegraph-access-token:778
+d3d64e3d9ba7cba633bb4ed94d4f53c583784593:docs/sbom/govulncheck.json:sourcegraph-access-token:858
+d3d64e3d9ba7cba633bb4ed94d4f53c583784593:docs/sbom/govulncheck.json:sourcegraph-access-token:935
+
+# 3) Regenerated raw govulncheck stream at
+#    docs/execution/ci-evidence/govulncheck.json (2026-12-15 run): every
+#    match is a public go.googlesource.com commit hash in an advisory URL
+#    (go.googlesource.com/go, /net, /text and github.com commit URLs, verified line by line; 70 matches in git-history mode), matched by the
+#    sourcegraph-access-token rule. Global fingerprints (path:rule:line, no
+#    commit) so the entry survives the commit that adds this evidence file.
+docs/execution/ci-evidence/govulncheck.json:sourcegraph-access-token:137
+docs/execution/ci-evidence/govulncheck.json:sourcegraph-access-token:209
+docs/execution/ci-evidence/govulncheck.json:sourcegraph-access-token:283
+docs/execution/ci-evidence/govulncheck.json:sourcegraph-access-token:441
+docs/execution/ci-evidence/govulncheck.json:sourcegraph-access-token:457
+docs/execution/ci-evidence/govulncheck.json:sourcegraph-access-token:461
+docs/execution/ci-evidence/govulncheck.json:sourcegraph-access-token:465
+docs/execution/ci-evidence/govulncheck.json:sourcegraph-access-token:544
+docs/execution/ci-evidence/govulncheck.json:sourcegraph-access-token:548
+docs/execution/ci-evidence/govulncheck.json:sourcegraph-access-token:629
+docs/execution/ci-evidence/govulncheck.json:sourcegraph-access-token:701
+docs/execution/ci-evidence/govulncheck.json:sourcegraph-access-token:778
+docs/execution/ci-evidence/govulncheck.json:sourcegraph-access-token:858
+docs/execution/ci-evidence/govulncheck.json:sourcegraph-access-token:935
+docs/execution/ci-evidence/govulncheck.json:sourcegraph-access-token:1037
+docs/execution/ci-evidence/govulncheck.json:sourcegraph-access-token:1114
+docs/execution/ci-evidence/govulncheck.json:sourcegraph-access-token:1191
+docs/execution/ci-evidence/govulncheck.json:sourcegraph-access-token:1275
+docs/execution/ci-evidence/govulncheck.json:sourcegraph-access-token:1355
+docs/execution/ci-evidence/govulncheck.json:sourcegraph-access-token:1435
+docs/execution/ci-evidence/govulncheck.json:sourcegraph-access-token:1515
+docs/execution/ci-evidence/govulncheck.json:sourcegraph-access-token:1595
+docs/execution/ci-evidence/govulncheck.json:sourcegraph-access-token:1672
+docs/execution/ci-evidence/govulncheck.json:sourcegraph-access-token:1749
+docs/execution/ci-evidence/govulncheck.json:sourcegraph-access-token:1827
+docs/execution/ci-evidence/govulncheck.json:sourcegraph-access-token:1907
+docs/execution/ci-evidence/govulncheck.json:sourcegraph-access-token:1986
+docs/execution/ci-evidence/govulncheck.json:sourcegraph-access-token:2063
+docs/execution/ci-evidence/govulncheck.json:sourcegraph-access-token:2140
+docs/execution/ci-evidence/govulncheck.json:sourcegraph-access-token:2217
+docs/execution/ci-evidence/govulncheck.json:sourcegraph-access-token:2297
+docs/execution/ci-evidence/govulncheck.json:sourcegraph-access-token:2378
+docs/execution/ci-evidence/govulncheck.json:sourcegraph-access-token:2457
+docs/execution/ci-evidence/govulncheck.json:sourcegraph-access-token:2540
+docs/execution/ci-evidence/govulncheck.json:sourcegraph-access-token:2623
+docs/execution/ci-evidence/govulncheck.json:sourcegraph-access-token:2703
+docs/execution/ci-evidence/govulncheck.json:sourcegraph-access-token:2789
+docs/execution/ci-evidence/govulncheck.json:sourcegraph-access-token:2893
+docs/execution/ci-evidence/govulncheck.json:sourcegraph-access-token:3008
+docs/execution/ci-evidence/govulncheck.json:sourcegraph-access-token:3086
+docs/execution/ci-evidence/govulncheck.json:sourcegraph-access-token:3270
+docs/execution/ci-evidence/govulncheck.json:sourcegraph-access-token:3358
+docs/execution/ci-evidence/govulncheck.json:sourcegraph-access-token:3432
+docs/execution/ci-evidence/govulncheck.json:sourcegraph-access-token:3514
+docs/execution/ci-evidence/govulncheck.json:sourcegraph-access-token:3594
+docs/execution/ci-evidence/govulncheck.json:sourcegraph-access-token:3790
+docs/execution/ci-evidence/govulncheck.json:sourcegraph-access-token:3867
+docs/execution/ci-evidence/govulncheck.json:sourcegraph-access-token:3944
+docs/execution/ci-evidence/govulncheck.json:sourcegraph-access-token:4024
+docs/execution/ci-evidence/govulncheck.json:sourcegraph-access-token:4103
+docs/execution/ci-evidence/govulncheck.json:sourcegraph-access-token:4175
+docs/execution/ci-evidence/govulncheck.json:sourcegraph-access-token:4247
+docs/execution/ci-evidence/govulncheck.json:sourcegraph-access-token:4330
+docs/execution/ci-evidence/govulncheck.json:sourcegraph-access-token:4402
+docs/execution/ci-evidence/govulncheck.json:sourcegraph-access-token:4474
+docs/execution/ci-evidence/govulncheck.json:sourcegraph-access-token:4554
+docs/execution/ci-evidence/govulncheck.json:sourcegraph-access-token:4640
+docs/execution/ci-evidence/govulncheck.json:sourcegraph-access-token:4720
+docs/execution/ci-evidence/govulncheck.json:sourcegraph-access-token:4829
+docs/execution/ci-evidence/govulncheck.json:sourcegraph-access-token:4907
+docs/execution/ci-evidence/govulncheck.json:sourcegraph-access-token:4984
+docs/execution/ci-evidence/govulncheck.json:sourcegraph-access-token:21292
+docs/execution/ci-evidence/govulncheck.json:sourcegraph-access-token:21346
+docs/execution/ci-evidence/govulncheck.json:sourcegraph-access-token:21670
+docs/execution/ci-evidence/govulncheck.json:sourcegraph-access-token:21674
+docs/execution/ci-evidence/govulncheck.json:sourcegraph-access-token:21678
+docs/execution/ci-evidence/govulncheck.json:sourcegraph-access-token:21682
+docs/execution/ci-evidence/govulncheck.json:sourcegraph-access-token:21901
+docs/execution/ci-evidence/govulncheck.json:sourcegraph-access-token:21976
+docs/execution/ci-evidence/govulncheck.json:sourcegraph-access-token:22054

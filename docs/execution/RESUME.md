@@ -1,6 +1,6 @@
 # Resume — Akashi (exact next steps)
 
-State at handover: branch `main`, tested commit `443fec452b23fee303f5139c96aa0f20177e1ff7` (orchestrator-verified 2026-12-15, see [FINAL_ACCEPTANCE_REPORT.md](FINAL_ACCEPTANCE_REPORT.md) §6.1), plus uncommitted `docs/` closing documents from this pass. Overall verdict PARTIAL/BLOCKED. Read [BLOCKERS.md](BLOCKERS.md) before claiming COMPLETE. Never print or commit `.env` values.
+State at handover: branch `main`, base commit `ac4b703cdb5d0dbf7d49b09d7001c9c1c7ced0d2` plus the uncommitted CI-fix patch (see [ci-evidence/README.md](ci-evidence/README.md)). Local functional gates PASS in a fresh clone [CI] (all suites, Chromium/Firefox/WebKit 40/40, ENT-05 injection, scans 0 findings, OpenAPI lint 0 errors). Overall verdict remains PARTIAL/BLOCKED (no live deployment, no GitHub CI run yet, no physical iPhone). Read [BLOCKERS.md](BLOCKERS.md) before claiming COMPLETE. Never print or commit `.env` values. **This host right now:** main-stack port 55432 is Windows-reserved (B-16) — free it (elevated `netsh … delete excludedportrange … startport=55399` or restart Docker Desktop), then `docker compose up -d`.
 
 ## 1. Re-establish state (any new session, 2 minutes)
 
@@ -36,29 +36,26 @@ npm run docs-check
 npm run test-e2e            # Playwright Chromium profile, real stack must be running
 ```
 
-Browser matrix completion (B-06): run Firefox/WebKit in the Playwright Docker image / a Linux host, retain the report — do not rely on the Windows host where Application Control blocks the unsigned browsers ([../testing.md](../testing.md)).
+Browser matrix: DONE [CI] — Firefox/WebKit/Chromium each 40/40 in the Playwright Docker image (do not rely on the Windows host where Application Control blocks unsigned browsers, [../testing.md](../testing.md)). E2E in a container on this host: `docker run --rm --network host -e AKASHI_BASE_URL=http://127.0.0.1:8080 -v <repo>:/work/repo -w /work/repo/tests/e2e mcr.microsoft.com/playwright:v1.66.0-jammy npx playwright test --project=<browser>` — `--network host` keeps the secure-context origin (service workers/offline reload need it).
 
-## 4. Fix-first task: Chromium E2E-01 flake (B-01)
+## 4. Resolved: Chromium E2E-01 flake (B-01), fresh clone (B-04)
 
-```text
-npm run test-e2e            # reproduce; retain Playwright trace/report for the failing E2E-01 run
-```
+Both closed 2026-12-15 [CI]: E2E-01 was a test race (fixed in ac4b703) plus a stale `test.fail()` BD-01 test and a WebKit-incompatible route capture in E2E-01b (both fixed in the patch); fresh-clone setup + every CI job ran green in a temp clone outside OneDrive. Full record: [ci-evidence/README.md](ci-evidence/README.md). Remaining CI step is the orchestrator's commit/push (B-05) — CI now uploads `playwright-report/` + `test-results/` on failure.
 
-Record: exact failing step (“after reload”), trace path, rerun count, root cause, fix commit. Only a clean full Chromium run changes E2E-01 from FAIL.
-
-## 5. Fresh-clone verification (B-04) — NOT YET RUN, do it in a temp dir
+## 5. Fresh-clone verification (repeatable)
 
 ```text
 # stop this checkout's stack first so containers/ports are NOT reused concurrently
-docker compose down         # keeps volumes; never -v against volumes you did not create
-git clone <origin-url> <temp-dir>/akashi-fresh   # or copy the committed tree (uncommitted docs excluded until committed)
+docker compose stop         # keeps volumes; never down -v against volumes you did not create
+git clone <origin-url> <temp-dir>/akashi-fresh
 cd <temp-dir>/akashi-fresh
 npm run setup
 npm run lint && npm run typecheck && npm run test-unit && npm run test-integration
 npm --prefix frontend test && npm run build && npm run restore-test && npm run smoke && npm run docs-check
+npm run failure-injection docs/execution/ci-evidence/failure-injection.json   # ENT-05
 ```
 
-Record every exit code + test count in [EVIDENCE.md](EVIDENCE.md). Ports are fixed by AGENTS.md (PG 55432, GoTrue 59999, MinIO 59000/59001, API 8080, Vite 5173) — that is why the main stack must be stopped first.
+Record every exit code + test count in [EVIDENCE.md](EVIDENCE.md). Ports are fixed by AGENTS.md (PG 55432, GoTrue 59999, MinIO 59000/59001, API 8080, Vite 5173) — that is why the main stack must be stopped first. On this Windows host 55432 may be OS-reserved (B-16); on Linux/CI it is free.
 
 ## 6. Performance / scans refresh
 
@@ -69,7 +66,7 @@ npm run test-soak
 npm run test-bundle
 ```
 
-Scanners: follow the pinned procedures in [../dependency-inventory.md](../dependency-inventory.md) (govulncheck, Trivy, npm audit, gitleaks, Syft); file raw reports under `docs/sbom/` and update [../enterprise-readiness.md](../enterprise-readiness.md). Plainly retain the 50-VU/scale results — do not relabel misses as PASS ([../performance.md](../performance.md)).
+Scanners: follow the pinned procedures in [../dependency-inventory.md](../dependency-inventory.md) (govulncheck, Trivy, npm audit, gitleaks, Syft); file reports under `docs/sbom/` (+ raw govulncheck stream under [ci-evidence/](ci-evidence/README.md)) and update [../enterprise-readiness.md](../enterprise-readiness.md). Gitleaks ignores are exact fingerprints in `.gitleaksignore` only — never add a `.gitleaks.toml` (it would replace the default ruleset) or a broad path/regex ignore. OpenAPI lint: `npx -y @stoplight/spectral-cli@6.17.1 lint docs/openapi.yaml --ruleset .spectral.yaml --fail-severity error` (pinned container per [ci-evidence/README.md](ci-evidence/README.md)). Plainly retain the 50-VU/scale results — do not relabel misses as PASS ([../performance.md](../performance.md)).
 
 ## 7. Deployment path (only with owner authorisation — B-02/B-08/B-10)
 
@@ -85,4 +82,4 @@ Needs a real authorised instance + published versioned contract; qualify BND-05/
 
 ## Incomplete-tasks index
 
-B-01 E2E-01 flake → B-04 fresh clone → B-05 GitHub CI run → B-06 Firefox/WebKit retained reports → B-11 scan/SBOM refresh at release commit → B-02/B-08/B-10/B-09/B-03/B-13 hosted deployment, MFA, off-host backup, alerts, real iPhone, hosted rollback → B-07 Memora (optional). Full detail: [BLOCKERS.md](BLOCKERS.md).
+B-16 free main-stack port 55432 on this host → B-05 commit/push + GitHub CI run linked → B-02/B-08/B-10/B-09/B-03/B-13 hosted deployment, MFA, off-host backup, alerts, real iPhone, hosted rollback → B-07 Memora (optional). Resolved 2026-12-15 [CI]: B-01, B-04, B-06, B-11, B-14, B-15 (see [BLOCKERS.md](BLOCKERS.md)). Full detail: [BLOCKERS.md](BLOCKERS.md).

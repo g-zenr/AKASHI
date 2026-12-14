@@ -22,7 +22,9 @@ export default defineConfig({
   expect: { timeout: 15_000 },
   workers: 2,
   retries: 1,
-  reporter: [['list']],
+  // HTML + JSON reports land in playwright-report/ so CI can upload them as
+  // an artifact on failure (test-results/ alone held only traces).
+  reporter: [['list'], ['html', { outputFolder: 'playwright-report', open: 'never' }], ['json', { outputFile: 'playwright-report/results.json' }]],
   outputDir: 'test-results',
   use: {
     baseURL,

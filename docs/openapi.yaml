@@ -455,7 +455,7 @@ paths:
                 kind: { type: string, enum: [personal, work, other] }
                 timezone: { type: string }
                 currency: { type: string, pattern: '^[A-Z]{3}$' }
-                archived: { type: boolean, description: true archives (sets archivedAt), false restores. }
+                archived: { type: boolean, description: 'true archives (sets archivedAt), false restores.' }
       responses:
         '200': { description: Updated, content: { application/json: { schema: { $ref: '#/components/schemas/Workspace' } } } }
         '401': { $ref: '#/components/responses/Unauthorized' }
@@ -814,7 +814,7 @@ paths:
     get:
       summary: Bounded neighborhood graph (max 200 nodes, 500 edges, depth 3)
       parameters:
-        - { name: root, in: query, required: false, description: Start item uuid. Without root, seeds from most recently updated items., schema: { type: string, format: uuid } }
+        - { name: root, in: query, required: false, description: 'Start item uuid. Without root, seeds from most recently updated items.', schema: { type: string, format: uuid } }
         - { name: depth, in: query, required: false, schema: { type: integer, minimum: 0, maximum: 3, default: 1 } }
         - { name: type, in: query, required: false, schema: { $ref: '#/components/schemas/ItemType' } }
         - { name: relation, in: query, required: false, schema: { type: string, enum: [related, references, depends_on, supersedes, attachment] } }

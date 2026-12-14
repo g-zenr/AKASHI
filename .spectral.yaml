@@ -1,0 +1,7 @@
+# Spectral ruleset for docs/openapi.yaml (pinned linter:
+# @stoplight/spectral-cli@6.17.1 in the digest-pinned node:22-alpine image
+# from .github/workflows/ci.yml). Run:
+#   npx -y @stoplight/spectral-cli@6.17.1 lint docs/openapi.yaml --ruleset .spectral.yaml --fail-severity error
+# Style warnings (missing operationId/tags/descriptions, info/contact) are
+# accepted and reported, not hidden; schema errors fail the run.
+extends: spectral:oas

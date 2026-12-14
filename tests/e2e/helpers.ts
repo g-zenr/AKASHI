@@ -261,10 +261,18 @@ interface Authed {
 export const test = base.extend<{ authed: Authed }>({
   authed: async ({ page }, use) => {
     const externalRequests: string[] = [];
+    const localHosts = new Set(['127.0.0.1', 'localhost']);
+    try {
+      // In a container the app origin may be host.docker.internal or the
+      // compose service name; that origin is still local to the test run.
+      localHosts.add(new URL(BASE_URL).hostname);
+    } catch {
+      /* BASE_URL unparseable: keep the loopback defaults above */
+    }
     page.on('request', (req) => {
       try {
         const url = new URL(req.url());
-        if (url.hostname !== '127.0.0.1' && url.hostname !== 'localhost') externalRequests.push(req.url());
+        if (!localHosts.has(url.hostname)) externalRequests.push(req.url());
       } catch {
         /* ignore */
       }

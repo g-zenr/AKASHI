@@ -782,8 +782,10 @@ export function installMockFetch(): MockController {
     }
 
     if (rest.length === 1 && rest[0] === 'exports' && method === 'POST') {
-      const blob = new Blob(['PK\x03\x04 mock export manifest.json items.json links.json\n'], { type: 'application/zip' });
-      return new Response(blob, { status: 200, headers: { 'Content-Type': 'application/zip' } });
+      // String body, not a Blob: jsdom's Blob has no .stream(), which Node 22's
+      // undici Response requires (object.stream is not a function). The zip
+      // content type still drives res.blob().type, as a real download would.
+      return new Response('PK\x03\x04 mock export manifest.json items.json links.json\n', { status: 200, headers: { 'Content-Type': 'application/zip' } });
     }
 
     if (rest.length === 1 && rest[0] === 'imports' && method === 'POST') {

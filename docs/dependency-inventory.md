@@ -56,13 +56,14 @@ CI actions are pinned to commit SHAs in `.github/workflows/ci.yml`
 v7.2.0 `8fccf151…`, upload-artifact v7.0.2 `cf430e03…` — resolved via
 the GitHub API on 2026-12-14).
 
-## Scan status (2026-12-14)
+## Scan status (2026-12-15)
 
 See `docs/enterprise-readiness.md` for the full table. Summary:
-govulncheck 0 findings; Trivy api-image 0 findings after the Alpine
-base bump; npm audit clean except 4 moderates in frontend dev
-transitives (owner: frontend lane, `vite-plugin-pwa` bump); gitleaks
-1 false positive (synthetic test password, allow-marked).
+govulncheck 0 findings; Trivy api-image 0 HIGH/CRITICAL; npm audit
+0 at every severity in root/frontend/e2e (frontend moderates cleared
+by the `glob` override); gitleaks history exit 0 with exact
+fingerprints only in `.gitleaksignore` (synthetic test password +
+public commit-hash false positives in govulncheck advisory URLs).
 
 ## Upgrade procedure
 

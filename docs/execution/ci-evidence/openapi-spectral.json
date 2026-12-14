@@ -1,0 +1,3071 @@
+[
+  {
+    "code": "info-contact",
+    "path": [
+      "info"
+    ],
+    "message": "Info object must have \"contact\" object.",
+    "severity": 1,
+    "range": {
+      "start": {
+        "line": 1,
+        "character": 5
+      },
+      "end": {
+        "line": 8,
+        "character": 62
+      }
+    },
+    "source": "/src/docs/openapi.yaml"
+  },
+  {
+    "code": "operation-description",
+    "path": [
+      "paths",
+      "/healthz",
+      "get"
+    ],
+    "message": "Operation \"description\" must be present and non-empty string.",
+    "severity": 1,
+    "range": {
+      "start": {
+        "line": 290,
+        "character": 8
+      },
+      "end": {
+        "line": 298,
+        "character": 85
+      }
+    },
+    "source": "/src/docs/openapi.yaml"
+  },
+  {
+    "code": "operation-operationId",
+    "path": [
+      "paths",
+      "/healthz",
+      "get"
+    ],
+    "message": "Operation must have \"operationId\".",
+    "severity": 1,
+    "range": {
+      "start": {
+        "line": 290,
+        "character": 8
+      },
+      "end": {
+        "line": 298,
+        "character": 85
+      }
+    },
+    "source": "/src/docs/openapi.yaml"
+  },
+  {
+    "code": "operation-tags",
+    "path": [
+      "paths",
+      "/healthz",
+      "get"
+    ],
+    "message": "Operation must have non-empty \"tags\" array.",
+    "severity": 1,
+    "range": {
+      "start": {
+        "line": 290,
+        "character": 8
+      },
+      "end": {
+        "line": 298,
+        "character": 85
+      }
+    },
+    "source": "/src/docs/openapi.yaml"
+  },
+  {
+    "code": "operation-description",
+    "path": [
+      "paths",
+      "/readyz",
+      "get"
+    ],
+    "message": "Operation \"description\" must be present and non-empty string.",
+    "severity": 1,
+    "range": {
+      "start": {
+        "line": 300,
+        "character": 8
+      },
+      "end": {
+        "line": 305,
+        "character": 88
+      }
+    },
+    "source": "/src/docs/openapi.yaml"
+  },
+  {
+    "code": "operation-operationId",
+    "path": [
+      "paths",
+      "/readyz",
+      "get"
+    ],
+    "message": "Operation must have \"operationId\".",
+    "severity": 1,
+    "range": {
+      "start": {
+        "line": 300,
+        "character": 8
+      },
+      "end": {
+        "line": 305,
+        "character": 88
+      }
+    },
+    "source": "/src/docs/openapi.yaml"
+  },
+  {
+    "code": "operation-tags",
+    "path": [
+      "paths",
+      "/readyz",
+      "get"
+    ],
+    "message": "Operation must have non-empty \"tags\" array.",
+    "severity": 1,
+    "range": {
+      "start": {
+        "line": 300,
+        "character": 8
+      },
+      "end": {
+        "line": 305,
+        "character": 88
+      }
+    },
+    "source": "/src/docs/openapi.yaml"
+  },
+  {
+    "code": "operation-operationId",
+    "path": [
+      "paths",
+      "/metrics",
+      "get"
+    ],
+    "message": "Operation must have \"operationId\".",
+    "severity": 1,
+    "range": {
+      "start": {
+        "line": 307,
+        "character": 8
+      },
+      "end": {
+        "line": 336,
+        "character": 69
+      }
+    },
+    "source": "/src/docs/openapi.yaml"
+  },
+  {
+    "code": "operation-tags",
+    "path": [
+      "paths",
+      "/metrics",
+      "get"
+    ],
+    "message": "Operation must have non-empty \"tags\" array.",
+    "severity": 1,
+    "range": {
+      "start": {
+        "line": 307,
+        "character": 8
+      },
+      "end": {
+        "line": 336,
+        "character": 69
+      }
+    },
+    "source": "/src/docs/openapi.yaml"
+  },
+  {
+    "code": "operation-description",
+    "path": [
+      "paths",
+      "/api/v1/config",
+      "get"
+    ],
+    "message": "Operation \"description\" must be present and non-empty string.",
+    "severity": 1,
+    "range": {
+      "start": {
+        "line": 338,
+        "character": 8
+      },
+      "end": {
+        "line": 354,
+        "character": 56
+      }
+    },
+    "source": "/src/docs/openapi.yaml"
+  },
+  {
+    "code": "operation-operationId",
+    "path": [
+      "paths",
+      "/api/v1/config",
+      "get"
+    ],
+    "message": "Operation must have \"operationId\".",
+    "severity": 1,
+    "range": {
+      "start": {
+        "line": 338,
+        "character": 8
+      },
+      "end": {
+        "line": 354,
+        "character": 56
+      }
+    },
+    "source": "/src/docs/openapi.yaml"
+  },
+  {
+    "code": "operation-tags",
+    "path": [
+      "paths",
+      "/api/v1/config",
+      "get"
+    ],
+    "message": "Operation must have non-empty \"tags\" array.",
+    "severity": 1,
+    "range": {
+      "start": {
+        "line": 338,
+        "character": 8
+      },
+      "end": {
+        "line": 354,
+        "character": 56
+      }
+    },
+    "source": "/src/docs/openapi.yaml"
+  },
+  {
+    "code": "operation-description",
+    "path": [
+      "paths",
+      "/auth/v1/{path}",
+      "get"
+    ],
+    "message": "Operation \"description\" must be present and non-empty string.",
+    "severity": 1,
+    "range": {
+      "start": {
+        "line": 368,
+        "character": 8
+      },
+      "end": {
+        "line": 368,
+        "character": 105
+      }
+    },
+    "source": "/src/docs/openapi.yaml"
+  },
+  {
+    "code": "operation-operationId",
+    "path": [
+      "paths",
+      "/auth/v1/{path}",
+      "get"
+    ],
+    "message": "Operation must have \"operationId\".",
+    "severity": 1,
+    "range": {
+      "start": {
+        "line": 368,
+        "character": 8
+      },
+      "end": {
+        "line": 368,
+        "character": 105
+      }
+    },
+    "source": "/src/docs/openapi.yaml"
+  },
+  {
+    "code": "operation-tags",
+    "path": [
+      "paths",
+      "/auth/v1/{path}",
+      "get"
+    ],
+    "message": "Operation must have non-empty \"tags\" array.",
+    "severity": 1,
+    "range": {
+      "start": {
+        "line": 368,
+        "character": 8
+      },
+      "end": {
+        "line": 368,
+        "character": 105
+      }
+    },
+    "source": "/src/docs/openapi.yaml"
+  },
+  {
+    "code": "operation-success-response",
+    "path": [
+      "paths",
+      "/auth/v1/{path}",
+      "get",
+      "responses"
+    ],
+    "message": "Operation must have at least one \"2xx\" or \"3xx\" response.",
+    "severity": 1,
+    "range": {
+      "start": {
+        "line": 368,
+        "character": 51
+      },
+      "end": {
+        "line": 368,
+        "character": 105
+      }
+    },
+    "source": "/src/docs/openapi.yaml"
+  },
+  {
+    "code": "operation-description",
+    "path": [
+      "paths",
+      "/auth/v1/{path}",
+      "post"
+    ],
+    "message": "Operation \"description\" must be present and non-empty string.",
+    "severity": 1,
+    "range": {
+      "start": {
+        "line": 369,
+        "character": 9
+      },
+      "end": {
+        "line": 369,
+        "character": 107
+      }
+    },
+    "source": "/src/docs/openapi.yaml"
+  },
+  {
+    "code": "operation-operationId",
+    "path": [
+      "paths",
+      "/auth/v1/{path}",
+      "post"
+    ],
+    "message": "Operation must have \"operationId\".",
+    "severity": 1,
+    "range": {
+      "start": {
+        "line": 369,
+        "character": 9
+      },
+      "end": {
+        "line": 369,
+        "character": 107
+      }
+    },
+    "source": "/src/docs/openapi.yaml"
+  },
+  {
+    "code": "operation-tags",
+    "path": [
+      "paths",
+      "/auth/v1/{path}",
+      "post"
+    ],
+    "message": "Operation must have non-empty \"tags\" array.",
+    "severity": 1,
+    "range": {
+      "start": {
+        "line": 369,
+        "character": 9
+      },
+      "end": {
+        "line": 369,
+        "character": 107
+      }
+    },
+    "source": "/src/docs/openapi.yaml"
+  },
+  {
+    "code": "operation-success-response",
+    "path": [
+      "paths",
+      "/auth/v1/{path}",
+      "post",
+      "responses"
+    ],
+    "message": "Operation must have at least one \"2xx\" or \"3xx\" response.",
+    "severity": 1,
+    "range": {
+      "start": {
+        "line": 369,
+        "character": 53
+      },
+      "end": {
+        "line": 369,
+        "character": 107
+      }
+    },
+    "source": "/src/docs/openapi.yaml"
+  },
+  {
+    "code": "operation-description",
+    "path": [
+      "paths",
+      "/auth/v1/{path}",
+      "put"
+    ],
+    "message": "Operation \"description\" must be present and non-empty string.",
+    "severity": 1,
+    "range": {
+      "start": {
+        "line": 370,
+        "character": 8
+      },
+      "end": {
+        "line": 370,
+        "character": 105
+      }
+    },
+    "source": "/src/docs/openapi.yaml"
+  },
+  {
+    "code": "operation-operationId",
+    "path": [
+      "paths",
+      "/auth/v1/{path}",
+      "put"
+    ],
+    "message": "Operation must have \"operationId\".",
+    "severity": 1,
+    "range": {
+      "start": {
+        "line": 370,
+        "character": 8
+      },
+      "end": {
+        "line": 370,
+        "character": 105
+      }
+    },
+    "source": "/src/docs/openapi.yaml"
+  },
+  {
+    "code": "operation-tags",
+    "path": [
+      "paths",
+      "/auth/v1/{path}",
+      "put"
+    ],
+    "message": "Operation must have non-empty \"tags\" array.",
+    "severity": 1,
+    "range": {
+      "start": {
+        "line": 370,
+        "character": 8
+      },
+      "end": {
+        "line": 370,
+        "character": 105
+      }
+    },
+    "source": "/src/docs/openapi.yaml"
+  },
+  {
+    "code": "operation-success-response",
+    "path": [
+      "paths",
+      "/auth/v1/{path}",
+      "put",
+      "responses"
+    ],
+    "message": "Operation must have at least one \"2xx\" or \"3xx\" response.",
+    "severity": 1,
+    "range": {
+      "start": {
+        "line": 370,
+        "character": 51
+      },
+      "end": {
+        "line": 370,
+        "character": 105
+      }
+    },
+    "source": "/src/docs/openapi.yaml"
+  },
+  {
+    "code": "operation-description",
+    "path": [
+      "paths",
+      "/auth/v1/{path}",
+      "patch"
+    ],
+    "message": "Operation \"description\" must be present and non-empty string.",
+    "severity": 1,
+    "range": {
+      "start": {
+        "line": 371,
+        "character": 10
+      },
+      "end": {
+        "line": 371,
+        "character": 109
+      }
+    },
+    "source": "/src/docs/openapi.yaml"
+  },
+  {
+    "code": "operation-operationId",
+    "path": [
+      "paths",
+      "/auth/v1/{path}",
+      "patch"
+    ],
+    "message": "Operation must have \"operationId\".",
+    "severity": 1,
+    "range": {
+      "start": {
+        "line": 371,
+        "character": 10
+      },
+      "end": {
+        "line": 371,
+        "character": 109
+      }
+    },
+    "source": "/src/docs/openapi.yaml"
+  },
+  {
+    "code": "operation-tags",
+    "path": [
+      "paths",
+      "/auth/v1/{path}",
+      "patch"
+    ],
+    "message": "Operation must have non-empty \"tags\" array.",
+    "severity": 1,
+    "range": {
+      "start": {
+        "line": 371,
+        "character": 10
+      },
+      "end": {
+        "line": 371,
+        "character": 109
+      }
+    },
+    "source": "/src/docs/openapi.yaml"
+  },
+  {
+    "code": "operation-success-response",
+    "path": [
+      "paths",
+      "/auth/v1/{path}",
+      "patch",
+      "responses"
+    ],
+    "message": "Operation must have at least one \"2xx\" or \"3xx\" response.",
+    "severity": 1,
+    "range": {
+      "start": {
+        "line": 371,
+        "character": 55
+      },
+      "end": {
+        "line": 371,
+        "character": 109
+      }
+    },
+    "source": "/src/docs/openapi.yaml"
+  },
+  {
+    "code": "operation-description",
+    "path": [
+      "paths",
+      "/auth/v1/{path}",
+      "delete"
+    ],
+    "message": "Operation \"description\" must be present and non-empty string.",
+    "severity": 1,
+    "range": {
+      "start": {
+        "line": 372,
+        "character": 11
+      },
+      "end": {
+        "line": 372,
+        "character": 111
+      }
+    },
+    "source": "/src/docs/openapi.yaml"
+  },
+  {
+    "code": "operation-operationId",
+    "path": [
+      "paths",
+      "/auth/v1/{path}",
+      "delete"
+    ],
+    "message": "Operation must have \"operationId\".",
+    "severity": 1,
+    "range": {
+      "start": {
+        "line": 372,
+        "character": 11
+      },
+      "end": {
+        "line": 372,
+        "character": 111
+      }
+    },
+    "source": "/src/docs/openapi.yaml"
+  },
+  {
+    "code": "operation-tags",
+    "path": [
+      "paths",
+      "/auth/v1/{path}",
+      "delete"
+    ],
+    "message": "Operation must have non-empty \"tags\" array.",
+    "severity": 1,
+    "range": {
+      "start": {
+        "line": 372,
+        "character": 11
+      },
+      "end": {
+        "line": 372,
+        "character": 111
+      }
+    },
+    "source": "/src/docs/openapi.yaml"
+  },
+  {
+    "code": "operation-success-response",
+    "path": [
+      "paths",
+      "/auth/v1/{path}",
+      "delete",
+      "responses"
+    ],
+    "message": "Operation must have at least one \"2xx\" or \"3xx\" response.",
+    "severity": 1,
+    "range": {
+      "start": {
+        "line": 372,
+        "character": 57
+      },
+      "end": {
+        "line": 372,
+        "character": 111
+      }
+    },
+    "source": "/src/docs/openapi.yaml"
+  },
+  {
+    "code": "operation-description",
+    "path": [
+      "paths",
+      "/api/v1/me",
+      "get"
+    ],
+    "message": "Operation \"description\" must be present and non-empty string.",
+    "severity": 1,
+    "range": {
+      "start": {
+        "line": 374,
+        "character": 8
+      },
+      "end": {
+        "line": 395,
+        "character": 56
+      }
+    },
+    "source": "/src/docs/openapi.yaml"
+  },
+  {
+    "code": "operation-operationId",
+    "path": [
+      "paths",
+      "/api/v1/me",
+      "get"
+    ],
+    "message": "Operation must have \"operationId\".",
+    "severity": 1,
+    "range": {
+      "start": {
+        "line": 374,
+        "character": 8
+      },
+      "end": {
+        "line": 395,
+        "character": 56
+      }
+    },
+    "source": "/src/docs/openapi.yaml"
+  },
+  {
+    "code": "operation-tags",
+    "path": [
+      "paths",
+      "/api/v1/me",
+      "get"
+    ],
+    "message": "Operation must have non-empty \"tags\" array.",
+    "severity": 1,
+    "range": {
+      "start": {
+        "line": 374,
+        "character": 8
+      },
+      "end": {
+        "line": 395,
+        "character": 56
+      }
+    },
+    "source": "/src/docs/openapi.yaml"
+  },
+  {
+    "code": "operation-description",
+    "path": [
+      "paths",
+      "/api/v1/me",
+      "patch"
+    ],
+    "message": "Operation \"description\" must be present and non-empty string.",
+    "severity": 1,
+    "range": {
+      "start": {
+        "line": 396,
+        "character": 10
+      },
+      "end": {
+        "line": 411,
+        "character": 58
+      }
+    },
+    "source": "/src/docs/openapi.yaml"
+  },
+  {
+    "code": "operation-operationId",
+    "path": [
+      "paths",
+      "/api/v1/me",
+      "patch"
+    ],
+    "message": "Operation must have \"operationId\".",
+    "severity": 1,
+    "range": {
+      "start": {
+        "line": 396,
+        "character": 10
+      },
+      "end": {
+        "line": 411,
+        "character": 58
+      }
+    },
+    "source": "/src/docs/openapi.yaml"
+  },
+  {
+    "code": "operation-tags",
+    "path": [
+      "paths",
+      "/api/v1/me",
+      "patch"
+    ],
+    "message": "Operation must have non-empty \"tags\" array.",
+    "severity": 1,
+    "range": {
+      "start": {
+        "line": 396,
+        "character": 10
+      },
+      "end": {
+        "line": 411,
+        "character": 58
+      }
+    },
+    "source": "/src/docs/openapi.yaml"
+  },
+  {
+    "code": "operation-description",
+    "path": [
+      "paths",
+      "/api/v1/workspaces",
+      "get"
+    ],
+    "message": "Operation \"description\" must be present and non-empty string.",
+    "severity": 1,
+    "range": {
+      "start": {
+        "line": 413,
+        "character": 8
+      },
+      "end": {
+        "line": 424,
+        "character": 60
+      }
+    },
+    "source": "/src/docs/openapi.yaml"
+  },
+  {
+    "code": "operation-operationId",
+    "path": [
+      "paths",
+      "/api/v1/workspaces",
+      "get"
+    ],
+    "message": "Operation must have \"operationId\".",
+    "severity": 1,
+    "range": {
+      "start": {
+        "line": 413,
+        "character": 8
+      },
+      "end": {
+        "line": 424,
+        "character": 60
+      }
+    },
+    "source": "/src/docs/openapi.yaml"
+  },
+  {
+    "code": "operation-tags",
+    "path": [
+      "paths",
+      "/api/v1/workspaces",
+      "get"
+    ],
+    "message": "Operation must have non-empty \"tags\" array.",
+    "severity": 1,
+    "range": {
+      "start": {
+        "line": 413,
+        "character": 8
+      },
+      "end": {
+        "line": 424,
+        "character": 60
+      }
+    },
+    "source": "/src/docs/openapi.yaml"
+  },
+  {
+    "code": "operation-description",
+    "path": [
+      "paths",
+      "/api/v1/workspaces",
+      "post"
+    ],
+    "message": "Operation \"description\" must be present and non-empty string.",
+    "severity": 1,
+    "range": {
+      "start": {
+        "line": 425,
+        "character": 9
+      },
+      "end": {
+        "line": 441,
+        "character": 58
+      }
+    },
+    "source": "/src/docs/openapi.yaml"
+  },
+  {
+    "code": "operation-operationId",
+    "path": [
+      "paths",
+      "/api/v1/workspaces",
+      "post"
+    ],
+    "message": "Operation must have \"operationId\".",
+    "severity": 1,
+    "range": {
+      "start": {
+        "line": 425,
+        "character": 9
+      },
+      "end": {
+        "line": 441,
+        "character": 58
+      }
+    },
+    "source": "/src/docs/openapi.yaml"
+  },
+  {
+    "code": "operation-tags",
+    "path": [
+      "paths",
+      "/api/v1/workspaces",
+      "post"
+    ],
+    "message": "Operation must have non-empty \"tags\" array.",
+    "severity": 1,
+    "range": {
+      "start": {
+        "line": 425,
+        "character": 9
+      },
+      "end": {
+        "line": 441,
+        "character": 58
+      }
+    },
+    "source": "/src/docs/openapi.yaml"
+  },
+  {
+    "code": "operation-description",
+    "path": [
+      "paths",
+      "/api/v1/workspaces/{ws}",
+      "patch"
+    ],
+    "message": "Operation \"description\" must be present and non-empty string.",
+    "severity": 1,
+    "range": {
+      "start": {
+        "line": 444,
+        "character": 10
+      },
+      "end": {
+        "line": 463,
+        "character": 58
+      }
+    },
+    "source": "/src/docs/openapi.yaml"
+  },
+  {
+    "code": "operation-operationId",
+    "path": [
+      "paths",
+      "/api/v1/workspaces/{ws}",
+      "patch"
+    ],
+    "message": "Operation must have \"operationId\".",
+    "severity": 1,
+    "range": {
+      "start": {
+        "line": 444,
+        "character": 10
+      },
+      "end": {
+        "line": 463,
+        "character": 58
+      }
+    },
+    "source": "/src/docs/openapi.yaml"
+  },
+  {
+    "code": "operation-tags",
+    "path": [
+      "paths",
+      "/api/v1/workspaces/{ws}",
+      "patch"
+    ],
+    "message": "Operation must have non-empty \"tags\" array.",
+    "severity": 1,
+    "range": {
+      "start": {
+        "line": 444,
+        "character": 10
+      },
+      "end": {
+        "line": 463,
+        "character": 58
+      }
+    },
+    "source": "/src/docs/openapi.yaml"
+  },
+  {
+    "code": "operation-description",
+    "path": [
+      "paths",
+      "/api/v1/workspaces/{ws}/{collection}",
+      "get"
+    ],
+    "message": "Operation \"description\" must be present and non-empty string.",
+    "severity": 1,
+    "range": {
+      "start": {
+        "line": 472,
+        "character": 8
+      },
+      "end": {
+        "line": 492,
+        "character": 58
+      }
+    },
+    "source": "/src/docs/openapi.yaml"
+  },
+  {
+    "code": "operation-operationId",
+    "path": [
+      "paths",
+      "/api/v1/workspaces/{ws}/{collection}",
+      "get"
+    ],
+    "message": "Operation must have \"operationId\".",
+    "severity": 1,
+    "range": {
+      "start": {
+        "line": 472,
+        "character": 8
+      },
+      "end": {
+        "line": 492,
+        "character": 58
+      }
+    },
+    "source": "/src/docs/openapi.yaml"
+  },
+  {
+    "code": "operation-tags",
+    "path": [
+      "paths",
+      "/api/v1/workspaces/{ws}/{collection}",
+      "get"
+    ],
+    "message": "Operation must have non-empty \"tags\" array.",
+    "severity": 1,
+    "range": {
+      "start": {
+        "line": 472,
+        "character": 8
+      },
+      "end": {
+        "line": 492,
+        "character": 58
+      }
+    },
+    "source": "/src/docs/openapi.yaml"
+  },
+  {
+    "code": "operation-description",
+    "path": [
+      "paths",
+      "/api/v1/workspaces/{ws}/{collection}",
+      "post"
+    ],
+    "message": "Operation \"description\" must be present and non-empty string.",
+    "severity": 1,
+    "range": {
+      "start": {
+        "line": 493,
+        "character": 9
+      },
+      "end": {
+        "line": 509,
+        "character": 59
+      }
+    },
+    "source": "/src/docs/openapi.yaml"
+  },
+  {
+    "code": "operation-operationId",
+    "path": [
+      "paths",
+      "/api/v1/workspaces/{ws}/{collection}",
+      "post"
+    ],
+    "message": "Operation must have \"operationId\".",
+    "severity": 1,
+    "range": {
+      "start": {
+        "line": 493,
+        "character": 9
+      },
+      "end": {
+        "line": 509,
+        "character": 59
+      }
+    },
+    "source": "/src/docs/openapi.yaml"
+  },
+  {
+    "code": "operation-tags",
+    "path": [
+      "paths",
+      "/api/v1/workspaces/{ws}/{collection}",
+      "post"
+    ],
+    "message": "Operation must have non-empty \"tags\" array.",
+    "severity": 1,
+    "range": {
+      "start": {
+        "line": 493,
+        "character": 9
+      },
+      "end": {
+        "line": 509,
+        "character": 59
+      }
+    },
+    "source": "/src/docs/openapi.yaml"
+  },
+  {
+    "code": "operation-description",
+    "path": [
+      "paths",
+      "/api/v1/workspaces/{ws}/{collection}/{id}",
+      "get"
+    ],
+    "message": "Operation \"description\" must be present and non-empty string.",
+    "severity": 1,
+    "range": {
+      "start": {
+        "line": 518,
+        "character": 8
+      },
+      "end": {
+        "line": 525,
+        "character": 56
+      }
+    },
+    "source": "/src/docs/openapi.yaml"
+  },
+  {
+    "code": "operation-operationId",
+    "path": [
+      "paths",
+      "/api/v1/workspaces/{ws}/{collection}/{id}",
+      "get"
+    ],
+    "message": "Operation must have \"operationId\".",
+    "severity": 1,
+    "range": {
+      "start": {
+        "line": 518,
+        "character": 8
+      },
+      "end": {
+        "line": 525,
+        "character": 56
+      }
+    },
+    "source": "/src/docs/openapi.yaml"
+  },
+  {
+    "code": "operation-tags",
+    "path": [
+      "paths",
+      "/api/v1/workspaces/{ws}/{collection}/{id}",
+      "get"
+    ],
+    "message": "Operation must have non-empty \"tags\" array.",
+    "severity": 1,
+    "range": {
+      "start": {
+        "line": 518,
+        "character": 8
+      },
+      "end": {
+        "line": 525,
+        "character": 56
+      }
+    },
+    "source": "/src/docs/openapi.yaml"
+  },
+  {
+    "code": "operation-description",
+    "path": [
+      "paths",
+      "/api/v1/workspaces/{ws}/{collection}/{id}",
+      "patch"
+    ],
+    "message": "Operation \"description\" must be present and non-empty string.",
+    "severity": 1,
+    "range": {
+      "start": {
+        "line": 526,
+        "character": 10
+      },
+      "end": {
+        "line": 541,
+        "character": 58
+      }
+    },
+    "source": "/src/docs/openapi.yaml"
+  },
+  {
+    "code": "operation-operationId",
+    "path": [
+      "paths",
+      "/api/v1/workspaces/{ws}/{collection}/{id}",
+      "patch"
+    ],
+    "message": "Operation must have \"operationId\".",
+    "severity": 1,
+    "range": {
+      "start": {
+        "line": 526,
+        "character": 10
+      },
+      "end": {
+        "line": 541,
+        "character": 58
+      }
+    },
+    "source": "/src/docs/openapi.yaml"
+  },
+  {
+    "code": "operation-tags",
+    "path": [
+      "paths",
+      "/api/v1/workspaces/{ws}/{collection}/{id}",
+      "patch"
+    ],
+    "message": "Operation must have non-empty \"tags\" array.",
+    "severity": 1,
+    "range": {
+      "start": {
+        "line": 526,
+        "character": 10
+      },
+      "end": {
+        "line": 541,
+        "character": 58
+      }
+    },
+    "source": "/src/docs/openapi.yaml"
+  },
+  {
+    "code": "operation-description",
+    "path": [
+      "paths",
+      "/api/v1/workspaces/{ws}/{collection}/{id}",
+      "delete"
+    ],
+    "message": "Operation \"description\" must be present and non-empty string.",
+    "severity": 1,
+    "range": {
+      "start": {
+        "line": 542,
+        "character": 11
+      },
+      "end": {
+        "line": 553,
+        "character": 58
+      }
+    },
+    "source": "/src/docs/openapi.yaml"
+  },
+  {
+    "code": "operation-operationId",
+    "path": [
+      "paths",
+      "/api/v1/workspaces/{ws}/{collection}/{id}",
+      "delete"
+    ],
+    "message": "Operation must have \"operationId\".",
+    "severity": 1,
+    "range": {
+      "start": {
+        "line": 542,
+        "character": 11
+      },
+      "end": {
+        "line": 553,
+        "character": 58
+      }
+    },
+    "source": "/src/docs/openapi.yaml"
+  },
+  {
+    "code": "operation-tags",
+    "path": [
+      "paths",
+      "/api/v1/workspaces/{ws}/{collection}/{id}",
+      "delete"
+    ],
+    "message": "Operation must have non-empty \"tags\" array.",
+    "severity": 1,
+    "range": {
+      "start": {
+        "line": 542,
+        "character": 11
+      },
+      "end": {
+        "line": 553,
+        "character": 58
+      }
+    },
+    "source": "/src/docs/openapi.yaml"
+  },
+  {
+    "code": "operation-description",
+    "path": [
+      "paths",
+      "/api/v1/workspaces/{ws}/{collection}/{id}/restore",
+      "post"
+    ],
+    "message": "Operation \"description\" must be present and non-empty string.",
+    "severity": 1,
+    "range": {
+      "start": {
+        "line": 559,
+        "character": 9
+      },
+      "end": {
+        "line": 574,
+        "character": 58
+      }
+    },
+    "source": "/src/docs/openapi.yaml"
+  },
+  {
+    "code": "operation-operationId",
+    "path": [
+      "paths",
+      "/api/v1/workspaces/{ws}/{collection}/{id}/restore",
+      "post"
+    ],
+    "message": "Operation must have \"operationId\".",
+    "severity": 1,
+    "range": {
+      "start": {
+        "line": 559,
+        "character": 9
+      },
+      "end": {
+        "line": 574,
+        "character": 58
+      }
+    },
+    "source": "/src/docs/openapi.yaml"
+  },
+  {
+    "code": "operation-tags",
+    "path": [
+      "paths",
+      "/api/v1/workspaces/{ws}/{collection}/{id}/restore",
+      "post"
+    ],
+    "message": "Operation must have non-empty \"tags\" array.",
+    "severity": 1,
+    "range": {
+      "start": {
+        "line": 559,
+        "character": 9
+      },
+      "end": {
+        "line": 574,
+        "character": 58
+      }
+    },
+    "source": "/src/docs/openapi.yaml"
+  },
+  {
+    "code": "operation-description",
+    "path": [
+      "paths",
+      "/api/v1/workspaces/{ws}/{collection}/{id}/purge",
+      "post"
+    ],
+    "message": "Operation \"description\" must be present and non-empty string.",
+    "severity": 1,
+    "range": {
+      "start": {
+        "line": 580,
+        "character": 9
+      },
+      "end": {
+        "line": 606,
+        "character": 58
+      }
+    },
+    "source": "/src/docs/openapi.yaml"
+  },
+  {
+    "code": "operation-operationId",
+    "path": [
+      "paths",
+      "/api/v1/workspaces/{ws}/{collection}/{id}/purge",
+      "post"
+    ],
+    "message": "Operation must have \"operationId\".",
+    "severity": 1,
+    "range": {
+      "start": {
+        "line": 580,
+        "character": 9
+      },
+      "end": {
+        "line": 606,
+        "character": 58
+      }
+    },
+    "source": "/src/docs/openapi.yaml"
+  },
+  {
+    "code": "operation-tags",
+    "path": [
+      "paths",
+      "/api/v1/workspaces/{ws}/{collection}/{id}/purge",
+      "post"
+    ],
+    "message": "Operation must have non-empty \"tags\" array.",
+    "severity": 1,
+    "range": {
+      "start": {
+        "line": 580,
+        "character": 9
+      },
+      "end": {
+        "line": 606,
+        "character": 58
+      }
+    },
+    "source": "/src/docs/openapi.yaml"
+  },
+  {
+    "code": "operation-description",
+    "path": [
+      "paths",
+      "/api/v1/workspaces/{ws}/tasks/{id}/complete",
+      "post"
+    ],
+    "message": "Operation \"description\" must be present and non-empty string.",
+    "severity": 1,
+    "range": {
+      "start": {
+        "line": 611,
+        "character": 9
+      },
+      "end": {
+        "line": 626,
+        "character": 58
+      }
+    },
+    "source": "/src/docs/openapi.yaml"
+  },
+  {
+    "code": "operation-operationId",
+    "path": [
+      "paths",
+      "/api/v1/workspaces/{ws}/tasks/{id}/complete",
+      "post"
+    ],
+    "message": "Operation must have \"operationId\".",
+    "severity": 1,
+    "range": {
+      "start": {
+        "line": 611,
+        "character": 9
+      },
+      "end": {
+        "line": 626,
+        "character": 58
+      }
+    },
+    "source": "/src/docs/openapi.yaml"
+  },
+  {
+    "code": "operation-tags",
+    "path": [
+      "paths",
+      "/api/v1/workspaces/{ws}/tasks/{id}/complete",
+      "post"
+    ],
+    "message": "Operation must have non-empty \"tags\" array.",
+    "severity": 1,
+    "range": {
+      "start": {
+        "line": 611,
+        "character": 9
+      },
+      "end": {
+        "line": 626,
+        "character": 58
+      }
+    },
+    "source": "/src/docs/openapi.yaml"
+  },
+  {
+    "code": "operation-description",
+    "path": [
+      "paths",
+      "/api/v1/workspaces/{ws}/tasks/{id}/reopen",
+      "post"
+    ],
+    "message": "Operation \"description\" must be present and non-empty string.",
+    "severity": 1,
+    "range": {
+      "start": {
+        "line": 631,
+        "character": 9
+      },
+      "end": {
+        "line": 646,
+        "character": 58
+      }
+    },
+    "source": "/src/docs/openapi.yaml"
+  },
+  {
+    "code": "operation-operationId",
+    "path": [
+      "paths",
+      "/api/v1/workspaces/{ws}/tasks/{id}/reopen",
+      "post"
+    ],
+    "message": "Operation must have \"operationId\".",
+    "severity": 1,
+    "range": {
+      "start": {
+        "line": 631,
+        "character": 9
+      },
+      "end": {
+        "line": 646,
+        "character": 58
+      }
+    },
+    "source": "/src/docs/openapi.yaml"
+  },
+  {
+    "code": "operation-tags",
+    "path": [
+      "paths",
+      "/api/v1/workspaces/{ws}/tasks/{id}/reopen",
+      "post"
+    ],
+    "message": "Operation must have non-empty \"tags\" array.",
+    "severity": 1,
+    "range": {
+      "start": {
+        "line": 631,
+        "character": 9
+      },
+      "end": {
+        "line": 646,
+        "character": 58
+      }
+    },
+    "source": "/src/docs/openapi.yaml"
+  },
+  {
+    "code": "operation-description",
+    "path": [
+      "paths",
+      "/api/v1/workspaces/{ws}/inbox/{id}/convert",
+      "post"
+    ],
+    "message": "Operation \"description\" must be present and non-empty string.",
+    "severity": 1,
+    "range": {
+      "start": {
+        "line": 651,
+        "character": 9
+      },
+      "end": {
+        "line": 668,
+        "character": 58
+      }
+    },
+    "source": "/src/docs/openapi.yaml"
+  },
+  {
+    "code": "operation-operationId",
+    "path": [
+      "paths",
+      "/api/v1/workspaces/{ws}/inbox/{id}/convert",
+      "post"
+    ],
+    "message": "Operation must have \"operationId\".",
+    "severity": 1,
+    "range": {
+      "start": {
+        "line": 651,
+        "character": 9
+      },
+      "end": {
+        "line": 668,
+        "character": 58
+      }
+    },
+    "source": "/src/docs/openapi.yaml"
+  },
+  {
+    "code": "operation-tags",
+    "path": [
+      "paths",
+      "/api/v1/workspaces/{ws}/inbox/{id}/convert",
+      "post"
+    ],
+    "message": "Operation must have non-empty \"tags\" array.",
+    "severity": 1,
+    "range": {
+      "start": {
+        "line": 651,
+        "character": 9
+      },
+      "end": {
+        "line": 668,
+        "character": 58
+      }
+    },
+    "source": "/src/docs/openapi.yaml"
+  },
+  {
+    "code": "operation-description",
+    "path": [
+      "paths",
+      "/api/v1/workspaces/{ws}/notes/{id}/revisions",
+      "get"
+    ],
+    "message": "Operation \"description\" must be present and non-empty string.",
+    "severity": 1,
+    "range": {
+      "start": {
+        "line": 673,
+        "character": 8
+      },
+      "end": {
+        "line": 700,
+        "character": 56
+      }
+    },
+    "source": "/src/docs/openapi.yaml"
+  },
+  {
+    "code": "operation-operationId",
+    "path": [
+      "paths",
+      "/api/v1/workspaces/{ws}/notes/{id}/revisions",
+      "get"
+    ],
+    "message": "Operation must have \"operationId\".",
+    "severity": 1,
+    "range": {
+      "start": {
+        "line": 673,
+        "character": 8
+      },
+      "end": {
+        "line": 700,
+        "character": 56
+      }
+    },
+    "source": "/src/docs/openapi.yaml"
+  },
+  {
+    "code": "operation-tags",
+    "path": [
+      "paths",
+      "/api/v1/workspaces/{ws}/notes/{id}/revisions",
+      "get"
+    ],
+    "message": "Operation must have non-empty \"tags\" array.",
+    "severity": 1,
+    "range": {
+      "start": {
+        "line": 673,
+        "character": 8
+      },
+      "end": {
+        "line": 700,
+        "character": 56
+      }
+    },
+    "source": "/src/docs/openapi.yaml"
+  },
+  {
+    "code": "operation-description",
+    "path": [
+      "paths",
+      "/api/v1/workspaces/{ws}/notes/{id}/revisions/{rev}/restore",
+      "post"
+    ],
+    "message": "Operation \"description\" must be present and non-empty string.",
+    "severity": 1,
+    "range": {
+      "start": {
+        "line": 706,
+        "character": 9
+      },
+      "end": {
+        "line": 719,
+        "character": 56
+      }
+    },
+    "source": "/src/docs/openapi.yaml"
+  },
+  {
+    "code": "operation-operationId",
+    "path": [
+      "paths",
+      "/api/v1/workspaces/{ws}/notes/{id}/revisions/{rev}/restore",
+      "post"
+    ],
+    "message": "Operation must have \"operationId\".",
+    "severity": 1,
+    "range": {
+      "start": {
+        "line": 706,
+        "character": 9
+      },
+      "end": {
+        "line": 719,
+        "character": 56
+      }
+    },
+    "source": "/src/docs/openapi.yaml"
+  },
+  {
+    "code": "operation-tags",
+    "path": [
+      "paths",
+      "/api/v1/workspaces/{ws}/notes/{id}/revisions/{rev}/restore",
+      "post"
+    ],
+    "message": "Operation must have non-empty \"tags\" array.",
+    "severity": 1,
+    "range": {
+      "start": {
+        "line": 706,
+        "character": 9
+      },
+      "end": {
+        "line": 719,
+        "character": 56
+      }
+    },
+    "source": "/src/docs/openapi.yaml"
+  },
+  {
+    "code": "operation-description",
+    "path": [
+      "paths",
+      "/api/v1/workspaces/{ws}/links",
+      "get"
+    ],
+    "message": "Operation \"description\" must be present and non-empty string.",
+    "severity": 1,
+    "range": {
+      "start": {
+        "line": 722,
+        "character": 8
+      },
+      "end": {
+        "line": 741,
+        "character": 58
+      }
+    },
+    "source": "/src/docs/openapi.yaml"
+  },
+  {
+    "code": "operation-operationId",
+    "path": [
+      "paths",
+      "/api/v1/workspaces/{ws}/links",
+      "get"
+    ],
+    "message": "Operation must have \"operationId\".",
+    "severity": 1,
+    "range": {
+      "start": {
+        "line": 722,
+        "character": 8
+      },
+      "end": {
+        "line": 741,
+        "character": 58
+      }
+    },
+    "source": "/src/docs/openapi.yaml"
+  },
+  {
+    "code": "operation-tags",
+    "path": [
+      "paths",
+      "/api/v1/workspaces/{ws}/links",
+      "get"
+    ],
+    "message": "Operation must have non-empty \"tags\" array.",
+    "severity": 1,
+    "range": {
+      "start": {
+        "line": 722,
+        "character": 8
+      },
+      "end": {
+        "line": 741,
+        "character": 58
+      }
+    },
+    "source": "/src/docs/openapi.yaml"
+  },
+  {
+    "code": "operation-description",
+    "path": [
+      "paths",
+      "/api/v1/workspaces/{ws}/links",
+      "post"
+    ],
+    "message": "Operation \"description\" must be present and non-empty string.",
+    "severity": 1,
+    "range": {
+      "start": {
+        "line": 742,
+        "character": 9
+      },
+      "end": {
+        "line": 760,
+        "character": 58
+      }
+    },
+    "source": "/src/docs/openapi.yaml"
+  },
+  {
+    "code": "operation-operationId",
+    "path": [
+      "paths",
+      "/api/v1/workspaces/{ws}/links",
+      "post"
+    ],
+    "message": "Operation must have \"operationId\".",
+    "severity": 1,
+    "range": {
+      "start": {
+        "line": 742,
+        "character": 9
+      },
+      "end": {
+        "line": 760,
+        "character": 58
+      }
+    },
+    "source": "/src/docs/openapi.yaml"
+  },
+  {
+    "code": "operation-tags",
+    "path": [
+      "paths",
+      "/api/v1/workspaces/{ws}/links",
+      "post"
+    ],
+    "message": "Operation must have non-empty \"tags\" array.",
+    "severity": 1,
+    "range": {
+      "start": {
+        "line": 742,
+        "character": 9
+      },
+      "end": {
+        "line": 760,
+        "character": 58
+      }
+    },
+    "source": "/src/docs/openapi.yaml"
+  },
+  {
+    "code": "operation-description",
+    "path": [
+      "paths",
+      "/api/v1/workspaces/{ws}/links/{id}",
+      "delete"
+    ],
+    "message": "Operation \"description\" must be present and non-empty string.",
+    "severity": 1,
+    "range": {
+      "start": {
+        "line": 765,
+        "character": 11
+      },
+      "end": {
+        "line": 769,
+        "character": 56
+      }
+    },
+    "source": "/src/docs/openapi.yaml"
+  },
+  {
+    "code": "operation-operationId",
+    "path": [
+      "paths",
+      "/api/v1/workspaces/{ws}/links/{id}",
+      "delete"
+    ],
+    "message": "Operation must have \"operationId\".",
+    "severity": 1,
+    "range": {
+      "start": {
+        "line": 765,
+        "character": 11
+      },
+      "end": {
+        "line": 769,
+        "character": 56
+      }
+    },
+    "source": "/src/docs/openapi.yaml"
+  },
+  {
+    "code": "operation-tags",
+    "path": [
+      "paths",
+      "/api/v1/workspaces/{ws}/links/{id}",
+      "delete"
+    ],
+    "message": "Operation must have non-empty \"tags\" array.",
+    "severity": 1,
+    "range": {
+      "start": {
+        "line": 765,
+        "character": 11
+      },
+      "end": {
+        "line": 769,
+        "character": 56
+      }
+    },
+    "source": "/src/docs/openapi.yaml"
+  },
+  {
+    "code": "operation-description",
+    "path": [
+      "paths",
+      "/api/v1/workspaces/{ws}/items/{id}/links",
+      "get"
+    ],
+    "message": "Operation \"description\" must be present and non-empty string.",
+    "severity": 1,
+    "range": {
+      "start": {
+        "line": 774,
+        "character": 8
+      },
+      "end": {
+        "line": 792,
+        "character": 56
+      }
+    },
+    "source": "/src/docs/openapi.yaml"
+  },
+  {
+    "code": "operation-operationId",
+    "path": [
+      "paths",
+      "/api/v1/workspaces/{ws}/items/{id}/links",
+      "get"
+    ],
+    "message": "Operation must have \"operationId\".",
+    "severity": 1,
+    "range": {
+      "start": {
+        "line": 774,
+        "character": 8
+      },
+      "end": {
+        "line": 792,
+        "character": 56
+      }
+    },
+    "source": "/src/docs/openapi.yaml"
+  },
+  {
+    "code": "operation-tags",
+    "path": [
+      "paths",
+      "/api/v1/workspaces/{ws}/items/{id}/links",
+      "get"
+    ],
+    "message": "Operation must have non-empty \"tags\" array.",
+    "severity": 1,
+    "range": {
+      "start": {
+        "line": 774,
+        "character": 8
+      },
+      "end": {
+        "line": 792,
+        "character": 56
+      }
+    },
+    "source": "/src/docs/openapi.yaml"
+  },
+  {
+    "code": "operation-description",
+    "path": [
+      "paths",
+      "/api/v1/workspaces/{ws}/tags",
+      "get"
+    ],
+    "message": "Operation \"description\" must be present and non-empty string.",
+    "severity": 1,
+    "range": {
+      "start": {
+        "line": 795,
+        "character": 8
+      },
+      "end": {
+        "line": 810,
+        "character": 56
+      }
+    },
+    "source": "/src/docs/openapi.yaml"
+  },
+  {
+    "code": "operation-operationId",
+    "path": [
+      "paths",
+      "/api/v1/workspaces/{ws}/tags",
+      "get"
+    ],
+    "message": "Operation must have \"operationId\".",
+    "severity": 1,
+    "range": {
+      "start": {
+        "line": 795,
+        "character": 8
+      },
+      "end": {
+        "line": 810,
+        "character": 56
+      }
+    },
+    "source": "/src/docs/openapi.yaml"
+  },
+  {
+    "code": "operation-tags",
+    "path": [
+      "paths",
+      "/api/v1/workspaces/{ws}/tags",
+      "get"
+    ],
+    "message": "Operation must have non-empty \"tags\" array.",
+    "severity": 1,
+    "range": {
+      "start": {
+        "line": 795,
+        "character": 8
+      },
+      "end": {
+        "line": 810,
+        "character": 56
+      }
+    },
+    "source": "/src/docs/openapi.yaml"
+  },
+  {
+    "code": "operation-description",
+    "path": [
+      "paths",
+      "/api/v1/workspaces/{ws}/graph",
+      "get"
+    ],
+    "message": "Operation \"description\" must be present and non-empty string.",
+    "severity": 1,
+    "range": {
+      "start": {
+        "line": 813,
+        "character": 8
+      },
+      "end": {
+        "line": 851,
+        "character": 58
+      }
+    },
+    "source": "/src/docs/openapi.yaml"
+  },
+  {
+    "code": "operation-operationId",
+    "path": [
+      "paths",
+      "/api/v1/workspaces/{ws}/graph",
+      "get"
+    ],
+    "message": "Operation must have \"operationId\".",
+    "severity": 1,
+    "range": {
+      "start": {
+        "line": 813,
+        "character": 8
+      },
+      "end": {
+        "line": 851,
+        "character": 58
+      }
+    },
+    "source": "/src/docs/openapi.yaml"
+  },
+  {
+    "code": "operation-tags",
+    "path": [
+      "paths",
+      "/api/v1/workspaces/{ws}/graph",
+      "get"
+    ],
+    "message": "Operation must have non-empty \"tags\" array.",
+    "severity": 1,
+    "range": {
+      "start": {
+        "line": 813,
+        "character": 8
+      },
+      "end": {
+        "line": 851,
+        "character": 58
+      }
+    },
+    "source": "/src/docs/openapi.yaml"
+  },
+  {
+    "code": "operation-description",
+    "path": [
+      "paths",
+      "/api/v1/workspaces/{ws}/search",
+      "get"
+    ],
+    "message": "Operation \"description\" must be present and non-empty string.",
+    "severity": 1,
+    "range": {
+      "start": {
+        "line": 854,
+        "character": 8
+      },
+      "end": {
+        "line": 880,
+        "character": 58
+      }
+    },
+    "source": "/src/docs/openapi.yaml"
+  },
+  {
+    "code": "operation-operationId",
+    "path": [
+      "paths",
+      "/api/v1/workspaces/{ws}/search",
+      "get"
+    ],
+    "message": "Operation must have \"operationId\".",
+    "severity": 1,
+    "range": {
+      "start": {
+        "line": 854,
+        "character": 8
+      },
+      "end": {
+        "line": 880,
+        "character": 58
+      }
+    },
+    "source": "/src/docs/openapi.yaml"
+  },
+  {
+    "code": "operation-tags",
+    "path": [
+      "paths",
+      "/api/v1/workspaces/{ws}/search",
+      "get"
+    ],
+    "message": "Operation must have non-empty \"tags\" array.",
+    "severity": 1,
+    "range": {
+      "start": {
+        "line": 854,
+        "character": 8
+      },
+      "end": {
+        "line": 880,
+        "character": 58
+      }
+    },
+    "source": "/src/docs/openapi.yaml"
+  },
+  {
+    "code": "operation-description",
+    "path": [
+      "paths",
+      "/api/v1/workspaces/{ws}/dashboard",
+      "get"
+    ],
+    "message": "Operation \"description\" must be present and non-empty string.",
+    "severity": 1,
+    "range": {
+      "start": {
+        "line": 883,
+        "character": 8
+      },
+      "end": {
+        "line": 901,
+        "character": 56
+      }
+    },
+    "source": "/src/docs/openapi.yaml"
+  },
+  {
+    "code": "operation-operationId",
+    "path": [
+      "paths",
+      "/api/v1/workspaces/{ws}/dashboard",
+      "get"
+    ],
+    "message": "Operation must have \"operationId\".",
+    "severity": 1,
+    "range": {
+      "start": {
+        "line": 883,
+        "character": 8
+      },
+      "end": {
+        "line": 901,
+        "character": 56
+      }
+    },
+    "source": "/src/docs/openapi.yaml"
+  },
+  {
+    "code": "operation-tags",
+    "path": [
+      "paths",
+      "/api/v1/workspaces/{ws}/dashboard",
+      "get"
+    ],
+    "message": "Operation must have non-empty \"tags\" array.",
+    "severity": 1,
+    "range": {
+      "start": {
+        "line": 883,
+        "character": 8
+      },
+      "end": {
+        "line": 901,
+        "character": 56
+      }
+    },
+    "source": "/src/docs/openapi.yaml"
+  },
+  {
+    "code": "operation-description",
+    "path": [
+      "paths",
+      "/api/v1/workspaces/{ws}/activity",
+      "get"
+    ],
+    "message": "Operation \"description\" must be present and non-empty string.",
+    "severity": 1,
+    "range": {
+      "start": {
+        "line": 904,
+        "character": 8
+      },
+      "end": {
+        "line": 924,
+        "character": 56
+      }
+    },
+    "source": "/src/docs/openapi.yaml"
+  },
+  {
+    "code": "operation-operationId",
+    "path": [
+      "paths",
+      "/api/v1/workspaces/{ws}/activity",
+      "get"
+    ],
+    "message": "Operation must have \"operationId\".",
+    "severity": 1,
+    "range": {
+      "start": {
+        "line": 904,
+        "character": 8
+      },
+      "end": {
+        "line": 924,
+        "character": 56
+      }
+    },
+    "source": "/src/docs/openapi.yaml"
+  },
+  {
+    "code": "operation-tags",
+    "path": [
+      "paths",
+      "/api/v1/workspaces/{ws}/activity",
+      "get"
+    ],
+    "message": "Operation must have non-empty \"tags\" array.",
+    "severity": 1,
+    "range": {
+      "start": {
+        "line": 904,
+        "character": 8
+      },
+      "end": {
+        "line": 924,
+        "character": 56
+      }
+    },
+    "source": "/src/docs/openapi.yaml"
+  },
+  {
+    "code": "operation-operationId",
+    "path": [
+      "paths",
+      "/api/v1/workspaces/{ws}/calendar",
+      "get"
+    ],
+    "message": "Operation must have \"operationId\".",
+    "severity": 1,
+    "range": {
+      "start": {
+        "line": 927,
+        "character": 8
+      },
+      "end": {
+        "line": 948,
+        "character": 58
+      }
+    },
+    "source": "/src/docs/openapi.yaml"
+  },
+  {
+    "code": "operation-tags",
+    "path": [
+      "paths",
+      "/api/v1/workspaces/{ws}/calendar",
+      "get"
+    ],
+    "message": "Operation must have non-empty \"tags\" array.",
+    "severity": 1,
+    "range": {
+      "start": {
+        "line": 927,
+        "character": 8
+      },
+      "end": {
+        "line": 948,
+        "character": 58
+      }
+    },
+    "source": "/src/docs/openapi.yaml"
+  },
+  {
+    "code": "operation-description",
+    "path": [
+      "paths",
+      "/api/v1/workspaces/{ws}/analytics",
+      "get"
+    ],
+    "message": "Operation \"description\" must be present and non-empty string.",
+    "severity": 1,
+    "range": {
+      "start": {
+        "line": 951,
+        "character": 8
+      },
+      "end": {
+        "line": 1000,
+        "character": 58
+      }
+    },
+    "source": "/src/docs/openapi.yaml"
+  },
+  {
+    "code": "operation-operationId",
+    "path": [
+      "paths",
+      "/api/v1/workspaces/{ws}/analytics",
+      "get"
+    ],
+    "message": "Operation must have \"operationId\".",
+    "severity": 1,
+    "range": {
+      "start": {
+        "line": 951,
+        "character": 8
+      },
+      "end": {
+        "line": 1000,
+        "character": 58
+      }
+    },
+    "source": "/src/docs/openapi.yaml"
+  },
+  {
+    "code": "operation-tags",
+    "path": [
+      "paths",
+      "/api/v1/workspaces/{ws}/analytics",
+      "get"
+    ],
+    "message": "Operation must have non-empty \"tags\" array.",
+    "severity": 1,
+    "range": {
+      "start": {
+        "line": 951,
+        "character": 8
+      },
+      "end": {
+        "line": 1000,
+        "character": 58
+      }
+    },
+    "source": "/src/docs/openapi.yaml"
+  },
+  {
+    "code": "operation-description",
+    "path": [
+      "paths",
+      "/api/v1/workspaces/{ws}/habits/{id}/logs",
+      "get"
+    ],
+    "message": "Operation \"description\" must be present and non-empty string.",
+    "severity": 1,
+    "range": {
+      "start": {
+        "line": 1005,
+        "character": 8
+      },
+      "end": {
+        "line": 1029,
+        "character": 58
+      }
+    },
+    "source": "/src/docs/openapi.yaml"
+  },
+  {
+    "code": "operation-operationId",
+    "path": [
+      "paths",
+      "/api/v1/workspaces/{ws}/habits/{id}/logs",
+      "get"
+    ],
+    "message": "Operation must have \"operationId\".",
+    "severity": 1,
+    "range": {
+      "start": {
+        "line": 1005,
+        "character": 8
+      },
+      "end": {
+        "line": 1029,
+        "character": 58
+      }
+    },
+    "source": "/src/docs/openapi.yaml"
+  },
+  {
+    "code": "operation-tags",
+    "path": [
+      "paths",
+      "/api/v1/workspaces/{ws}/habits/{id}/logs",
+      "get"
+    ],
+    "message": "Operation must have non-empty \"tags\" array.",
+    "severity": 1,
+    "range": {
+      "start": {
+        "line": 1005,
+        "character": 8
+      },
+      "end": {
+        "line": 1029,
+        "character": 58
+      }
+    },
+    "source": "/src/docs/openapi.yaml"
+  },
+  {
+    "code": "operation-description",
+    "path": [
+      "paths",
+      "/api/v1/workspaces/{ws}/habits/{id}/logs/{date}",
+      "put"
+    ],
+    "message": "Operation \"description\" must be present and non-empty string.",
+    "severity": 1,
+    "range": {
+      "start": {
+        "line": 1035,
+        "character": 8
+      },
+      "end": {
+        "line": 1049,
+        "character": 58
+      }
+    },
+    "source": "/src/docs/openapi.yaml"
+  },
+  {
+    "code": "operation-operationId",
+    "path": [
+      "paths",
+      "/api/v1/workspaces/{ws}/habits/{id}/logs/{date}",
+      "put"
+    ],
+    "message": "Operation must have \"operationId\".",
+    "severity": 1,
+    "range": {
+      "start": {
+        "line": 1035,
+        "character": 8
+      },
+      "end": {
+        "line": 1049,
+        "character": 58
+      }
+    },
+    "source": "/src/docs/openapi.yaml"
+  },
+  {
+    "code": "operation-tags",
+    "path": [
+      "paths",
+      "/api/v1/workspaces/{ws}/habits/{id}/logs/{date}",
+      "put"
+    ],
+    "message": "Operation must have non-empty \"tags\" array.",
+    "severity": 1,
+    "range": {
+      "start": {
+        "line": 1035,
+        "character": 8
+      },
+      "end": {
+        "line": 1049,
+        "character": 58
+      }
+    },
+    "source": "/src/docs/openapi.yaml"
+  },
+  {
+    "code": "operation-description",
+    "path": [
+      "paths",
+      "/api/v1/workspaces/{ws}/habits/{id}/logs/{date}",
+      "delete"
+    ],
+    "message": "Operation \"description\" must be present and non-empty string.",
+    "severity": 1,
+    "range": {
+      "start": {
+        "line": 1050,
+        "character": 11
+      },
+      "end": {
+        "line": 1055,
+        "character": 58
+      }
+    },
+    "source": "/src/docs/openapi.yaml"
+  },
+  {
+    "code": "operation-operationId",
+    "path": [
+      "paths",
+      "/api/v1/workspaces/{ws}/habits/{id}/logs/{date}",
+      "delete"
+    ],
+    "message": "Operation must have \"operationId\".",
+    "severity": 1,
+    "range": {
+      "start": {
+        "line": 1050,
+        "character": 11
+      },
+      "end": {
+        "line": 1055,
+        "character": 58
+      }
+    },
+    "source": "/src/docs/openapi.yaml"
+  },
+  {
+    "code": "operation-tags",
+    "path": [
+      "paths",
+      "/api/v1/workspaces/{ws}/habits/{id}/logs/{date}",
+      "delete"
+    ],
+    "message": "Operation must have non-empty \"tags\" array.",
+    "severity": 1,
+    "range": {
+      "start": {
+        "line": 1050,
+        "character": 11
+      },
+      "end": {
+        "line": 1055,
+        "character": 58
+      }
+    },
+    "source": "/src/docs/openapi.yaml"
+  },
+  {
+    "code": "operation-operationId",
+    "path": [
+      "paths",
+      "/api/v1/workspaces/{ws}/documents",
+      "post"
+    ],
+    "message": "Operation must have \"operationId\".",
+    "severity": 1,
+    "range": {
+      "start": {
+        "line": 1058,
+        "character": 9
+      },
+      "end": {
+        "line": 1089,
+        "character": 66
+      }
+    },
+    "source": "/src/docs/openapi.yaml"
+  },
+  {
+    "code": "operation-tags",
+    "path": [
+      "paths",
+      "/api/v1/workspaces/{ws}/documents",
+      "post"
+    ],
+    "message": "Operation must have non-empty \"tags\" array.",
+    "severity": 1,
+    "range": {
+      "start": {
+        "line": 1058,
+        "character": 9
+      },
+      "end": {
+        "line": 1089,
+        "character": 66
+      }
+    },
+    "source": "/src/docs/openapi.yaml"
+  },
+  {
+    "code": "operation-description",
+    "path": [
+      "paths",
+      "/api/v1/workspaces/{ws}/documents/{id}/download",
+      "get"
+    ],
+    "message": "Operation \"description\" must be present and non-empty string.",
+    "severity": 1,
+    "range": {
+      "start": {
+        "line": 1094,
+        "character": 8
+      },
+      "end": {
+        "line": 1102,
+        "character": 66
+      }
+    },
+    "source": "/src/docs/openapi.yaml"
+  },
+  {
+    "code": "operation-operationId",
+    "path": [
+      "paths",
+      "/api/v1/workspaces/{ws}/documents/{id}/download",
+      "get"
+    ],
+    "message": "Operation must have \"operationId\".",
+    "severity": 1,
+    "range": {
+      "start": {
+        "line": 1094,
+        "character": 8
+      },
+      "end": {
+        "line": 1102,
+        "character": 66
+      }
+    },
+    "source": "/src/docs/openapi.yaml"
+  },
+  {
+    "code": "operation-tags",
+    "path": [
+      "paths",
+      "/api/v1/workspaces/{ws}/documents/{id}/download",
+      "get"
+    ],
+    "message": "Operation must have non-empty \"tags\" array.",
+    "severity": 1,
+    "range": {
+      "start": {
+        "line": 1094,
+        "character": 8
+      },
+      "end": {
+        "line": 1102,
+        "character": 66
+      }
+    },
+    "source": "/src/docs/openapi.yaml"
+  },
+  {
+    "code": "operation-description",
+    "path": [
+      "paths",
+      "/api/v1/workspaces/{ws}/documents/{id}/finalize",
+      "post"
+    ],
+    "message": "Operation \"description\" must be present and non-empty string.",
+    "severity": 1,
+    "range": {
+      "start": {
+        "line": 1107,
+        "character": 9
+      },
+      "end": {
+        "line": 1122,
+        "character": 66
+      }
+    },
+    "source": "/src/docs/openapi.yaml"
+  },
+  {
+    "code": "operation-operationId",
+    "path": [
+      "paths",
+      "/api/v1/workspaces/{ws}/documents/{id}/finalize",
+      "post"
+    ],
+    "message": "Operation must have \"operationId\".",
+    "severity": 1,
+    "range": {
+      "start": {
+        "line": 1107,
+        "character": 9
+      },
+      "end": {
+        "line": 1122,
+        "character": 66
+      }
+    },
+    "source": "/src/docs/openapi.yaml"
+  },
+  {
+    "code": "operation-tags",
+    "path": [
+      "paths",
+      "/api/v1/workspaces/{ws}/documents/{id}/finalize",
+      "post"
+    ],
+    "message": "Operation must have non-empty \"tags\" array.",
+    "severity": 1,
+    "range": {
+      "start": {
+        "line": 1107,
+        "character": 9
+      },
+      "end": {
+        "line": 1122,
+        "character": 66
+      }
+    },
+    "source": "/src/docs/openapi.yaml"
+  },
+  {
+    "code": "operation-description",
+    "path": [
+      "paths",
+      "/api/v1/workspaces/{ws}/expenses/export.csv",
+      "get"
+    ],
+    "message": "Operation \"description\" must be present and non-empty string.",
+    "severity": 1,
+    "range": {
+      "start": {
+        "line": 1125,
+        "character": 8
+      },
+      "end": {
+        "line": 1139,
+        "character": 58
+      }
+    },
+    "source": "/src/docs/openapi.yaml"
+  },
+  {
+    "code": "operation-operationId",
+    "path": [
+      "paths",
+      "/api/v1/workspaces/{ws}/expenses/export.csv",
+      "get"
+    ],
+    "message": "Operation must have \"operationId\".",
+    "severity": 1,
+    "range": {
+      "start": {
+        "line": 1125,
+        "character": 8
+      },
+      "end": {
+        "line": 1139,
+        "character": 58
+      }
+    },
+    "source": "/src/docs/openapi.yaml"
+  },
+  {
+    "code": "operation-tags",
+    "path": [
+      "paths",
+      "/api/v1/workspaces/{ws}/expenses/export.csv",
+      "get"
+    ],
+    "message": "Operation must have non-empty \"tags\" array.",
+    "severity": 1,
+    "range": {
+      "start": {
+        "line": 1125,
+        "character": 8
+      },
+      "end": {
+        "line": 1139,
+        "character": 58
+      }
+    },
+    "source": "/src/docs/openapi.yaml"
+  },
+  {
+    "code": "operation-description",
+    "path": [
+      "paths",
+      "/api/v1/workspaces/{ws}/exports",
+      "post"
+    ],
+    "message": "Operation \"description\" must be present and non-empty string.",
+    "severity": 1,
+    "range": {
+      "start": {
+        "line": 1142,
+        "character": 9
+      },
+      "end": {
+        "line": 1155,
+        "character": 66
+      }
+    },
+    "source": "/src/docs/openapi.yaml"
+  },
+  {
+    "code": "operation-operationId",
+    "path": [
+      "paths",
+      "/api/v1/workspaces/{ws}/exports",
+      "post"
+    ],
+    "message": "Operation must have \"operationId\".",
+    "severity": 1,
+    "range": {
+      "start": {
+        "line": 1142,
+        "character": 9
+      },
+      "end": {
+        "line": 1155,
+        "character": 66
+      }
+    },
+    "source": "/src/docs/openapi.yaml"
+  },
+  {
+    "code": "operation-tags",
+    "path": [
+      "paths",
+      "/api/v1/workspaces/{ws}/exports",
+      "post"
+    ],
+    "message": "Operation must have non-empty \"tags\" array.",
+    "severity": 1,
+    "range": {
+      "start": {
+        "line": 1142,
+        "character": 9
+      },
+      "end": {
+        "line": 1155,
+        "character": 66
+      }
+    },
+    "source": "/src/docs/openapi.yaml"
+  },
+  {
+    "code": "operation-operationId",
+    "path": [
+      "paths",
+      "/api/v1/workspaces/{ws}/imports",
+      "post"
+    ],
+    "message": "Operation must have \"operationId\".",
+    "severity": 1,
+    "range": {
+      "start": {
+        "line": 1158,
+        "character": 9
+      },
+      "end": {
+        "line": 1188,
+        "character": 58
+      }
+    },
+    "source": "/src/docs/openapi.yaml"
+  },
+  {
+    "code": "operation-tags",
+    "path": [
+      "paths",
+      "/api/v1/workspaces/{ws}/imports",
+      "post"
+    ],
+    "message": "Operation must have non-empty \"tags\" array.",
+    "severity": 1,
+    "range": {
+      "start": {
+        "line": 1158,
+        "character": 9
+      },
+      "end": {
+        "line": 1188,
+        "character": 58
+      }
+    },
+    "source": "/src/docs/openapi.yaml"
+  },
+  {
+    "code": "operation-description",
+    "path": [
+      "paths",
+      "/api/v1/workspaces/{ws}/sync/mutations",
+      "post"
+    ],
+    "message": "Operation \"description\" must be present and non-empty string.",
+    "severity": 1,
+    "range": {
+      "start": {
+        "line": 1191,
+        "character": 9
+      },
+      "end": {
+        "line": 1229,
+        "character": 58
+      }
+    },
+    "source": "/src/docs/openapi.yaml"
+  },
+  {
+    "code": "operation-operationId",
+    "path": [
+      "paths",
+      "/api/v1/workspaces/{ws}/sync/mutations",
+      "post"
+    ],
+    "message": "Operation must have \"operationId\".",
+    "severity": 1,
+    "range": {
+      "start": {
+        "line": 1191,
+        "character": 9
+      },
+      "end": {
+        "line": 1229,
+        "character": 58
+      }
+    },
+    "source": "/src/docs/openapi.yaml"
+  },
+  {
+    "code": "operation-tags",
+    "path": [
+      "paths",
+      "/api/v1/workspaces/{ws}/sync/mutations",
+      "post"
+    ],
+    "message": "Operation must have non-empty \"tags\" array.",
+    "severity": 1,
+    "range": {
+      "start": {
+        "line": 1191,
+        "character": 9
+      },
+      "end": {
+        "line": 1229,
+        "character": 58
+      }
+    },
+    "source": "/src/docs/openapi.yaml"
+  },
+  {
+    "code": "operation-description",
+    "path": [
+      "paths",
+      "/api/v1/workspaces/{ws}/sync/changes",
+      "get"
+    ],
+    "message": "Operation \"description\" must be present and non-empty string.",
+    "severity": 1,
+    "range": {
+      "start": {
+        "line": 1232,
+        "character": 8
+      },
+      "end": {
+        "line": 1256,
+        "character": 58
+      }
+    },
+    "source": "/src/docs/openapi.yaml"
+  },
+  {
+    "code": "operation-operationId",
+    "path": [
+      "paths",
+      "/api/v1/workspaces/{ws}/sync/changes",
+      "get"
+    ],
+    "message": "Operation must have \"operationId\".",
+    "severity": 1,
+    "range": {
+      "start": {
+        "line": 1232,
+        "character": 8
+      },
+      "end": {
+        "line": 1256,
+        "character": 58
+      }
+    },
+    "source": "/src/docs/openapi.yaml"
+  },
+  {
+    "code": "operation-tags",
+    "path": [
+      "paths",
+      "/api/v1/workspaces/{ws}/sync/changes",
+      "get"
+    ],
+    "message": "Operation must have non-empty \"tags\" array.",
+    "severity": 1,
+    "range": {
+      "start": {
+        "line": 1232,
+        "character": 8
+      },
+      "end": {
+        "line": 1256,
+        "character": 58
+      }
+    },
+    "source": "/src/docs/openapi.yaml"
+  }
+]

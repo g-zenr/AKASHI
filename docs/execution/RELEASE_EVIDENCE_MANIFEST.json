@@ -1,56 +1,237 @@
 {
-  "manifest_version": 1,
+  "manifest_version": 2,
   "generated_at": "2026-12-15",
-  "release_commit": "443fec452b23fee303f5139c96aa0f20177e1ff7",
-  "release_commit_subject": "Close test gaps, fix response compression and dark-mode contrast, lint the frontend in CI",
+  "release_commit": "ac4b703cdb5d0dbf7d49b09d7001c9c1c7ced0d2",
+  "release_commit_subject": "Keep queued task changes visible after reload and queue them from Today and Projects",
+  "verification_patch": "uncommitted working-tree CI fixes on release_commit (backend unchanged by the patch); orchestrator commits",
   "branch": "main",
-  "note": "Evidence-file SHA-256 values below were computed with sha256sum by the closing-docs lane in this pass, after the closing documents reached their final content (docs-check results recorded). This manifest does not hash itself. No cryptographic attestation/signing is claimed (none exists). Gate results use provenance labels from FINAL_ACCEPTANCE_REPORT.md/EVIDENCE.md: OV=orchestrator-verified 2026-12-15 at release_commit, AR=agent-reported in retained file, MR=run by closing-docs lane.",
+  "note": "Regenerated 2026-12-15 [CI]: fresh-clone CI-job re-runs at release_commit+patch (docs/execution/ci-evidence/README.md). SHA-256 computed with node crypto over the working-tree files. This manifest does not hash itself. No cryptographic attestation/signing is claimed. Provenance: OV=orchestrator 443fec4, AR=agent-reported retained file, MR=closing-docs lane, CI=2026-12-15 CI-fix pass.",
   "artifacts": [
-    {"name": "akashi-api:0.1.0", "digest": "74a6eecd8f57 (short image ID as recorded in docs/deployment.md at the 2026-12-14 rehearsal; NOT rebuilt/rescanned at release_commit by this lane)", "evidence": "docs/deployment.md", "sbom": "docs/sbom/sbom-api-image.cdx.json", "scan": "docs/sbom/trivy-api-image.json"},
-    {"name": "sbom-backend", "evidence": "docs/sbom/sbom-backend.cdx.json"},
-    {"name": "sbom-frontend", "evidence": "docs/sbom/sbom-frontend.cdx.json"}
+    {
+      "name": "akashi-api:ci",
+      "digest": "sha256:eae0b4da145406cb7690e2d86a85899bde839e0aab10c1d7de64d7bf1fdf0fcf (built from the temp fresh clone for the Trivy/Syft scans; image removed after scanning)",
+      "evidence": "docs/execution/ci-evidence/README.md",
+      "sbom": "docs/sbom/sbom-api-image.cdx.json",
+      "scan": "docs/sbom/trivy-api-image.json"
+    },
+    {
+      "name": "sbom-backend",
+      "evidence": "docs/sbom/sbom-backend.cdx.json"
+    },
+    {
+      "name": "sbom-frontend",
+      "evidence": "docs/sbom/sbom-frontend.cdx.json"
+    }
   ],
   "gates": {
-    "docs_check": {"command": "npm run docs-check", "exit_code": 0, "result": "PASS (43 entries, 0 missing; 44 files checked, 0 broken links)", "provenance": "MR", "evidence": "docs/execution/EVIDENCE.md"},
-    "lint_typecheck_unit_integration_frontend_build_smoke_restore": {"command": "npm run lint / npm run typecheck / npm run test-unit / npm run test-integration / frontend tests (78) / build / npm run smoke / npm run restore-test", "result": "PASS (orchestrator-verified 2026-12-15 at release_commit; exact command strings beyond suite names were not handed to the closing lane)", "provenance": "OV", "evidence": "docs/execution/EVIDENCE.md"},
-    "e2e_chromium": {"command": "Playwright Chromium profile (npm run test-e2e)", "result": "FAIL/NOT CLEAN PASS: 38 passed + 1 flaky (E2E-01 after reload, under investigation)", "provenance": "OV", "evidence": "docs/execution/FINAL_ACCEPTANCE_REPORT.md section 12.2"},
-    "e2e_iphone_emulation": {"command": "Playwright iPhone profile", "result": "PASS 39/39 (emulation, not a physical device)", "provenance": "OV", "evidence": "docs/execution/FINAL_ACCEPTANCE_REPORT.md section 12.2"},
-    "e2e_firefox_webkit": {"result": "NOT VERIFIED (agent-reported 39/39 in Playwright Docker image; no retained report path handed over)", "provenance": "AR", "evidence": "docs/execution/BLOCKERS.md B-06"},
-    "performance_daily": {"command": "npm run test-performance-smoke / npm run test-performance / npm run test-soak / npm run test-bundle", "result": "PASS PERF-01..12 on daily reference fixture (see PERFORMANCE_RESULTS.md headlines)", "provenance": "AR", "evidence": "docs/execution/PERFORMANCE_RESULTS.md"},
-    "performance_characterisation": {"result": "FAIL latency (0 failures, correctness held): 50-VU list p95 229-365ms, search p95 1273ms; scale 100k search p50 5854ms, dashboard p50 1403ms; attachment throughput NOT MEASURED", "provenance": "AR", "evidence": "docs/performance.md"},
-    "scans_sbom": {"result": "Agent-reported 2026-12-14: govulncheck 0 affecting, Trivy 0 all severities, npm frontend 4 moderate dev-only, gitleaks 1 synthetic false positive; NOT VERIFIED at release_commit", "provenance": "AR", "evidence": "docs/enterprise-readiness.md"},
-    "rollback_local": {"result": "Agent-reported local rehearsal PASS 2026-12-14; hosted rollback NOT VERIFIED", "provenance": "AR", "evidence": "docs/deployment.md"},
-    "deployment_live": {"result": "BLOCKED (no authorised target/TLS/hosted Supabase/live smoke)", "evidence": "docs/deployment.md"},
-    "real_iphone": {"result": "BLOCKED/NOT VERIFIED", "evidence": "docs/mobile-pwa.md"},
-    "memora_bnd": {"result": "BND-01 PASS, BND-02 PASS inspection (CI run NOT VERIFIED), BND-03/04 NOT_APPLICABLE, BND-05/06 BLOCKED deferred optional", "evidence": "docs/memora-integration.md"}
+    "docs_check": {
+      "command": "npm run docs-check",
+      "exit_code": 0,
+      "result": "PASS (temp clone and main; counts in ci-evidence README)",
+      "provenance": "CI",
+      "evidence": "docs/execution/EVIDENCE.md"
+    },
+    "lint_typecheck_unit_integration_frontend_build_smoke_restore": {
+      "command": "npm run lint / typecheck / go test -race / frontend tests (81) / test-integration / smoke / restore-test (fresh clone)",
+      "result": "PASS exit 0 each [CI]",
+      "provenance": "CI",
+      "evidence": "docs/execution/ci-evidence/README.md"
+    },
+    "e2e_chromium_firefox_webkit": {
+      "command": "Playwright Docker image v1.66.0-jammy, --project per browser",
+      "result": "PASS 40/40 each, 0 flaky [CI]",
+      "provenance": "CI",
+      "evidence": "docs/execution/ci-evidence/e2e-summary.json"
+    },
+    "failure_injection_ent05": {
+      "command": "node scripts/failure-injection.mjs",
+      "result": "PASS 21/21 (DB outage 503/safe-500, storage outage 502, recovery no data loss) [CI]",
+      "provenance": "CI",
+      "evidence": "docs/execution/ci-evidence/failure-injection.json"
+    },
+    "openapi_lint": {
+      "command": "Spectral 6.17.1 pinned container, --fail-severity error",
+      "result": "PASS exit 0: 0 errors, 146 style warnings [CI]",
+      "provenance": "CI",
+      "evidence": "docs/execution/ci-evidence/openapi-spectral.json"
+    },
+    "performance_daily": {
+      "command": "npm run test-performance-smoke / npm run test-performance / npm run test-soak / npm run test-bundle",
+      "result": "PASS PERF-01..12 on daily reference fixture (see PERFORMANCE_RESULTS.md headlines)",
+      "provenance": "AR",
+      "evidence": "docs/execution/PERFORMANCE_RESULTS.md"
+    },
+    "performance_characterisation": {
+      "result": "FAIL latency (0 failures, correctness held): 50-VU list p95 229-365ms, search p95 1273ms; scale 100k search p50 5854ms, dashboard p50 1403ms; attachment throughput NOT MEASURED",
+      "provenance": "AR",
+      "evidence": "docs/performance.md"
+    },
+    "scans_sbom": {
+      "result": "govulncheck 0 findings; Trivy HIGH/CRITICAL 0; npm audit 0 all severities x3; gitleaks history 0 findings (exact fingerprints only); Syft SBOMs regenerated 12/112/847 components [CI]",
+      "provenance": "CI",
+      "evidence": "docs/execution/ci-evidence/README.md"
+    },
+    "fresh_clone": {
+      "command": "git clone outside OneDrive + npm run setup (main stack stopped first)",
+      "result": "PASS exit 0 (temp DB port override 56432 for the Windows-reserved 55432; see ci-evidence README)",
+      "provenance": "CI",
+      "evidence": "docs/execution/ci-evidence/README.md"
+    },
+    "github_ci_run": {
+      "result": "NOT VERIFIED — run 49334367194 failures fixed locally [CI]; successful GitHub run awaits orchestrator commit/push",
+      "evidence": "docs/execution/BLOCKERS.md B-05"
+    },
+    "rollback_local": {
+      "result": "Agent-reported local rehearsal PASS 2026-12-14; hosted rollback NOT VERIFIED",
+      "provenance": "AR",
+      "evidence": "docs/deployment.md"
+    },
+    "deployment_live": {
+      "result": "BLOCKED (no authorised target/TLS/hosted Supabase/live smoke)",
+      "evidence": "docs/deployment.md"
+    },
+    "real_iphone": {
+      "result": "BLOCKED/NOT VERIFIED",
+      "evidence": "docs/mobile-pwa.md"
+    },
+    "memora_bnd": {
+      "result": "BND-01 PASS, BND-02 PASS inspection (GitHub CI run NOT VERIFIED pending push), BND-03/04 NOT_APPLICABLE, BND-05/06 BLOCKED deferred optional",
+      "evidence": "docs/memora-integration.md"
+    },
+    "main_stack_host": {
+      "result": "BLOCKED on this host: Windows excluded port range reserves 55432 (B-16); recovery command in ci-evidence README",
+      "provenance": "CI",
+      "evidence": "docs/execution/ci-evidence/README.md"
+    }
   },
   "evidence_files": [
-    {"path": "docs/execution/FINAL_ACCEPTANCE_REPORT.md", "sha256": "af82aa3ab38685cbef1f3dc3f8ef63060a95f420b546c96f7a0832d4df4bd4ca"},
-    {"path": "docs/execution/EVIDENCE.md", "sha256": "32a691a2ebbb88b04809c0e68cfdb211efe9cbcd03f0cf25a2238e916c124f1a"},
-    {"path": "docs/execution/BLOCKERS.md", "sha256": "d56d7b8ccf5e6b323477944749036e6087cb12281da6d84ddb8affce93f6f48c"},
-    {"path": "docs/execution/RESUME.md", "sha256": "97d27946dfd814335858371a1f81dcaa8e0a7f79f090301b95d47559fd8b6a2f"},
-    {"path": "docs/execution/TRACEABILITY.md", "sha256": "4f6498a2e727b669a3c5688bb7990437c620a73deca3f1b1fbb16ce97219ad88"},
-    {"path": "docs/execution/EXECUTION_STATE.json", "sha256": "528a21d3425f7c6c756d49ffcb6abca42a67c45c99edcfd50947dce5f2ce40bd"},
-    {"path": "docs/execution/PERFORMANCE_RESULTS.md", "sha256": "f7035103d3b2d29940ee4d387649361090ae99eaf45733df63792df151ca1081"},
-    {"path": "docs/performance.md", "sha256": "09ca32c47e74ee61cc4ca7902178f4395d542e7e7667894616d57bed416b581a"},
-    {"path": "docs/execution/perf-raw/web.json", "sha256": "f178eb05f1751586dba3590b7f93985079833b3d0bff94b0a8e5f3b6163394fe"},
-    {"path": "docs/execution/perf-raw/bundle.json", "sha256": "0700f2846cd85d37db65fb6c6900b020dce532cb76e1e725ef9df5fe8b582c8a"},
-    {"path": "docs/execution/perf-raw/perf11-replay.json", "sha256": "b09544a6c05f23883fad51b236667ae7a9e4b6a9f0b399d284c76b862f8ea82b"},
-    {"path": "docs/execution/perf-raw/perf12-startup.json", "sha256": "e1701f8572ed80cdf5a50f2ded9bb815fa40f78462caf8759842e102578037a9"},
-    {"path": "docs/execution/perf-raw/soak-result.json", "sha256": "15672a05665f8740b40f3a95ecfc97f0205f21bbf733eb2573bf182477200d63"},
-    {"path": "docs/sbom/govulncheck.json", "sha256": "90a5249964ec001073aaf265219364f97dce6d6105c6734bb101eb0d4218a6dc"},
-    {"path": "docs/sbom/trivy-api-image.json", "sha256": "894ea98ee675da83e3f313b81fa6bebeedcd13d341fe301aac74483b09e4c273"},
-    {"path": "docs/sbom/npm-audit-frontend.json", "sha256": "0275ee77848587930d1887de8b90f1008fa66d34e8908c079bd5565b8386b4d2"},
-    {"path": "docs/sbom/npm-audit-root.json", "sha256": "ee03d2ef7114aad023be5f8488d6314b4f8f906abe394aad0bec4cf0af0e3649"},
-    {"path": "docs/sbom/npm-audit-e2e.json", "sha256": "189540b44d6e219ebb724799f07f40aa7039cfcc87e975e891b81f93724b23f9"},
-    {"path": "docs/sbom/gitleaks.json", "sha256": "e5e18ccbc57422c9d16862b1d125da9c05af23db03d1dc798bd5bf4c82f1143a"},
-    {"path": "docs/sbom/sbom-backend.cdx.json", "sha256": "2f8f5569759ed41619832cdf070939857448d8309409aad0df18a90657ea1637"},
-    {"path": "docs/sbom/sbom-frontend.cdx.json", "sha256": "79fb0ef614d5d77260c4b434b4f47ca269bd34e92f46b1c6ac92a2b525ee8890"},
-    {"path": "docs/sbom/sbom-api-image.cdx.json", "sha256": "01ad19fcb6201687128d59437bdd18a3f024c833c302e1b30df461de066a6727"},
-    {"path": "docs/screenshots/today-desktop.png", "sha256": "289c60168876b26f16565e8ed8fc6f7f7b2be909e3eeecd9d91b006c1d371677"},
-    {"path": "docs/screenshots/today-mobile.png", "sha256": "69e4932f7636572b28db761b117baf22af4751bf19a01f6167b0d785881734ed"},
-    {"path": "docs/deployment.md", "sha256": "9a1e38841922af074d77d0f8abd0db338dbfdda8dfea644e4af64005d2e9f6d6"},
-    {"path": "docs/backup-restore.md", "sha256": "b27f5121f7af415f36b3fd2b734cac2ada2d80d89f412dc575a51160dde9b801"},
-    {"path": "docs/enterprise-readiness.md", "sha256": "62e8a6cee49a8e3a7a8634cc03df068caeff3b99c28fcdae4bb187ed262ed660"}
+    {
+      "path": "docs/execution/FINAL_ACCEPTANCE_REPORT.md",
+      "sha256": "65deadfd31950640e8d640a4fe9d22bc13d108e9dcd06ada3ddefe20ac4faf68"
+    },
+    {
+      "path": "docs/execution/EVIDENCE.md",
+      "sha256": "b78b0bb617c4dd5dfcac914c6c21cca72c1689f5727965d2ee613d9956a4e08e"
+    },
+    {
+      "path": "docs/execution/BLOCKERS.md",
+      "sha256": "6ce8a91dcfad2b625bd9a6fea362c1c740e1b4e4e8be1db9290223b184f1c4a9"
+    },
+    {
+      "path": "docs/execution/RESUME.md",
+      "sha256": "2a290d7e12b487fded4edd757a606aa9117b6483062e08109fb439c65028a37c"
+    },
+    {
+      "path": "docs/execution/TRACEABILITY.md",
+      "sha256": "287db15c6df2cb6ce01ac0c046c905f02b354202f5dd6feb3e3227bf5b61da0e"
+    },
+    {
+      "path": "docs/execution/EXECUTION_STATE.json",
+      "sha256": "7ec720548445e589a1c0d08721df46824d340f4008187912fdc49b05dc2fad0b"
+    },
+    {
+      "path": "docs/execution/PERFORMANCE_RESULTS.md",
+      "sha256": "f7035103d3b2d29940ee4d387649361090ae99eaf45733df63792df151ca1081"
+    },
+    {
+      "path": "docs/execution/ci-evidence/README.md",
+      "sha256": "52b03cf4cf8044b8ccd74a9996dce9beeca290d3944374e565f457de5dfd4e1e"
+    },
+    {
+      "path": "docs/execution/ci-evidence/govulncheck.json",
+      "sha256": "65dc2b8297a431c4c3b4f7f2c764a08f8fa1477682539743914df475888da0e1"
+    },
+    {
+      "path": "docs/execution/ci-evidence/failure-injection.json",
+      "sha256": "40140f8a3cc630ed9ee5f9d814f06c70f53f7fb866cc64086129f161d2bfbb9c"
+    },
+    {
+      "path": "docs/execution/ci-evidence/e2e-summary.json",
+      "sha256": "22d454803ea77a73e1d0861e4ab9cc37f3295ca50695281b7097ee948d2aac6f"
+    },
+    {
+      "path": "docs/execution/ci-evidence/openapi-spectral.json",
+      "sha256": "6de0f28158f8bb0850e7b3175fe1242bd7ff5e6c39c486d83fe5c1827c7381bd"
+    },
+    {
+      "path": "docs/performance.md",
+      "sha256": "09ca32c47e74ee61cc4ca7902178f4395d542e7e7667894616d57bed416b581a"
+    },
+    {
+      "path": "docs/execution/perf-raw/web.json",
+      "sha256": "f178eb05f1751586dba3590b7f93985079833b3d0bff94b0a8e5f3b6163394fe"
+    },
+    {
+      "path": "docs/execution/perf-raw/bundle.json",
+      "sha256": "0700f2846cd85d37db65fb6c6900b020dce532cb76e1e725ef9df5fe8b582c8a"
+    },
+    {
+      "path": "docs/execution/perf-raw/perf11-replay.json",
+      "sha256": "b09544a6c05f23883fad51b236667ae7a9e4b6a9f0b399d284c76b862f8ea82b"
+    },
+    {
+      "path": "docs/execution/perf-raw/perf12-startup.json",
+      "sha256": "e1701f8572ed80cdf5a50f2ded9bb815fa40f78462caf8759842e102578037a9"
+    },
+    {
+      "path": "docs/execution/perf-raw/soak-result.json",
+      "sha256": "15672a05665f8740b40f3a95ecfc97f0205f21bbf733eb2573bf182477200d63"
+    },
+    {
+      "path": "docs/sbom/govulncheck.json",
+      "sha256": "d2f5ad766c13d704bde256967fc5b4075ceddad9c1b26f01cd32e0695451c8ea"
+    },
+    {
+      "path": "docs/sbom/trivy-api-image.json",
+      "sha256": "1225bc51c24ec6fc94313f04c6969f99648ff36daa58e26a6ad0a58a59d8f569"
+    },
+    {
+      "path": "docs/sbom/npm-audit-frontend.json",
+      "sha256": "52e2c43ab3c1f3a541702cdba13953ab7f7065a5448228d238e8d08db24ab778"
+    },
+    {
+      "path": "docs/sbom/npm-audit-root.json",
+      "sha256": "ee03d2ef7114aad023be5f8488d6314b4f8f906abe394aad0bec4cf0af0e3649"
+    },
+    {
+      "path": "docs/sbom/npm-audit-e2e.json",
+      "sha256": "189540b44d6e219ebb724799f07f40aa7039cfcc87e975e891b81f93724b23f9"
+    },
+    {
+      "path": "docs/sbom/gitleaks.json",
+      "sha256": "54452e5b185f21a4320bdb32c3ad6593bf2d8130ab0ed3ae3cb2dcd6e16777c0"
+    },
+    {
+      "path": "docs/sbom/sbom-backend.cdx.json",
+      "sha256": "08a9d0f78cd0cfebbe6a62e721c5cd4f8186413a2e92fe487c762356222393aa"
+    },
+    {
+      "path": "docs/sbom/sbom-frontend.cdx.json",
+      "sha256": "08a7496738622b7ea4ed95e8a6114706ddc0667ad098caa3768f5b3c7a2c9ae3"
+    },
+    {
+      "path": "docs/sbom/sbom-api-image.cdx.json",
+      "sha256": "ad5cc3c72a8763350d6d8106b7d8d4ec6fcac03c1441650c62702c93acdb4ccd"
+    },
+    {
+      "path": "docs/screenshots/today-desktop.png",
+      "sha256": "289c60168876b26f16565e8ed8fc6f7f7b2be909e3eeecd9d91b006c1d371677"
+    },
+    {
+      "path": "docs/screenshots/today-mobile.png",
+      "sha256": "69e4932f7636572b28db761b117baf22af4751bf19a01f6167b0d785881734ed"
+    },
+    {
+      "path": "docs/deployment.md",
+      "sha256": "9a1e38841922af074d77d0f8abd0db338dbfdda8dfea644e4af64005d2e9f6d6"
+    },
+    {
+      "path": "docs/backup-restore.md",
+      "sha256": "b27f5121f7af415f36b3fd2b734cac2ada2d80d89f412dc575a51160dde9b801"
+    },
+    {
+      "path": "docs/enterprise-readiness.md",
+      "sha256": "63a8b7613b940a3ae89a671c586906e6570fe5704e3c0d5cff099109632f5c31"
+    }
   ]
 }

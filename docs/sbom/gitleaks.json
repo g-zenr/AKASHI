@@ -1,23 +1,9 @@
-[
- {
-  "RuleID": "generic-api-key",
-  "Description": "Detected a Generic API Key, potentially exposing access to various services and sensitive operations.",
-  "StartLine": 822,
-  "EndLine": 822,
-  "StartColumn": 35,
-  "EndColumn": 62,
-  "Match": "password\": \"REDACTED\"",
-  "Secret": "REDACTED",
-  "File": "backend/internal/api/integration_flows_test.go",
-  "SymlinkFile": "",
-  "Commit": "95925c19a36f5d5d9c24ae6dbda092116005f666",
-  "Link": "https://github.com/g-zenr/AKASHI/blob/95925c19a36f5d5d9c24ae6dbda092116005f666/backend/internal/api/integration_flows_test.go#L822",
-  "Entropy": 3.640224,
-  "Author": "Renz Rosada",
-  "Email": "165899912+g-zenr@users.noreply.github.com",
-  "Date": "2026-12-14T09:04:24Z",
-  "Message": "Add the Akashi Go API, database schema, auth and local stack\n\nCo-Authored-By: Claude Sonnet 5.5 \u003cnoreply@anthropic.com\u003e",
-  "Tags": [],
-  "Fingerprint": "95925c19a36f5d5d9c24ae6dbda092116005f666:backend/internal/api/integration_flows_test.go:generic-api-key:822"
- }
-]
+{
+  "note": "Summary of the CI-equivalent gitleaks history scan (not the raw report, which is empty when no leaks are found). Exact-fingerprint ignores live in ../../.gitleaksignore: 1 synthetic test password (95925c1) + 70 public commit-hash false positives in the historical docs/sbom/govulncheck.json (d3d64e3) + 70 in the regenerated raw stream at ../execution/ci-evidence/govulncheck.json. No .gitleaks.toml exists (a custom config would replace the default ruleset).",
+  "command": "docker run --rm -v <repo>:/src -w /src ghcr.io/gitleaks/gitleaks@sha256:c00b6bd0aeb3071cbcb79009cb16a60dd9e0a7c60e2be9ab65d25e6bc8abbb7f detect --source=/src --log-opts=--all --redact --report-format=json",
+  "exit_code": 0,
+  "findings": 0,
+  "commitsScanned": 15,
+  "scannedCommit": "ac4b703cdb5d0dbf7d49b09d7001c9c1c7ced0d2 (history) plus uncommitted CI-fix working tree",
+  "date": "2026-12-15"
+}

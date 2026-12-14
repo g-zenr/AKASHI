@@ -3,34 +3,33 @@
   "Trivy": {
     "Version": "0.77.0"
   },
-  "ReportID": "01a274b7-8dc6-77dc-881c-08e61eac30ae",
-  "CreatedAt": "2026-12-14T13:21:56.166517957Z",
-  "ArtifactID": "sha256:dacded43159a8efa0940652a05bc97713e5ccf07054ed6703678752bfcb4de42",
-  "ArtifactName": "akashi-api:0.1.0",
+  "ReportID": "01a275cb-0859-7db2-9c14-7c7a72f5c85c",
+  "CreatedAt": "2026-12-14T18:22:49.945900321Z",
+  "ArtifactID": "sha256:08632a8907640efc868900a3c00add1382f459ceffd9aa0a9f2dfcc8d57902cf",
+  "ArtifactName": "akashi-api:ci",
   "ArtifactType": "container_image",
   "Metadata": {
-    "Size": 44668416,
+    "Size": 44694528,
     "OS": {
       "Family": "alpine",
       "Name": "3.24.4"
     },
-    "ImageID": "sha256:74a6eecd8f57b6eb6ebf50521c09ac5ebadd7bc120d1b6569fa683a7a1fb8499",
+    "ImageID": "sha256:eae0b4da145406cb7690e2d86a85899bde839e0aab10c1d7de64d7bf1fdf0fcf",
     "DiffIDs": [
       "sha256:75f1d9657d880da5f75298e8f40e9928bb6e260c50d26f97af196845307e3064",
       "sha256:8d6f7060fc9e6d5b6aa416d4c3fddf19b5d9f61c2b8c983911b7d8dc6dd31358",
-      "sha256:334e8b1905fa0ed84e1c186813b490b1bfacf436f0f0bacace936e269317037f",
-      "sha256:bdfb86fa3d4cff1dfdfc28303aeb5c9af2ca5adbb097a9795fc23386da83848f",
-      "sha256:1221d73e1880464b0ecae21281478bd537c8e315eff2c66cc8cacc1dc167c650",
-      "sha256:1aaba0bb1223038bc63b4ea7882f4ee17d62a5ae231e902efae19bc07fca9699"
+      "sha256:9e0d12476f69243cf9bd356511f52fa61fdfcdfa3441f9ebdeeba00b16e88a83",
+      "sha256:28f12182fbbe03cfc8d94edcbbf146dccd35455f434533435dce0ffe4855dab4",
+      "sha256:c8f0339e4bd1c474234635e84c4c11cf4e847ae7756df08f71686fccae10119e",
+      "sha256:8425986d7ffb08838e44793e433a6b649a1faea0dbee1d034b314c682b4e8efc"
     ],
     "RepoTags": [
-      "akashi-api:0.1.0",
-      "akashi-api:prev-good"
+      "akashi-api:ci"
     ],
-    "Reference": "akashi-api:0.1.0",
+    "Reference": "akashi-api:ci",
     "ImageConfig": {
       "architecture": "amd64",
-      "created": "2026-12-14T13:10:14.951319551Z",
+      "created": "2026-12-14T16:42:36.087385405Z",
       "history": [
         {
           "created": "2026-11-05T18:00:28Z",
@@ -49,51 +48,51 @@
           "comment": "buildkit.dockerfile.v0"
         },
         {
-          "created": "2026-12-14T13:10:14Z",
+          "created": "2026-12-14T15:22:21Z",
           "created_by": "COPY /out/akashi-api /akashi-api # buildkit",
           "comment": "buildkit.dockerfile.v0"
         },
         {
-          "created": "2026-12-14T13:10:14Z",
+          "created": "2026-12-14T15:22:21Z",
           "created_by": "COPY /out/migrate /migrate # buildkit",
           "comment": "buildkit.dockerfile.v0"
         },
         {
-          "created": "2026-12-14T13:10:14Z",
+          "created": "2026-12-14T15:22:21Z",
           "created_by": "COPY database/migrations /migrations # buildkit",
           "comment": "buildkit.dockerfile.v0"
         },
         {
-          "created": "2026-12-14T13:10:14Z",
+          "created": "2026-12-14T16:42:36Z",
           "created_by": "COPY /app/dist /frontend-dist # buildkit",
           "comment": "buildkit.dockerfile.v0"
         },
         {
-          "created": "2026-12-14T13:10:14Z",
+          "created": "2026-12-14T16:42:36Z",
           "created_by": "ENV STATIC_DIR=/frontend-dist",
           "comment": "buildkit.dockerfile.v0",
           "empty_layer": true
         },
         {
-          "created": "2026-12-14T13:10:14Z",
+          "created": "2026-12-14T16:42:36Z",
           "created_by": "USER akashi",
           "comment": "buildkit.dockerfile.v0",
           "empty_layer": true
         },
         {
-          "created": "2026-12-14T13:10:14Z",
+          "created": "2026-12-14T16:42:36Z",
           "created_by": "EXPOSE [8080/tcp]",
           "comment": "buildkit.dockerfile.v0",
           "empty_layer": true
         },
         {
-          "created": "2026-12-14T13:10:14Z",
+          "created": "2026-12-14T16:42:36Z",
           "created_by": "HEALTHCHECK {Test:[CMD-SHELL wget -qO- http://127.0.0.1:8080/healthz \u003e/dev/null 2\u003e\u00261 || exit 1] Interval:5s Timeout:3s StartPeriod:0s StartInterval:0s Retries:12}",
           "comment": "buildkit.dockerfile.v0",
           "empty_layer": true
         },
         {
-          "created": "2026-12-14T13:10:14Z",
+          "created": "2026-12-14T16:42:36Z",
           "created_by": "ENTRYPOINT [\"/akashi-api\"]",
           "comment": "buildkit.dockerfile.v0",
           "empty_layer": true
@@ -105,10 +104,10 @@
         "diff_ids": [
           "sha256:75f1d9657d880da5f75298e8f40e9928bb6e260c50d26f97af196845307e3064",
           "sha256:8d6f7060fc9e6d5b6aa416d4c3fddf19b5d9f61c2b8c983911b7d8dc6dd31358",
-          "sha256:334e8b1905fa0ed84e1c186813b490b1bfacf436f0f0bacace936e269317037f",
-          "sha256:bdfb86fa3d4cff1dfdfc28303aeb5c9af2ca5adbb097a9795fc23386da83848f",
-          "sha256:1221d73e1880464b0ecae21281478bd537c8e315eff2c66cc8cacc1dc167c650",
-          "sha256:1aaba0bb1223038bc63b4ea7882f4ee17d62a5ae231e902efae19bc07fca9699"
+          "sha256:9e0d12476f69243cf9bd356511f52fa61fdfcdfa3441f9ebdeeba00b16e88a83",
+          "sha256:28f12182fbbe03cfc8d94edcbbf146dccd35455f434533435dce0ffe4855dab4",
+          "sha256:c8f0339e4bd1c474234635e84c4c11cf4e847ae7756df08f71686fccae10119e",
+          "sha256:8425986d7ffb08838e44793e433a6b649a1faea0dbee1d034b314c682b4e8efc"
         ]
       },
       "config": {
@@ -128,11 +127,6 @@
           "PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin",
           "STATIC_DIR=/frontend-dist"
         ],
-        "Labels": {
-          "com.docker.compose.project": "akashi",
-          "com.docker.compose.service": "migrate",
-          "com.docker.compose.version": "5.7.0"
-        },
         "User": "akashi",
         "WorkingDir": "/",
         "ExposedPorts": {
@@ -150,26 +144,26 @@
         "DiffID": "sha256:8d6f7060fc9e6d5b6aa416d4c3fddf19b5d9f61c2b8c983911b7d8dc6dd31358"
       },
       {
-        "Size": 13490176,
-        "DiffID": "sha256:334e8b1905fa0ed84e1c186813b490b1bfacf436f0f0bacace936e269317037f"
+        "Size": 13506560,
+        "DiffID": "sha256:9e0d12476f69243cf9bd356511f52fa61fdfcdfa3441f9ebdeeba00b16e88a83"
       },
       {
         "Size": 10983424,
-        "DiffID": "sha256:bdfb86fa3d4cff1dfdfc28303aeb5c9af2ca5adbb097a9795fc23386da83848f"
+        "DiffID": "sha256:28f12182fbbe03cfc8d94edcbbf146dccd35455f434533435dce0ffe4855dab4"
       },
       {
-        "Size": 40448,
-        "DiffID": "sha256:1221d73e1880464b0ecae21281478bd537c8e315eff2c66cc8cacc1dc167c650"
+        "Size": 47616,
+        "DiffID": "sha256:c8f0339e4bd1c474234635e84c4c11cf4e847ae7756df08f71686fccae10119e"
       },
       {
-        "Size": 2439680,
-        "DiffID": "sha256:1aaba0bb1223038bc63b4ea7882f4ee17d62a5ae231e902efae19bc07fca9699"
+        "Size": 2442240,
+        "DiffID": "sha256:8425986d7ffb08838e44793e433a6b649a1faea0dbee1d034b314c682b4e8efc"
       }
     ]
   },
   "Results": [
     {
-      "Target": "akashi-api:0.1.0 (alpine 3.24.4)",
+      "Target": "akashi-api:ci (alpine 3.24.4)",
       "Class": "os-pkgs",
       "Type": "alpine",
       "Packages": [
@@ -1615,7 +1609,7 @@
             "stdlib@v1.27.5"
           ],
           "Layer": {
-            "DiffID": "sha256:334e8b1905fa0ed84e1c186813b490b1bfacf436f0f0bacace936e269317037f"
+            "DiffID": "sha256:9e0d12476f69243cf9bd356511f52fa61fdfcdfa3441f9ebdeeba00b16e88a83"
           },
           "AnalyzedBy": "gobinary"
         },
@@ -1629,7 +1623,7 @@
           "Version": "v1.27.5",
           "Relationship": "direct",
           "Layer": {
-            "DiffID": "sha256:334e8b1905fa0ed84e1c186813b490b1bfacf436f0f0bacace936e269317037f"
+            "DiffID": "sha256:9e0d12476f69243cf9bd356511f52fa61fdfcdfa3441f9ebdeeba00b16e88a83"
           },
           "AnalyzedBy": "gobinary"
         },
@@ -1642,7 +1636,7 @@
           },
           "Version": "v5.4.0",
           "Layer": {
-            "DiffID": "sha256:334e8b1905fa0ed84e1c186813b490b1bfacf436f0f0bacace936e269317037f"
+            "DiffID": "sha256:9e0d12476f69243cf9bd356511f52fa61fdfcdfa3441f9ebdeeba00b16e88a83"
           },
           "Digests": [
             {
@@ -1661,7 +1655,7 @@
           },
           "Version": "v1.0.0",
           "Layer": {
-            "DiffID": "sha256:334e8b1905fa0ed84e1c186813b490b1bfacf436f0f0bacace936e269317037f"
+            "DiffID": "sha256:9e0d12476f69243cf9bd356511f52fa61fdfcdfa3441f9ebdeeba00b16e88a83"
           },
           "Digests": [
             {
@@ -1680,7 +1674,7 @@
           },
           "Version": "v0.0.0-20240606120523-5a60cdf6a761",
           "Layer": {
-            "DiffID": "sha256:334e8b1905fa0ed84e1c186813b490b1bfacf436f0f0bacace936e269317037f"
+            "DiffID": "sha256:9e0d12476f69243cf9bd356511f52fa61fdfcdfa3441f9ebdeeba00b16e88a83"
           },
           "Digests": [
             {
@@ -1699,7 +1693,7 @@
           },
           "Version": "v5.13.0",
           "Layer": {
-            "DiffID": "sha256:334e8b1905fa0ed84e1c186813b490b1bfacf436f0f0bacace936e269317037f"
+            "DiffID": "sha256:9e0d12476f69243cf9bd356511f52fa61fdfcdfa3441f9ebdeeba00b16e88a83"
           },
           "Digests": [
             {
@@ -1718,7 +1712,7 @@
           },
           "Version": "v2.2.3",
           "Layer": {
-            "DiffID": "sha256:334e8b1905fa0ed84e1c186813b490b1bfacf436f0f0bacace936e269317037f"
+            "DiffID": "sha256:9e0d12476f69243cf9bd356511f52fa61fdfcdfa3441f9ebdeeba00b16e88a83"
           },
           "Digests": [
             {
@@ -1737,7 +1731,7 @@
           },
           "Version": "v1.8.2",
           "Layer": {
-            "DiffID": "sha256:334e8b1905fa0ed84e1c186813b490b1bfacf436f0f0bacace936e269317037f"
+            "DiffID": "sha256:9e0d12476f69243cf9bd356511f52fa61fdfcdfa3441f9ebdeeba00b16e88a83"
           },
           "Digests": [
             {
@@ -1756,7 +1750,7 @@
           },
           "Version": "v0.25.0",
           "Layer": {
-            "DiffID": "sha256:334e8b1905fa0ed84e1c186813b490b1bfacf436f0f0bacace936e269317037f"
+            "DiffID": "sha256:9e0d12476f69243cf9bd356511f52fa61fdfcdfa3441f9ebdeeba00b16e88a83"
           },
           "Digests": [
             {
@@ -1775,7 +1769,7 @@
           },
           "Version": "v0.44.0",
           "Layer": {
-            "DiffID": "sha256:334e8b1905fa0ed84e1c186813b490b1bfacf436f0f0bacace936e269317037f"
+            "DiffID": "sha256:9e0d12476f69243cf9bd356511f52fa61fdfcdfa3441f9ebdeeba00b16e88a83"
           },
           "Digests": [
             {
@@ -1813,7 +1807,7 @@
             "stdlib@v1.27.5"
           ],
           "Layer": {
-            "DiffID": "sha256:bdfb86fa3d4cff1dfdfc28303aeb5c9af2ca5adbb097a9795fc23386da83848f"
+            "DiffID": "sha256:28f12182fbbe03cfc8d94edcbbf146dccd35455f434533435dce0ffe4855dab4"
           },
           "AnalyzedBy": "gobinary"
         },
@@ -1827,7 +1821,7 @@
           "Version": "v1.27.5",
           "Relationship": "direct",
           "Layer": {
-            "DiffID": "sha256:bdfb86fa3d4cff1dfdfc28303aeb5c9af2ca5adbb097a9795fc23386da83848f"
+            "DiffID": "sha256:28f12182fbbe03cfc8d94edcbbf146dccd35455f434533435dce0ffe4855dab4"
           },
           "AnalyzedBy": "gobinary"
         },
@@ -1840,7 +1834,7 @@
           },
           "Version": "v1.0.0",
           "Layer": {
-            "DiffID": "sha256:bdfb86fa3d4cff1dfdfc28303aeb5c9af2ca5adbb097a9795fc23386da83848f"
+            "DiffID": "sha256:28f12182fbbe03cfc8d94edcbbf146dccd35455f434533435dce0ffe4855dab4"
           },
           "Digests": [
             {
@@ -1859,7 +1853,7 @@
           },
           "Version": "v0.0.0-20240606120523-5a60cdf6a761",
           "Layer": {
-            "DiffID": "sha256:bdfb86fa3d4cff1dfdfc28303aeb5c9af2ca5adbb097a9795fc23386da83848f"
+            "DiffID": "sha256:28f12182fbbe03cfc8d94edcbbf146dccd35455f434533435dce0ffe4855dab4"
           },
           "Digests": [
             {
@@ -1878,7 +1872,7 @@
           },
           "Version": "v5.13.0",
           "Layer": {
-            "DiffID": "sha256:bdfb86fa3d4cff1dfdfc28303aeb5c9af2ca5adbb097a9795fc23386da83848f"
+            "DiffID": "sha256:28f12182fbbe03cfc8d94edcbbf146dccd35455f434533435dce0ffe4855dab4"
           },
           "Digests": [
             {
@@ -1897,7 +1891,7 @@
           },
           "Version": "v2.2.3",
           "Layer": {
-            "DiffID": "sha256:bdfb86fa3d4cff1dfdfc28303aeb5c9af2ca5adbb097a9795fc23386da83848f"
+            "DiffID": "sha256:28f12182fbbe03cfc8d94edcbbf146dccd35455f434533435dce0ffe4855dab4"
           },
           "Digests": [
             {
@@ -1916,7 +1910,7 @@
           },
           "Version": "v0.2.0",
           "Layer": {
-            "DiffID": "sha256:bdfb86fa3d4cff1dfdfc28303aeb5c9af2ca5adbb097a9795fc23386da83848f"
+            "DiffID": "sha256:28f12182fbbe03cfc8d94edcbbf146dccd35455f434533435dce0ffe4855dab4"
           },
           "Digests": [
             {
@@ -1935,7 +1929,7 @@
           },
           "Version": "v3.30.2",
           "Layer": {
-            "DiffID": "sha256:bdfb86fa3d4cff1dfdfc28303aeb5c9af2ca5adbb097a9795fc23386da83848f"
+            "DiffID": "sha256:28f12182fbbe03cfc8d94edcbbf146dccd35455f434533435dce0ffe4855dab4"
           },
           "Digests": [
             {
@@ -1954,7 +1948,7 @@
           },
           "Version": "v1.11.0",
           "Layer": {
-            "DiffID": "sha256:bdfb86fa3d4cff1dfdfc28303aeb5c9af2ca5adbb097a9795fc23386da83848f"
+            "DiffID": "sha256:28f12182fbbe03cfc8d94edcbbf146dccd35455f434533435dce0ffe4855dab4"
           },
           "Digests": [
             {
@@ -1973,7 +1967,7 @@
           },
           "Version": "v0.25.0",
           "Layer": {
-            "DiffID": "sha256:bdfb86fa3d4cff1dfdfc28303aeb5c9af2ca5adbb097a9795fc23386da83848f"
+            "DiffID": "sha256:28f12182fbbe03cfc8d94edcbbf146dccd35455f434533435dce0ffe4855dab4"
           },
           "Digests": [
             {
@@ -1992,7 +1986,7 @@
           },
           "Version": "v0.44.0",
           "Layer": {
-            "DiffID": "sha256:bdfb86fa3d4cff1dfdfc28303aeb5c9af2ca5adbb097a9795fc23386da83848f"
+            "DiffID": "sha256:28f12182fbbe03cfc8d94edcbbf146dccd35455f434533435dce0ffe4855dab4"
           },
           "Digests": [
             {

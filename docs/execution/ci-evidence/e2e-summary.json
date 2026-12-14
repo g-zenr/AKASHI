@@ -1,0 +1,42 @@
+{
+  "image": "mcr.microsoft.com/playwright:v1.66.0-jammy (digest sha256:41b22a30d6840075a1293dca2774c05b79d3fa3449459b3797c655e1c72f8904)",
+  "runner": "docker run --network host -e AKASHI_BASE_URL=http://127.0.0.1:8080 mcr.microsoft.com/playwright:v1.66.0-jammy (npx playwright test --project=<browser>) against the fresh-clone temp stack",
+  "browsers": {
+    "chromium": {
+      "exit_code": 0,
+      "stats": {
+        "startTime": "2026-12-14T18:19:15.611Z",
+        "duration": 123206.496,
+        "expected": 40,
+        "skipped": 0,
+        "unexpected": 0,
+        "flaky": 0
+      },
+      "log": "docs/execution/ci-evidence/e2e-chromium.log"
+    },
+    "firefox": {
+      "exit_code": 0,
+      "stats": {
+        "startTime": "2026-12-14T18:16:17.288Z",
+        "duration": 148485.574,
+        "expected": 40,
+        "skipped": 0,
+        "unexpected": 0,
+        "flaky": 0
+      },
+      "log": "docs/execution/ci-evidence/e2e-firefox.log"
+    },
+    "webkit": {
+      "exit_code": 0,
+      "stats": {
+        "startTime": "2026-12-14T18:13:11.247Z",
+        "duration": 154766.399,
+        "expected": 40,
+        "skipped": 0,
+        "unexpected": 0,
+        "flaky": 0
+      },
+      "log": "docs/execution/ci-evidence/e2e-webkit.log"
+    }
+  }
+}

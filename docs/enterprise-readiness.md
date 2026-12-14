@@ -37,20 +37,19 @@ compliance certification (SOC 2, ISO 27001, PCI, …) is claimed.
 | Data lifecycle: export/import, trash/restore/purge, retention consequences | **Met** | Export/import integration tests; purge scrubs receipts; backup retention in backup-restore.md |
 | Rotation drill, migration rehearsal, rollback runbook | **Met** (documented + rehearsed) | `docs/runbooks/credential-rotation.md`, rollback rehearsal in deployment.md; credential rotation itself is a documented procedure, not yet executed against hosted services |
 
-## Scan summary (2026-12-14, raw reports in `docs/sbom/`)
+## Scan summary (2026-12-15, raw reports in `docs/sbom/`)
 
 | Scanner (pinned) | Target | Result |
 |---|---|---|
-| govulncheck v1.11.0 (`golang:1.27.5-alpine3.24@sha256:73ccbb50…`) | Go modules | Exit 0, **0 findings** affecting code |
-| Trivy 0.77.0 (`aquasec/trivy@sha256:6c905f47…`) | `akashi-api:0.1.0` | First pass: 2 CRITICAL + 29 HIGH (Alpine 3.22.1 base). Fixed by base bump to Alpine 3.24.4@digest + `apk upgrade`; final rescan: **0 findings, all severities** |
-| npm audit (`node:22-alpine@sha256:2dcba0c1…`) | root, frontend, tests/e2e | Root/e2e: clean. Frontend: **4 moderate, 0 high, 0 critical** — dev-only transitive (`glob`, `minimatch` via `workbox-build` ← `vite-plugin-pwa`). Lockfile is frontend-lane owned; fix = upstream `vite-plugin-pwa` bump there |
-| gitleaks v8.30.1 (`ghcr.io/gitleaks/gitleaks@sha256:c00b6bd0…`) | full git history (10 commits) | 1 finding: synthetic test password `evil-pass-12345` (false positive, pre-existing). `# gitleaks:allow` added with justification; report redacted. No real secrets found |
-| Syft 1.57.2 (`anchore/syft@sha256:e97e20b6…`) | backend, frontend, api image | CycloneDX SBOMs generated (12 / 112 / 847 components) |
+| govulncheck v1.11.0 (`golang:1.27.5-alpine3.24@sha256:73ccbb50…`) | Go modules | Exit 0, **0 findings** (summary in `docs/sbom/govulncheck.json`; raw stream in `docs/execution/ci-evidence/govulncheck.json`) |
+| Trivy 0.77.0 (`aquasec/trivy@sha256:6c905f47…`) | `akashi-api:ci` | **0 HIGH/CRITICAL** (exit-code gate). Earlier history: Alpine 3.22.1 base had 2 CRITICAL + 29 HIGH, fixed by the 3.24.4 base bump |
+| npm audit (`node:22-alpine@sha256:2dcba0c1…`) | root, frontend, tests/e2e | **0 vulnerabilities at every severity in all three** (frontend moderates cleared by the `glob` override) |
+| gitleaks v8.30.1 (`ghcr.io/gitleaks/gitleaks@sha256:c00b6bd0…`) | full git history (15 commits) | Exit 0, **0 findings**. Exact fingerprints only in `.gitleaksignore` (synthetic test password + public commit-hash false positives in govulncheck advisory URLs, each verified); no `.gitleaks.toml`, no broad ignores |
+| Syft 1.57.2 (`anchore/syft@sha256:e97e20b6…`) | backend, frontend, api image | CycloneDX SBOMs regenerated (12 / 112 / 847 components) |
 
-No scanner findings were hidden with ignore rules. The one remaining
-non-zero item (npm moderate ×4) is below the high/critical release
-gate and is confined to build-time dev dependencies; it is tracked
-above with its owner.
+No scanner findings were hidden with broad ignore rules; the only
+ignores are exact, auditable gitleaks fingerprints listed in
+`.gitleaksignore` with their justification.
 
 ## Unsupported enterprise features (explicit non-goals)
 
@@ -69,6 +68,4 @@ produced (no registry/OIDC signing configured); SBOMs + image digests
    operations.md (backup-age alert at minimum).
 3. Copy backups off-host to the chosen authorized storage and run one
    restore from there.
-4. Frontend lane: bump `vite-plugin-pwa` (or its `workbox-build`
-   transitive) to clear the 4 moderate npm findings.
-5. Measure availability over a real interval before any SLO claim.
+4. Measure availability over a real interval before any SLO claim.

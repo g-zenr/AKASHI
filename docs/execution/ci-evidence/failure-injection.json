@@ -1,0 +1,118 @@
+{
+  "script": "scripts/failure-injection.mjs",
+  "startedAt": "2026-12-14T17:46:40.725Z",
+  "finishedAt": "2026-12-14T17:47:03.779Z",
+  "base": "http://127.0.0.1:8080 (loopback; value not read from .env secrets)",
+  "probeWorkspaceId": "5bb96ba6-4547-4bf9-a7e0-b45bc745eb5b",
+  "probeTaskId": "b109bf28-b9f1-41b2-8862-a680f9c63561",
+  "probeDocumentId": "0b7bca80-cf17-4255-a28e-ec076023e54c",
+  "steps": [
+    {
+      "name": "baseline config",
+      "pass": true,
+      "detail": "GET /config -> 200"
+    },
+    {
+      "name": "owner login (before injection)",
+      "pass": true,
+      "detail": "POST /auth/v1/token -> 200"
+    },
+    {
+      "name": "baseline healthz+readyz",
+      "pass": true,
+      "detail": "healthz=200 readyz=200"
+    },
+    {
+      "name": "probe workspace created",
+      "pass": true,
+      "detail": "POST /workspaces -> 201"
+    },
+    {
+      "name": "probe task created (data-loss sentinel)",
+      "pass": true,
+      "detail": "POST /tasks -> 201 id=b109bf28-b9f1-41b2-8862-a680f9c63561"
+    },
+    {
+      "name": "db stopped",
+      "pass": true,
+      "detail": "docker compose stop db -> 0"
+    },
+    {
+      "name": "readyz fails while db is down",
+      "pass": true,
+      "detail": "readyz -> 503 body={\"status\":\"not_ready\"}"
+    },
+    {
+      "name": "healthz stays up while db is down (liveness only)",
+      "pass": true,
+      "detail": "healthz -> 200"
+    },
+    {
+      "name": "API error is safe while db is down",
+      "pass": true,
+      "detail": "GET task -> 500 code=internal_error safe=true"
+    },
+    {
+      "name": "db restarted",
+      "pass": true,
+      "detail": "docker compose up -d db -> 0"
+    },
+    {
+      "name": "readyz recovers after db restart",
+      "pass": true,
+      "detail": "readyz -> 200"
+    },
+    {
+      "name": "no data loss after db outage",
+      "pass": true,
+      "detail": "GET task -> 200 titleMatch=true"
+    },
+    {
+      "name": "storage (minio) stopped",
+      "pass": true,
+      "detail": "docker compose stop minio -> 0"
+    },
+    {
+      "name": "readyz during storage outage (db-only probe, expected 200)",
+      "pass": true,
+      "detail": "readyz -> 200"
+    },
+    {
+      "name": "document upload fails safely while storage is down",
+      "pass": true,
+      "detail": "POST document -> 502 code=storage_unavailable safe=true"
+    },
+    {
+      "name": "no phantom document created during storage outage",
+      "pass": true,
+      "detail": "GET documents -> 200 count=0"
+    },
+    {
+      "name": "storage (minio) restarted",
+      "pass": true,
+      "detail": "docker compose up -d minio -> 0"
+    },
+    {
+      "name": "document upload recovers after storage restart",
+      "pass": true,
+      "detail": "POST document -> 201 id=0b7bca80-cf17-4255-a28e-ec076023e54c"
+    },
+    {
+      "name": "document readable after recovery (no blob data loss)",
+      "pass": true,
+      "detail": "GET download -> 200 contentMatch=true"
+    },
+    {
+      "name": "probe task still readable at end",
+      "pass": true,
+      "detail": "GET task -> 200"
+    },
+    {
+      "name": "final readyz healthy",
+      "pass": true,
+      "detail": "readyz -> 200"
+    }
+  ],
+  "failures": 0,
+  "verdict": "PASS"
+}
