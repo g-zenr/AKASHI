@@ -1,0 +1,165 @@
+package config
+
+import (
+	"bufio"
+	"errors"
+	"fmt"
+	"net/url"
+	"os"
+	"path/filepath"
+	"strconv"
+	"strings"
+	"time"
+	_ "time/tzdata"
+)
+
+type Config struct {
+	Env             string
+	HTTPAddr        string
+	PublicAppURL    string
+	DatabaseURL     string
+	AllowedOrigins  []string
+	LogLevel        string
+	StaticDir       string
+	AuthIssuer      string
+	AuthAudience    string
+	AuthJWKSURL     string
+	AnonKey         string
+	GotrueURL       string
+	LocalAuthProxy  bool
+	OwnerEmail      string
+	StorageBucket   string
+	StorageEndpoint string
+	RequestTimeout  time.Duration
+}
+
+// LoadDotEnv reads KEY=VALUE lines from ./.env (cwd only) into the process
+// environment without overriding variables already set. Missing file is fine.
+func LoadDotEnv() {
+	f, err := os.Open(".env")
+	if err != nil {
+		return
+	}
+	defer f.Close()
+	sc := bufio.NewScanner(f)
+	sc.Buffer(make([]byte, 0, 64*1024), 1024*1024)
+	for sc.Scan() {
+		line := strings.TrimSpace(sc.Text())
+		if line == "" || strings.HasPrefix(line, "#") {
+			continue
+		}
+		k, v, ok := strings.Cut(line, "=")
+		if !ok {
+			continue
+		}
+		k = strings.TrimSpace(k)
+		v = strings.TrimSpace(v)
+		if len(v) >= 2 && ((v[0] == '"' && v[len(v)-1] == '"') || (v[0] == '\'' && v[len(v)-1] == '\'')) {
+			v = v[1 : len(v)-1]
+			v = strings.ReplaceAll(v, `\"`, `"`)
+		}
+		if _, exists := os.LookupEnv(k); !exists && k != "" {
+			os.Setenv(k, v)
+		}
+	}
+}
+
+func env(key, def string) string {
+	if v := strings.TrimSpace(os.Getenv(key)); v != "" {
+		return v
+	}
+	return def
+}
+
+func Load() (*Config, error) {
+	c := &Config{
+		Env:             env("APP_ENV", "development"),
+		HTTPAddr:        env("HTTP_ADDR", ":8080"),
+		PublicAppURL:    env("PUBLIC_APP_URL", "http://127.0.0.1:5173"),
+		DatabaseURL:     env("DATABASE_URL", ""),
+		LogLevel:        strings.ToLower(env("LOG_LEVEL", "info")),
+		StaticDir:       env("STATIC_DIR", ""),
+		AuthIssuer:      env("AUTH_ISSUER", ""),
+		AuthAudience:    env("AUTH_AUDIENCE", "authenticated"),
+		AuthJWKSURL:     env("AUTH_JWKS_URL", ""),
+		AnonKey:         env("ANON_KEY", ""),
+		GotrueURL:       env("GOTRUE_INTERNAL_URL", "http://127.0.0.1:59999"),
+		OwnerEmail:      strings.ToLower(env("AKASHI_OWNER_EMAIL", "")),
+		StorageBucket:   env("STORAGE_BUCKET", ""),
+		StorageEndpoint: env("STORAGE_ENDPOINT", ""),
+		RequestTimeout:  30 * time.Second,
+	}
+	if v := env("LOCAL_AUTH_PROXY", ""); v != "" {
+		b, err := strconv.ParseBool(v)
+		if err != nil {
+			return nil, fmt.Errorf("LOCAL_AUTH_PROXY: %w", err)
+		}
+		c.LocalAuthProxy = b
+	} else {
+		c.LocalAuthProxy = c.Env == "development" || c.Env == "test"
+	}
+	for _, o := range strings.Split(env("ALLOWED_ORIGINS", "http://127.0.0.1:5173,http://localhost:5173"), ",") {
+		if o = strings.TrimSpace(o); o != "" {
+			c.AllowedOrigins = append(c.AllowedOrigins, o)
+		}
+	}
+	if err := c.Validate(); err != nil {
+		return nil, err
+	}
+	return c, nil
+}
+
+func (c *Config) Validate() error {
+	var errs []error
+	switch c.Env {
+	case "development", "test", "production":
+	default:
+		errs = append(errs, fmt.Errorf("APP_ENV must be development|test|production, got %q", c.Env))
+	}
+	if c.DatabaseURL == "" {
+		errs = append(errs, errors.New("DATABASE_URL is required"))
+	} else if u, err := url.Parse(c.DatabaseURL); err != nil {
+		errs = append(errs, fmt.Errorf("DATABASE_URL invalid: %w", err))
+	} else if u.User != nil {
+		user := u.User.Username()
+		if user == "akashi_owner" || user == "postgres" {
+			errs = append(errs, fmt.Errorf("DATABASE_URL must use the akashi_app runtime role, got %q", user))
+		}
+	}
+	if c.AuthIssuer == "" {
+		errs = append(errs, errors.New("AUTH_ISSUER is required"))
+	}
+	if c.AuthJWKSURL == "" {
+		errs = append(errs, errors.New("AUTH_JWKS_URL is required"))
+	}
+	if c.AuthAudience == "" {
+		errs = append(errs, errors.New("AUTH_AUDIENCE is required"))
+	}
+	switch c.LogLevel {
+	case "debug", "info", "warn", "error":
+	default:
+		errs = append(errs, fmt.Errorf("LOG_LEVEL invalid: %q", c.LogLevel))
+	}
+	if c.Env == "production" && c.LogLevel == "debug" {
+		errs = append(errs, errors.New("LOG_LEVEL=debug is not allowed in production"))
+	}
+	if c.LocalAuthProxy && c.GotrueURL == "" {
+		errs = append(errs, errors.New("GOTRUE_INTERNAL_URL is required when LOCAL_AUTH_PROXY=true"))
+	}
+	if c.StaticDir != "" {
+		info, err := os.Stat(c.StaticDir)
+		if err != nil {
+			errs = append(errs, fmt.Errorf("STATIC_DIR: %w", err))
+		} else if !info.IsDir() {
+			errs = append(errs, fmt.Errorf("STATIC_DIR %q is not a directory", c.StaticDir))
+		} else if abs, err := filepath.Abs(c.StaticDir); err == nil {
+			c.StaticDir = abs
+		}
+	}
+	if u, err := url.Parse(c.PublicAppURL); err != nil || u.Scheme == "" {
+		errs = append(errs, fmt.Errorf("PUBLIC_APP_URL invalid: %q", c.PublicAppURL))
+	}
+	return errors.Join(errs...)
+}
+
+func (c *Config) IsProduction() bool { return c.Env == "production" }

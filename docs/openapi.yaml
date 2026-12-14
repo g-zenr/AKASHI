@@ -1,0 +1,902 @@
+openapi: 3.1.0
+info:
+  title: Akashi API
+  version: 1.0.0
+  description: >
+    Private personal knowledge workspace API (lane A: backend core, WP01-WP03
+    plus the shared item/link/sync surface in docs/architecture.md).
+    Documents, calendar expansion, habit logs, analytics and export/import
+    are deliberately absent in this lane: those paths return 404.
+servers:
+  - url: http://127.0.0.1:8080
+security:
+  - bearerAuth: []
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: >
+        Supabase Auth (GoTrue) access token. Verified with RS256/ES256/EdDSA
+        against the configured JWKS; issuer, audience, expiry and subject are
+        required. Sign-up is disabled; only AKASHI_OWNER_EMAIL is provisioned
+        by the API on first sign-in.
+  parameters:
+    WorkspaceId:
+      name: ws
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+    ItemId:
+      name: id
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+    VersionHeader:
+      name: X-Version
+      in: header
+      required: false
+      description: Alternative to body `version` / `?version=` for PATCH and DELETE.
+      schema: { type: integer }
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: false
+      description: Becomes the mutationId. Replaying the same key with the same request returns the stored result (200 with Idempotency-Replayed true); the same key with a different request is 409 mutation_reused.
+      schema: { type: string, maxLength: 200 }
+    Limit:
+      name: limit
+      in: query
+      required: false
+      schema: { type: integer, default: 50, minimum: 1, maximum: 100 }
+    Cursor:
+      name: cursor
+      in: query
+      required: false
+      description: Opaque keyset cursor from a previous list response.
+      schema: { type: string }
+  responses:
+    BadRequest:
+      description: Validation failed (422) or malformed request.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    Unauthorized:
+      description: Missing or invalid bearer token.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    Forbidden:
+      description: Authenticated but not allowed (e.g. member patching workspace settings, not_provisioned).
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    NotFound:
+      description: Unknown, foreign, or (unless trash=true) deleted resource. No existence oracle.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    Conflict:
+      description: version_conflict (current item included in error.item), mutation_reused, not_in_trash, not_completed, already_converted, id_conflict, link_exists.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    RateLimited:
+      description: Rate limit exceeded (Retry-After 60).
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    PayloadTooLarge:
+      description: Request body over 1 MiB.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    Internal:
+      description: Internal error (sanitized).
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+  schemas:
+    Error:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: object
+          required: [code, message, requestId]
+          properties:
+            code: { type: string, example: version_conflict }
+            message: { type: string }
+            requestId: { type: string, format: uuid }
+            fields:
+              type: object
+              additionalProperties: { type: string }
+              description: Per-field validation messages (422).
+            item:
+              description: Current item JSON, present on 409 version_conflict.
+              allOf: [{ $ref: '#/components/schemas/Item' }]
+    Item:
+      type: object
+      description: Every user record. Dates are YYYY-MM-DD; instants are RFC3339 UTC (second precision).
+      required: [id, type, title, body, data, status, priority, tags, pinned, version, createdAt, updatedAt]
+      properties:
+        id: { type: string, format: uuid }
+        type: { $ref: '#/components/schemas/ItemType' }
+        title: { type: string, maxLength: 500 }
+        body: { type: string, maxLength: 200000, description: Plain-text projection used by search. }
+        data:
+          type: object
+          additionalProperties: true
+          description: Per-type detail (JSON object). Known fields are validated per type; unknown keys pass through. Recurring tasks carry data.recurrence = {rrule, timezone?}; bookmarks require data.url (http/https); expenses require data.kind income|expense.
+        status: { type: string, description: Must be in the type's status set (see ItemType enum notes in type registry). }
+        priority: { type: integer, minimum: 0, maximum: 3 }
+        projectId: { oneOf: [{ type: string, format: uuid }, { type: 'null' }] }
+        parentId: { oneOf: [{ type: string, format: uuid }, { type: 'null' }] }
+        startAt: { oneOf: [{ type: string, format: date-time }, { type: 'null' }] }
+        endAt: { oneOf: [{ type: string, format: date-time }, { type: 'null' }] }
+        startDate: { oneOf: [{ type: string, format: date }, { type: 'null' }] }
+        dueDate: { oneOf: [{ type: string, format: date }, { type: 'null' }] }
+        amountMinor: { oneOf: [{ type: integer, format: int64 }, { type: 'null' }] }
+        currency: { oneOf: [{ type: string, pattern: '^[A-Z]{3}$' }, { type: 'null' }] }
+        position: { oneOf: [{ type: number }, { type: 'null' }] }
+        pinned: { type: boolean }
+        tags:
+          type: array
+          items: { type: string }
+          description: Display names sorted by normalized form.
+        completedAt: { oneOf: [{ type: string, format: date-time }, { type: 'null' }] }
+        archivedAt: { oneOf: [{ type: string, format: date-time }, { type: 'null' }] }
+        deletedAt: { oneOf: [{ type: string, format: date-time }, { type: 'null' }] }
+        version: { type: integer, minimum: 1 }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+        workspaceId: { type: string, format: uuid }
+    ItemType:
+      type: string
+      enum: [task, note, project, inbox, event, journal, bookmark, document, decision, habit, goal, milestone, expense, learning, session]
+      description: >
+        Status sets: task todo|in_progress|done|cancelled; note draft|active;
+        project planning|active|on_hold|completed|cancelled; inbox captured|processed;
+        event scheduled|completed|cancelled; journal draft|published;
+        bookmark unread|reading|saved; document uploading|ready|failed;
+        decision proposed|accepted|superseded|rejected; habit active|paused;
+        goal active|achieved|abandoned; milestone pending|achieved|missed;
+        expense pending|recorded; learning planned|in_progress|completed|paused;
+        session planned|completed|cancelled.
+    ItemList:
+      type: object
+      required: [items, nextCursor]
+      properties:
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/Item' }
+        nextCursor: { oneOf: [{ type: string }, { type: 'null' }] }
+    ItemInput:
+      type: object
+      description: >
+        Create/patch fields. Unknown keys are 422. PATCH merges shallowly:
+        absent keys keep current values, null clears nullable fields and
+        deletes data keys; tags replaces the whole set when present.
+        `archivedAt` may be set/cleared via PATCH.
+      properties:
+        id: { type: string, format: uuid, description: Optional client id on create. }
+        title: { type: string, maxLength: 500 }
+        body: { type: string, maxLength: 200000 }
+        data: { type: object, additionalProperties: true }
+        status: { type: string }
+        priority: { type: integer, minimum: 0, maximum: 3 }
+        projectId: { oneOf: [{ type: string, format: uuid }, { type: 'null' }] }
+        parentId: { oneOf: [{ type: string, format: uuid }, { type: 'null' }] }
+        startAt: { oneOf: [{ type: string, format: date-time }, { type: 'null' }] }
+        endAt: { oneOf: [{ type: string, format: date-time }, { type: 'null' }] }
+        startDate: { oneOf: [{ type: string, format: date }, { type: 'null' }] }
+        dueDate: { oneOf: [{ type: string, format: date }, { type: 'null' }] }
+        amountMinor: { oneOf: [{ type: integer, format: int64 }, { type: 'null' }] }
+        currency: { oneOf: [{ type: string, pattern: '^[A-Z]{3}$' }, { type: 'null' }] }
+        position: { oneOf: [{ type: number }, { type: 'null' }] }
+        pinned: { type: boolean }
+        tags:
+          type: array
+          maxItems: 50
+          items: { type: string, maxLength: 100 }
+        archivedAt: { oneOf: [{ type: string, format: date-time }, { type: 'null' }] }
+        version: { type: integer, description: Required on PATCH/DELETE (body, X-Version header, or version query parameter). }
+        mutationId: { type: string, description: Alternative to Idempotency-Key header. }
+    Workspace:
+      type: object
+      required: [id, ownerId, name, kind, timezone, currency, changeSeq, createdAt, archivedAt]
+      properties:
+        id: { type: string, format: uuid }
+        ownerId: { type: string, format: uuid }
+        name: { type: string }
+        kind: { type: string, enum: [personal, work, other] }
+        timezone: { type: string, example: Asia/Manila }
+        currency: { type: string, pattern: '^[A-Z]{3}$' }
+        changeSeq: { type: integer, format: int64 }
+        createdAt: { type: string, format: date-time }
+        archivedAt: { oneOf: [{ type: string, format: date-time }, { type: 'null' }] }
+        role: { type: string, enum: [owner, member], description: Caller's membership role. }
+    Link:
+      type: object
+      required: [id, workspaceId, sourceId, targetId, relation, createdAt]
+      properties:
+        id: { type: string, format: uuid }
+        workspaceId: { type: string, format: uuid }
+        sourceId: { type: string, format: uuid }
+        targetId: { type: string, format: uuid }
+        relation: { type: string, enum: [related, references, depends_on, supersedes, attachment] }
+        label: { oneOf: [{ type: string, maxLength: 200 }, { type: 'null' }] }
+        createdAt: { type: string, format: date-time }
+    Tag:
+      type: object
+      required: [id, name, normalized, count]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        normalized: { type: string }
+        count: { type: integer, format: int64 }
+    Mutation:
+      type: object
+      required: [mutationId, op, type]
+      properties:
+        mutationId: { type: string, maxLength: 200 }
+        op: { type: string, enum: [create, update, delete, restore, complete, reopen], description: Sync accepts only these six ops; purge/convert are REST-only. }
+        type: { $ref: '#/components/schemas/ItemType' }
+        id: { type: string, format: uuid, description: Client item uuid (required except create may omit for server-generated id). }
+        baseVersion: { type: integer, description: Required for every op except create (0 on create). }
+        patch: { $ref: '#/components/schemas/ItemInput' }
+    Activity:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        workspaceId: { type: string, format: uuid }
+        actorId: { oneOf: [{ type: string, format: uuid }, { type: 'null' }] }
+        action: { type: string, example: create }
+        itemId: { oneOf: [{ type: string, format: uuid }, { type: 'null' }] }
+        itemType: { oneOf: [{ type: string }, { type: 'null' }] }
+        at: { type: string, format: date-time }
+
+paths:
+  /healthz:
+    get:
+      summary: Liveness (no dependencies)
+      security: []
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { type: object, properties: { status: { type: string, enum: [ok] } } }
+  /readyz:
+    get:
+      summary: Readiness (database ping)
+      security: []
+      responses:
+        '200': { description: Ready, content: { application/json: { schema: { type: object, properties: { status: { type: string, enum: [ready] } } } } } }
+        '503': { description: Not ready }
+  /api/v1/config:
+    get:
+      summary: Public client configuration
+      security: []
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [authUrl, anonKey, appName]
+                properties:
+                  authUrl:
+                    type: string
+                    description: In local proxy mode, the request origin (browser then calls {origin}/auth/v1/*). Otherwise the external auth issuer origin.
+                  anonKey: { type: string }
+                  appName: { type: string, enum: [Akashi] }
+  /auth/v1/{path}:
+    parameters:
+      - name: path
+        in: path
+        required: true
+        schema: { type: string }
+    summary: GoTrue reverse proxy (local mode only)
+    description: >
+      When LOCAL_AUTH_PROXY=true the API proxies /auth/v1/* to the local
+      GoTrue (prefix stripped: /auth/v1/token -> GoTrue /token). All GoTrue
+      endpoints (settings, token, admin, signup-disabled, JWKS under
+      /.well-known/jwks.json on GoTrue itself) behave exactly as upstream.
+      Rate-limited more strictly than /api/v1. Disabled outside local mode.
+    get: { summary: Proxy GET to GoTrue, responses: { default: { description: GoTrue response passthrough } } }
+    post: { summary: Proxy POST to GoTrue, responses: { default: { description: GoTrue response passthrough } } }
+    put: { summary: Proxy PUT to GoTrue, responses: { default: { description: GoTrue response passthrough } } }
+    patch: { summary: Proxy PATCH to GoTrue, responses: { default: { description: GoTrue response passthrough } } }
+    delete: { summary: Proxy DELETE to GoTrue, responses: { default: { description: GoTrue response passthrough } } }
+  /api/v1/me:
+    get:
+      summary: Current user profile and settings (auto-provisions the owner on first call)
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  id: { type: string, format: uuid }
+                  email: { type: string }
+                  createdAt: { type: string, format: date-time }
+                  settings:
+                    type: object
+                    properties:
+                      theme: { type: string, enum: [light, dark, system] }
+                      locale: { type: string }
+                      defaultWorkspaceId: { oneOf: [{ type: string, format: uuid }, { type: 'null' }] }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '500': { $ref: '#/components/responses/Internal' }
+    patch:
+      summary: Update settings (theme, locale, defaultWorkspaceId)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                theme: { type: string, enum: [light, dark, system] }
+                locale: { type: string, maxLength: 35 }
+                defaultWorkspaceId: { oneOf: [{ type: string, format: uuid }, { type: 'null' }] }
+      responses:
+        '200': { description: Updated profile (same shape as GET) }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '422': { $ref: '#/components/responses/BadRequest' }
+  /api/v1/workspaces:
+    get:
+      summary: List my non-archived workspaces (with caller role)
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  workspaces: { type: array, items: { $ref: '#/components/schemas/Workspace' } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+    post:
+      summary: Create workspace (caller becomes owner; becomes default if none set)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name]
+              properties:
+                name: { type: string, maxLength: 200 }
+                kind: { type: string, enum: [personal, work, other], default: personal }
+                timezone: { type: string, default: Asia/Manila }
+                currency: { type: string, pattern: '^[A-Z]{3}$', default: PHP }
+      responses:
+        '201': { description: Created, content: { application/json: { schema: { $ref: '#/components/schemas/Workspace' } } } }
+        '422': { $ref: '#/components/responses/BadRequest' }
+  /api/v1/workspaces/{ws}:
+    parameters: [{ $ref: '#/components/parameters/WorkspaceId' }]
+    patch:
+      summary: Update workspace (owner role only; members get 403)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name: { type: string, maxLength: 200 }
+                kind: { type: string, enum: [personal, work, other] }
+                timezone: { type: string }
+                currency: { type: string, pattern: '^[A-Z]{3}$' }
+                archived: { type: boolean, description: true archives (sets archivedAt), false restores. }
+      responses:
+        '200': { description: Updated, content: { application/json: { schema: { $ref: '#/components/schemas/Workspace' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/BadRequest' }
+  /api/v1/workspaces/{ws}/{collection}:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+      - name: collection
+        in: path
+        required: true
+        description: tasks|notes|projects|inbox|events|journal|bookmarks|decisions|habits|goals|milestones|expenses|learning|sessions (documents is 404 in this lane)
+        schema: { type: string }
+    get:
+      summary: List items of a collection (keyset pagination)
+      parameters:
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+        - { name: q, in: query, required: false, description: Full-text query over title/body., schema: { type: string } }
+        - { name: status, in: query, required: false, description: Comma-separated status list for this type., schema: { type: string } }
+        - { name: projectId, in: query, required: false, description: UUID or literal null., schema: { type: string } }
+        - { name: parentId, in: query, required: false, description: UUID or literal null., schema: { type: string } }
+        - { name: tag, in: query, required: false, description: Tag name (normalized match)., schema: { type: string } }
+        - { name: from, in: query, required: false, description: Inclusive lower date bound YYYY-MM-DD over due/start dates and start instant (workspace TZ)., schema: { type: string, format: date } }
+        - { name: to, in: query, required: false, schema: { type: string, format: date } }
+        - { name: pinned, in: query, required: false, schema: { type: boolean } }
+        - { name: archived, in: query, required: false, description: Default false (active only) except in trash mode where unset means any., schema: { type: boolean } }
+        - { name: trash, in: query, required: false, description: true lists only soft-deleted items., schema: { type: boolean } }
+        - { name: sort, in: query, required: false, description: createdAt|'-createdAt'|updatedAt|'-updatedAt' (default)|title|'-title'|dueDate|'-dueDate'|priority|'-priority'|position|'-position'. Leading '-' means descending; nulls last., schema: { type: string } }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/ItemList' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/BadRequest' }
+    post:
+      summary: Create item (single Apply command; see writes in architecture.md)
+      parameters: [{ $ref: '#/components/parameters/IdempotencyKey' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ItemInput' }
+      responses:
+        '201': { description: Created, content: { application/json: { schema: { $ref: '#/components/schemas/Item' } } } }
+        '200': { description: Idempotent replay (Idempotency-Replayed true), content: { application/json: { schema: { $ref: '#/components/schemas/Item' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '413': { $ref: '#/components/responses/PayloadTooLarge' }
+        '422': { $ref: '#/components/responses/BadRequest' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+  /api/v1/workspaces/{ws}/{collection}/{id}:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+      - name: collection
+        in: path
+        required: true
+        schema: { type: string }
+      - $ref: '#/components/parameters/ItemId'
+    get:
+      summary: Get one item (deleted items 404 unless ?trash=true)
+      parameters:
+        - { name: trash, in: query, required: false, schema: { type: boolean } }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/Item' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    patch:
+      summary: Patch item (version required)
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/VersionHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ItemInput' }
+      responses:
+        '200': { description: Updated, content: { application/json: { schema: { $ref: '#/components/schemas/Item' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/BadRequest' }
+    delete:
+      summary: Soft-delete item (moves to trash; version required)
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/VersionHeader'
+        - { name: version, in: query, required: false, description: Alternative to X-Version header/body version., schema: { type: integer } }
+      responses:
+        '200': { description: Deleted item (deletedAt set), content: { application/json: { schema: { $ref: '#/components/schemas/Item' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/BadRequest' }
+  /api/v1/workspaces/{ws}/{collection}/{id}/restore:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+      - { name: collection, in: path, required: true, schema: { type: string } }
+      - $ref: '#/components/parameters/ItemId'
+    post:
+      summary: Restore from trash (409 not_in_trash when active; optional version)
+      parameters: [{ $ref: '#/components/parameters/IdempotencyKey' }]
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties: { version: { type: integer } }
+      responses:
+        '200': { description: Restored, content: { application/json: { schema: { $ref: '#/components/schemas/Item' } } } }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /api/v1/workspaces/{ws}/{collection}/{id}/purge:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+      - { name: collection, in: path, required: true, schema: { type: string } }
+      - $ref: '#/components/parameters/ItemId'
+    post:
+      summary: Permanently delete (trash only, else 409 not_in_trash; emits outbox item_purged tombstone for sync)
+      parameters: [{ $ref: '#/components/parameters/IdempotencyKey' }]
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties: { version: { type: integer } }
+      responses:
+        '200':
+          description: Purged
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  id: { type: string, format: uuid }
+                  type: { $ref: '#/components/schemas/ItemType' }
+                  workspaceId: { type: string, format: uuid }
+                  purged: { type: boolean, enum: [true] }
+                  deletedAt: { oneOf: [{ type: string, format: date-time }, { type: 'null' }] }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /api/v1/workspaces/{ws}/tasks/{id}/complete:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+      - $ref: '#/components/parameters/ItemId'
+    post:
+      summary: Complete task (idempotent; recurring tasks spawn the next occurrence exactly once)
+      parameters: [{ $ref: '#/components/parameters/IdempotencyKey' }]
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties: { version: { type: integer, description: Optional optimistic-concurrency guard. } }
+      responses:
+        '200': { description: Completed task, content: { application/json: { schema: { $ref: '#/components/schemas/Item' } } } }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /api/v1/workspaces/{ws}/tasks/{id}/reopen:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+      - $ref: '#/components/parameters/ItemId'
+    post:
+      summary: Reopen completed task (409 not_completed when not done)
+      parameters: [{ $ref: '#/components/parameters/IdempotencyKey' }]
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties: { version: { type: integer } }
+      responses:
+        '200': { description: Reopened task, content: { application/json: { schema: { $ref: '#/components/schemas/Item' } } } }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /api/v1/workspaces/{ws}/inbox/{id}/convert:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+      - $ref: '#/components/parameters/ItemId'
+    post:
+      summary: Convert inbox item to another type (idempotent for same target; 409 already_converted for a different target)
+      parameters: [{ $ref: '#/components/parameters/IdempotencyKey' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [type]
+              properties:
+                type: { $ref: '#/components/schemas/ItemType', description: Target type; inbox and document are rejected. }
+                version: { type: integer }
+      responses:
+        '200': { description: Converted item, content: { application/json: { schema: { $ref: '#/components/schemas/Item' } } } }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/BadRequest' }
+  /api/v1/workspaces/{ws}/notes/{id}/revisions:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+      - $ref: '#/components/parameters/ItemId'
+    get:
+      summary: List note revisions (newest first)
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  revisions:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        id: { type: string, format: uuid }
+                        itemId: { type: string, format: uuid }
+                        version: { type: integer }
+                        title: { type: string }
+                        body: { type: string }
+                        data: { type: object, additionalProperties: true }
+                        actorId: { oneOf: [{ type: string, format: uuid }, { type: 'null' }] }
+                        createdAt: { type: string, format: date-time }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /api/v1/workspaces/{ws}/notes/{id}/revisions/{rev}/restore:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+      - $ref: '#/components/parameters/ItemId'
+      - { name: rev, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      summary: Restore a revision (creates a new revision; optional version = expected current note version)
+      parameters: [{ $ref: '#/components/parameters/IdempotencyKey' }]
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties: { version: { type: integer } }
+      responses:
+        '200': { description: Note after restore, content: { application/json: { schema: { $ref: '#/components/schemas/Item' } } } }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /api/v1/workspaces/{ws}/links:
+    parameters: [{ $ref: '#/components/parameters/WorkspaceId' }]
+    get:
+      summary: List links (filters sourceId, targetId, relation)
+      parameters:
+        - { name: sourceId, in: query, required: false, schema: { type: string, format: uuid } }
+        - { name: targetId, in: query, required: false, schema: { type: string, format: uuid } }
+        - { name: relation, in: query, required: false, schema: { type: string, enum: [related, references, depends_on, supersedes, attachment] } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  links: { type: array, items: { $ref: '#/components/schemas/Link' } }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/BadRequest' }
+    post:
+      summary: Create link (depends_on cycles rejected 422 dependency_cycle; duplicates 409)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [sourceId, targetId, relation]
+              properties:
+                sourceId: { type: string, format: uuid }
+                targetId: { type: string, format: uuid }
+                relation: { type: string, enum: [related, references, depends_on, supersedes, attachment] }
+                label: { type: string, maxLength: 200 }
+      responses:
+        '201': { description: Created, content: { application/json: { schema: { $ref: '#/components/schemas/Link' } } } }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/BadRequest' }
+  /api/v1/workspaces/{ws}/links/{id}:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+      - $ref: '#/components/parameters/ItemId'
+    delete:
+      summary: Delete link
+      responses:
+        '204': { description: Deleted }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /api/v1/workspaces/{ws}/items/{id}/links:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+      - $ref: '#/components/parameters/ItemId'
+    get:
+      summary: Outgoing links and backlinks (incoming) for an item
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  outgoing: { type: array, items: { $ref: '#/components/schemas/Link' } }
+                  incoming: { type: array, items: { $ref: '#/components/schemas/Link' } }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /api/v1/workspaces/{ws}/tags:
+    parameters: [{ $ref: '#/components/parameters/WorkspaceId' }]
+    get:
+      summary: List tags with item counts (sorted by normalized name)
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  tags: { type: array, items: { $ref: '#/components/schemas/Tag' } }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /api/v1/workspaces/{ws}/graph:
+    parameters: [{ $ref: '#/components/parameters/WorkspaceId' }]
+    get:
+      summary: Bounded neighborhood graph (max 200 nodes, 500 edges, depth 3)
+      parameters:
+        - { name: root, in: query, required: false, description: Start item uuid. Without root, seeds from most recently updated items., schema: { type: string, format: uuid } }
+        - { name: depth, in: query, required: false, schema: { type: integer, minimum: 0, maximum: 3, default: 1 } }
+        - { name: type, in: query, required: false, schema: { $ref: '#/components/schemas/ItemType' } }
+        - { name: relation, in: query, required: false, schema: { type: string, enum: [related, references, depends_on, supersedes, attachment] } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  nodes:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        id: { type: string, format: uuid }
+                        type: { $ref: '#/components/schemas/ItemType' }
+                        title: { type: string }
+                        status: { type: string }
+                  edges:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        sourceId: { type: string, format: uuid }
+                        targetId: { type: string, format: uuid }
+                        relation: { type: string }
+                        label: { oneOf: [{ type: string }, { type: 'null' }] }
+                  truncated: { type: boolean }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/BadRequest' }
+  /api/v1/workspaces/{ws}/search:
+    parameters: [{ $ref: '#/components/parameters/WorkspaceId' }]
+    get:
+      summary: Full-text search over title/body (simple dictionary ranking)
+      parameters:
+        - { name: q, in: query, required: true, schema: { type: string } }
+        - { name: type, in: query, required: false, schema: { $ref: '#/components/schemas/ItemType' } }
+        - { name: tag, in: query, required: false, schema: { type: string } }
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  results:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        item: { $ref: '#/components/schemas/Item' }
+                        excerpt: { type: string }
+                        rank: { type: number }
+                  nextCursor: { oneOf: [{ type: string }, { type: 'null' }] }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/BadRequest' }
+  /api/v1/workspaces/{ws}/dashboard:
+    parameters: [{ $ref: '#/components/parameters/WorkspaceId' }]
+    get:
+      summary: Dashboard buckets in the workspace timezone (today = local date; upcoming = next 7 days)
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  today: { type: array, items: { $ref: '#/components/schemas/Item' } }
+                  overdue: { type: array, items: { $ref: '#/components/schemas/Item' } }
+                  upcoming: { type: array, items: { $ref: '#/components/schemas/Item' } }
+                  inboxCount: { type: integer, format: int64 }
+                  activeProjects: { type: array, items: { $ref: '#/components/schemas/Item' } }
+                  pinnedNotes: { type: array, items: { $ref: '#/components/schemas/Item' } }
+                  timezone: { type: string }
+                  date: { type: string, format: date, description: Local today in the workspace timezone. }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /api/v1/workspaces/{ws}/activity:
+    parameters: [{ $ref: '#/components/parameters/WorkspaceId' }]
+    get:
+      summary: Activity feed (metadata only, never content)
+      parameters:
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+        - { name: action, in: query, required: false, schema: { type: string } }
+        - { name: itemId, in: query, required: false, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items: { type: array, items: { $ref: '#/components/schemas/Activity' } }
+                  nextCursor: { oneOf: [{ type: string }, { type: 'null' }] }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /api/v1/workspaces/{ws}/sync/mutations:
+    parameters: [{ $ref: '#/components/parameters/WorkspaceId' }]
+    post:
+      summary: Replay offline mutations (max 100 per batch; each applied independently through the single Apply service)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [mutations]
+              properties:
+                mutations:
+                  type: array
+                  maxItems: 100
+                  items: { $ref: '#/components/schemas/Mutation' }
+      responses:
+        '200':
+          description: Per-mutation results (applied|replayed|error); HTTP 200 even when individual mutations fail.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  results:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        mutationId: { type: string }
+                        status: { type: string, enum: [applied, replayed, error] }
+                        item: { $ref: '#/components/schemas/Item', description: Present on success; on version_conflict it carries the current item. }
+                        error:
+                          type: object
+                          properties:
+                            code: { type: string }
+                            message: { type: string }
+                            fields: { type: object, additionalProperties: { type: string } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '413': { $ref: '#/components/responses/PayloadTooLarge' }
+        '422': { $ref: '#/components/responses/BadRequest' }
+  /api/v1/workspaces/{ws}/sync/changes:
+    parameters: [{ $ref: '#/components/parameters/WorkspaceId' }]
+    get:
+      summary: Changes since a workspace change_seq cursor (includes soft-delete and purge tombstones)
+      parameters:
+        - { name: since, in: query, required: false, description: Exclusive lower bound on changeSeq. Default 0., schema: { type: integer, format: int64, minimum: 0 } }
+        - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  changes:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        changeSeq: { type: integer, format: int64 }
+                        item:
+                          $ref: '#/components/schemas/Item'
+                          description: Full item at its latest state. Soft-deleted items have deletedAt set; purged items appear as minimal tombstones (id/type/workspaceId/deletedAt/version 0).
+                  nextSince: { type: integer, format: int64, description: Highest changeSeq returned (or the input since when empty); pass back as since. }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/BadRequest' }

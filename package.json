@@ -1,0 +1,18 @@
+{
+  "name": "akashi",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Akashi — private personal knowledge and productivity workspace (lane A: backend core)",
+  "scripts": {
+    "setup": "node scripts/setup.mjs",
+    "dev": "node scripts/dev.mjs",
+    "migrate": "node scripts/migrate.mjs up",
+    "lint": "cd backend && go vet ./... && node --check ../scripts/setup.mjs && node --check ../scripts/dev.mjs && node --check ../scripts/migrate.mjs && node --check ../scripts/test-unit.mjs && node --check ../scripts/test-integration.mjs && node --check ../scripts/env.mjs",
+    "test-unit": "node scripts/test-unit.mjs",
+    "test-integration": "node scripts/test-integration.mjs",
+    "build": "cd backend && go build ./..."
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}
