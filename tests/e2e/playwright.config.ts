@@ -23,8 +23,15 @@ export default defineConfig({
   workers: 2,
   retries: 1,
   // HTML + JSON reports land in playwright-report/ so CI can upload them as
-  // an artifact on failure (test-results/ alone held only traces).
-  reporter: [['list'], ['html', { outputFolder: 'playwright-report', open: 'never' }], ['json', { outputFile: 'playwright-report/results.json' }]],
+  // an artifact on failure (test-results/ alone held only traces). In CI,
+  // the built-in github reporter also emits check annotations, which are
+  // visible where only public annotations (not logs/artifacts) are readable.
+  reporter: [
+    ['list'],
+    ['html', { outputFolder: 'playwright-report', open: 'never' }],
+    ['json', { outputFile: 'playwright-report/results.json' }],
+    ...(process.env.CI ? [['github'] as const] : []),
+  ],
   outputDir: 'test-results',
   use: {
     baseURL,
