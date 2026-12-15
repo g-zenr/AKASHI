@@ -15,6 +15,7 @@ Exact-pinned dependencies (no `^` ranges in the manifest):
 | react / react-dom | 19.3.1 | MIT | UI runtime |
 | react-router-dom | 7.18.7 | MIT | Routing (lazy routes in `src/App.tsx`) |
 | @tanstack/react-query | 5.108.7 | MIT | Server state (`src/api/hooks.ts`) |
+| @dnd-kit/core / sortable / utilities | 6.3.1 / 10.0.0 / 3.2.2 | MIT | Task-board drag and drop (`src/components/TaskBoard.tsx`, lazy chunk) |
 | @supabase/auth-js | 2.120.0 | MIT | Official GoTrue client (`src/auth/AuthContext.tsx`) |
 | @tiptap/react, @tiptap/starter-kit, @tiptap/extension-link | 3.35.2 | MIT | Rich-text note editor (lazy per note); JSON stored in `data.content`, plain-text `body` projection |
 | cytoscape | 3.35.1 | MIT | Graph canvas (`src/screens/GraphCanvas.tsx`), lazy |
@@ -25,7 +26,7 @@ Exact-pinned dependencies (no `^` ranges in the manifest):
 
 Dev/build tooling: vite 8.4.2 (MIT), vite-plugin-pwa 2.0.0 (MIT), tailwindcss 4.3.5 + @tailwindcss/vite 4.3.5 (MIT), typescript 6.0.3 (Apache-2.0), eslint 9.39.5 with jsx-a11y/react-hooks plugins, vitest 5.1.2 (MIT) + @testing-library/* + axe-core 4.14.1 (MPL-2.0) + fake-indexeddb 6.2.9 + jsdom 31.3.0. The `rollup` devDependency aliases `npm:@rollup/wasm-node@4.71.0` for Workbox service-worker generation only (Windows Application Control blocks the native Rollup binary on the dev host; the app itself bundles with Rolldown via Vite 8) — see `frontend/README.md`.
 
-Notable absences (deliberate): no React Hook Form / Zod runtime validation in the shipped bundle (server validation in `backend/internal/registry` is authoritative; forms validate inputs and surface server `fields`), no date library (native `Intl` + `src/lib/dates.ts`), no drag-and-drop library (board move is keyboard/buttons — `Alt+Arrow` on focused cards).
+Notable absences (deliberate): no React Hook Form / Zod runtime validation in the shipped bundle (server validation in `backend/internal/registry` is authoritative; forms validate inputs and surface server `fields`), no date library (native `Intl` + `src/lib/dates.ts`). Board drag-and-drop uses @dnd-kit; the same moves are available by keyboard (`Alt+Arrow` on focused cards) and via card menus.
 
 ## Backend (`backend/go.mod`, `go 1.27`; built with Go 1.27.5)
 
@@ -33,7 +34,7 @@ Notable absences (deliberate): no React Hook Form / Zod runtime validation in th
 |---|---|---|---|
 | github.com/jackc/pgx/v5 | v5.13.0 | MIT | PostgreSQL driver + pool (explicit SQL, no ORM) |
 | github.com/golang-jwt/jwt/v5 | v5.4.0 | MIT | JWT parsing; signature/issuer/audience/expiry verified in `backend/internal/auth` against JWKS (RS256/ES256/EdDSA) |
-| github.com/pressly/goose/v3 | v3.30.2 | MIT | Versioned SQL migrations (`backend/cmd/migrate`, `database/migrations/00001–00011`) |
+| github.com/pressly/goose/v3 | v3.30.2 | MIT | Versioned SQL migrations (`backend/cmd/migrate`, `database/migrations/00001–00013`) |
 | github.com/teambition/rrule-go | v1.8.2 | MIT | RRULE validation/expansion for recurring tasks/events |
 
 Indirect dependencies are pinned in `go.sum` (pgpassfile, pgservicefile, puddle, interpolate, multierr, x/sync, x/text). Routing uses the standard `net/http` `ServeMux` (`backend/internal/api/server.go`) — no web framework. S3 access is a small hand-rolled SigV4 client (`backend/internal/storage/s3.go`, stdlib only). Logging is `log/slog` structured JSON with redaction (`backend/internal/logging`).

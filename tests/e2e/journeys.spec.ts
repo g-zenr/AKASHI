@@ -175,6 +175,9 @@ test('F05 projects create, link task, progress, archive', async ({ authed, page 
   await expect(detail.getByText(/Progress: 0% \(0\/1 tasks done\)/)).toBeVisible();
   await detail.getByLabel(new RegExp(`Complete ${taskTitle}`)).click();
   await expect(detail.getByText(/Progress: 100% \(1\/1 tasks done\)/)).toBeVisible();
+  await expect(detail.getByRole('button', { name: 'Edit details' })).toBeVisible();
+  await expect(detail.getByRole('button', { name: 'Save changes' })).toBeHidden();
+  await detail.getByRole('button', { name: 'Edit details' }).click();
   await detail.getByRole('button', { name: 'Archive project' }).click();
   await page.getByRole('dialog').getByRole('button', { name: 'Archive project' }).click();
   await expect(page.getByText(new RegExp(`Archived “${projectTitle}”`))).toBeVisible();

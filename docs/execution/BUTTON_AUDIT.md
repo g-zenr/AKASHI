@@ -6,6 +6,19 @@ suites with a mock API mirroring the server contract, and Go unit/integration
 suites with PostgreSQL). Audit performed last, after the Task board, Projects,
 Calendar and Theme switch work, so it covers the finished screens.
 
+**Provenance of the verification claims in this file.** Rows describe code as
+at this session’s working tree (`57cea0d` plus the uncommitted layout-fix
+patch). Run **this session** (2026-12-15): frontend Vitest **126 passed**,
+Playwright Chromium **47 passed + 1 skipped** and iPhone **47 passed +
+1 skipped** (exit 0 each; the skips are the desktop-only phone test and the
+phone-only cross-column drag test), screenshots regenerated, lint/typecheck/
+builds/bundle PASS — details in [EVIDENCE.md](EVIDENCE.md) §[S]. Claims
+labelled earlier below (Go unit/integration, Firefox/WebKit, scans) were
+**not** re-run this session; their commits are stated in
+[FINAL_ACCEPTANCE_REPORT.md](FINAL_ACCEPTANCE_REPORT.md). GitHub CI succeeded
+at `225260e` and `0654fec` (orchestrator-supplied); it is **not verified**
+for the current working tree.
+
 **Persisted after reload** — `Yes` = effect is on the server (survives reload
 and a new browser session); `Device` = only this browser (localStorage /
 IndexedDB, survives reload here but not a new device/session); `Queued` =
@@ -40,6 +53,9 @@ works but leads nowhere further or only in some conditions (see Notes);
 | 16 | Settings — Locale | Stored on the account but changed nothing | Account locale drives `Intl` date, time and number/money formatting app-wide (explicit-locale and account-locale tests) |
 | 17 | Notes — editor **Add link** | Used `window.prompt` | App `Dialog` with a URL field; only http(s) URLs are applied (unsafe schemes rejected inline) |
 | 18 | Journal — Template select with existing text | Picking a template changed nothing visible when the entry had text | Template is appended below the existing text (never overwrites) with an **Undo** that restores the prior text |
+| 19 | Calendar (Month) — busy day | A day with many entries stretched its grid row | `dayMaxEvents={3}` in Month view only; overflow is a **+N more** link whose handler opens the existing day panel (no FullCalendar popover) |
+| 20 | Calendar (phones) — type filters | Ten checkboxes + holiday notes pushed the grid far down the phone screen | Filters (and holiday source notes) collapse behind one **Types** button (`aria-expanded`, <768px only); desktop always shows them |
+| 21 | Project detail — task board vs edit form | The edit `ItemForm` came before the project task board, hiding the workflow | Project task board now renders above the form; form + Archive/Delete sit in a collapsed **Edit details** section (`aria-expanded`, resets when the selected project changes) |
 
 ## Shell (every screen)
 
@@ -167,9 +183,10 @@ desktop interaction).
 | Projects | Row select | Opens the project detail/page | No | Yes |
 | Projects detail | Workflow buttons: Start, Put on hold, Resume, Complete project, Reopen project, Cancel project | Moves along `planning → active → completed`, `on_hold`, `cancelled`; toast Undo restores the previous status | Yes | Yes |
 | Projects detail | Complete-with-unfinished confirmation | States how many tasks are unfinished before completing | Confirm: Yes | Yes |
-| Projects detail | ItemForm + Save changes (incl. Status, dates) | Edits the project | Yes | Yes |
-| Projects detail | Archive project (confirm) / Delete project (confirm) | Sets archivedAt (Undo unarchives) / soft-delete (Undo restores) | Yes | Yes |
-| Projects detail | Project task board: drag handle, card title, checkbox, More actions menu (Move to), column add | Same board as Tasks, scoped to this project (no Project section in the menu); card title opens the task in Tasks; column add fills the project | Yes / Queued | Yes |
+| Projects detail | Project task board: drag handle, card title, checkbox, More actions menu (Move to), column add — **shown above the edit form**, under the workflow/progress, so the workflow is visible first | Same board as Tasks, scoped to this project (no Project section in the menu); card title opens the task in Tasks; column add fills the project | Yes / Queued | Yes |
+| Projects detail | **Edit details** button (`aria-expanded`/`aria-controls`) | Expands/collapses the edit section below the board; collapsed by default and reset per selected project | No (view state) | Yes |
+| Projects detail | ItemForm + Save changes (incl. Status, dates) — inside Edit details | Edits the project | Yes | Yes |
+| Projects detail | Archive project (confirm) / Delete project (confirm) — inside Edit details | Sets archivedAt (Undo unarchives) / soft-delete (Undo restores) | Yes | Yes |
 | Projects detail | Blocked → Done confirmation on its board | Same guard as the main board | Confirm: Yes | Yes |
 | Projects detail | Linked notes / documents rows | Open the note/document | n/a | Yes |
 | Projects detail | LinkManager | Link/open/remove | Yes | Yes |
@@ -182,7 +199,9 @@ desktop interaction).
 | Calendar | Day / Week / Month buttons | Switches FullCalendar view; **Month is the default** and the choice is remembered | Device | Yes |
 | Calendar (week/day) | First visible hour | Week and day views open at 07:00 (not 00:00) | n/a | Yes |
 | Calendar (month) | Holiday day cells | Holiday dates are tinted in the month grid (and holiday entries are dashed chips), unless holidays are switched off or a project filter is active | n/a | Yes |
-| Calendar | Type checkboxes (Event…Holiday, icon + label) | Show/hide each dated type | Device | Yes |
+| Calendar (month) | **+N more** link on a busy day | Month view caps each day at 3 visible events (`dayMaxEvents`); the link opens the **existing day panel** for that date (all types that day) instead of FullCalendar’s popover, so a busy day cannot stretch the grid | No | Yes |
+| Calendar (phones) | **Types** button (`aria-expanded`/`aria-controls`, <768px only) | Collapses/expands the type checkboxes and holiday source notes; collapsed by default on phones so the grid is near the top. On desktop the button is hidden and the filters always show | No (view state) | Yes |
+| Calendar | Type checkboxes (Event…Holiday, icon + label) — behind Types on phones | Show/hide each dated type | Device | Yes |
 | Calendar | Project filter (All / No project / named) | Filters entries by resolved project; hides holidays while a project filter is active | Device | Yes |
 | Calendar | Holiday source note links | Open the proclamation (external, new tab) | n/a | Yes |
 | Calendar | FullCalendar prev/next/today buttons | Move the visible range | No | Yes |
@@ -202,7 +221,12 @@ Holidays: shipped with the app (no runtime calls) — 2026 from Proclamation
 No. 1006 plus Eid'l Fitr No. 1189 and Eid'l Adha No. 1264; 2027 from
 Proclamation No. 1427 with Eid dates excluded because they had not been
 proclaimed as at Dec 2026 (stated in the UI note). Each entry carries its
-proclamation number and source URL in the data and the note under the toolbar.
+proclamation number and source URL in the data and the note under the toolbar
+(behind the Types button on phones). The 2026/2027 dates were checked by the
+orchestrator against Proclamations No. 1006, 1427, 1189 and 1264 on
+lawphil.net and matched, 2027 having no Eid dates (orchestrator-supplied
+fact for this session; the in-repo holiday unit tests ran this session inside
+the frontend suite, 126 passed).
 
 Styling: FullCalendar buttons, grid and entries use the app's zinc/amber
 tokens in both themes (not the library defaults). Each entry type has a
@@ -294,35 +318,39 @@ label in the grid, day panel and agenda — colour is never the only signal.
 
 ## Verification basis
 
-- Vitest: board drag-logic/keyboard/move-menu/blocked-confirm/undo/offline
-  queue, project workflow/board/no-project, calendar types/filters/day
-  panel/reschedule-undo, holiday data (2026/2027 lists, Easter-derived Holy
-  Week, Eid proclamations), graph label truncation, responsive chart,
-  theme switch, and the audit fixes above (goal link Open, inbox convert,
-  search types, note project) — all passing.
-- Go unit + integration: new task statuses in the registry and DB
-  constraint (migration 00013), calendar generic dated types incl. the
-  Asia/Manila midnight edge, board status/position PATCH semantics through
-  the command service and sync replay, export/import round-trip of a
-  backlog task, calendar entries for every dated type with
-  project/parent resolution.
-- Playwright (real stack): Chromium and iPhone suites pass, including the
-  new board spec (real mouse drag, keyboard move + reload persistence,
-  blocked confirmation, calendar types + holiday toggle) and axe on every
-  route in dark, in light, and at 320px. Light-theme screenshots of every
-  screen are in `docs/screenshots/*-light-*.png`.
-- Follow-up fixes (#13–#18): card **More actions** menu (keyboard open/arrows/
-  Escape/refocus, offline move and project set/clear through the menu, titles
-  wrap to 3 lines), calendar Month default + remembered view + holiday day
-  cells in Month + 07:00 week/day start + distinct per-type fills, account
-  locale in `Intl` date/time/number formatting (unit + Expenses screen
-  tests), note-link Dialog validation (unsafe rejected, valid applied to the
-  selection, `window.prompt` never called), and journal template
-  append-below-text with Undo — all passing in Vitest; Playwright Chromium
-  and iPhone suites pass after a docker rebuild.
-- Screenshots regenerated from the running stack with synthetic data
-  including a task in every board column; month-calendar, project-detail and
-  task-drawer captures are in `docs/screenshots/` in dark and light, desktop
-  and mobile.
+- **This session (2026-12-15, `57cea0d` + layout patch) — run and passing:**
+  Vitest 19 files / **126 tests** (`npm --prefix frontend run test`, exit 0),
+  including the three new behaviour tests (Month cap + “+N more” → day panel
+  with no FullCalendar popover, phone Types collapse, project board above
+  collapsed Edit details) alongside the earlier board/project/calendar/locale/
+  theme suites. Playwright on the real stack after
+  `docker compose up -d --build api` (exit 0): Chromium **47 passed +
+  1 skipped**, iPhone **47 passed + 1 skipped** (exit 0 each), including the
+  board spec (real mouse drag on desktop, keyboard move + reload, blocked
+  confirmation, busy-day “+N more” opens the day panel, phone Types collapse,
+  calendar types + holiday toggle), journeys F05 (Edit details expansion) and
+  F07 (theme), and axe on every route in dark, light and 320px. Lint,
+  typecheck, root + frontend builds and `test-bundle` (initial JS gzip
+  172.0 KiB / critical 180.0 KiB, budgets 250/350) all exit 0. Screenshots
+  regenerated this session (4 tests passed).
+- **Earlier, not re-run this session:** Go unit + integration for the task
+  board statuses/DB constraint (migration 00013), calendar generic dated
+  types, board PATCH/sync semantics and export/import round-trip were
+  verified in the `225260e` era — GitHub CI run 49416966411 succeeded on
+  `225260e` and run 49397489128 on `0654fec` (orchestrator-supplied; backend
+  unchanged since `225260e`). Firefox/WebKit Playwright and the security
+  scans were last run in the `ac4b703`[CI] pass. None of those are claimed
+  as re-run this session.
+- Follow-up fixes (#13–#18, earlier pass): card **More actions** menu, calendar
+  Month default + remembered view + holiday day cells + 07:00 week/day start +
+  distinct per-type fills, account locale in `Intl` formatting, note-link
+  Dialog validation, journal template append-below-text with Undo. This
+  session’s Vitest/Playwright runs above cover them again as regression;
+  their original pass was earlier (see final report provenance).
+- Screenshots regenerated this session from the running stack with synthetic
+  data including a task in every board column; month-calendar,
+  project-detail and task-drawer captures are in `docs/screenshots/` in dark
+  and light, desktop and mobile. Light-theme screenshots of every screen are
+  in `docs/screenshots/*-light-*.png`.
 - Not covered by automation (manual reasoning only): graph canvas pointer
   selection (keyboard equivalent is the list beside it).

@@ -1,24 +1,24 @@
 # Akashi traceability matrix
 
-Requirement → code → test → evidence → status, refreshed for the closing pass and again 2026-12-15 [CI]. Sources: Master Plan §3/§4/§10/§16/§17.2/§20.2/§22.3 (`docs/execution/MASTER_PLAN.md`), code/test files inspected in this tree, tested commit `443fec452b23fee303f5139c96aa0f20177e1ff7` (2026-12-15), re-verified [CI] at `ac4b703cdb5d0dbf7d49b09d7001c9c1c7ced0d2` + uncommitted CI-fix patch in a fresh clone ([ci-evidence/README.md](ci-evidence/README.md)).
+Requirement → code → test → evidence → status, refreshed for the closing pass, again 2026-12-15 [CI], and again 2026-12-15 for the layout-fix session [S]. Sources: Master Plan §3/§4/§10/§16/§17.2/§20.2/§22.3 (`docs/execution/MASTER_PLAN.md`), code/test files in this tree. Tested trees: `443fec4…` [OV]; `ac4b703…` + uncommitted CI-fix patch in a fresh clone [CI] ([ci-evidence/README.md](ci-evidence/README.md)); **this session:** `57cea0dd9133a67e8e8888def55c1b5d831fdbb2` + uncommitted layout/docs patch [S] (not committed — the orchestrator commits). Backend code is unchanged since `225260e` (commit file lists inspected this session).
 
-**Provenance:** **[OV]** = orchestrator-verified 2026-12-15 at `443fec4` (root lint, typecheck, unit, integration, frontend 78 tests, build, smoke, restore-test PASS; Playwright iPhone profile 39/39; Chromium 38 passed + 1 flaky E2E-01 — superseded by [CI]). **[AR]** = agent-reported in a retained file, not re-run by orchestrator/this lane. **[MR]** = run/inspected by this documentation lane (commands in [EVIDENCE.md](EVIDENCE.md)). **[CI]** = 2026-12-15 CI-fix pass at `ac4b703`+patch in a fresh clone ([ci-evidence/README.md](ci-evidence/README.md)): frontend 81 tests, Chromium/Firefox/WebKit 40/40 each, ENT-05 injection 21/21, scans 0 findings, OpenAPI lint 0 errors. **Status vocabulary (gate verdicts):** PASS / FAIL / BLOCKED / NOT VERIFIED / NOT_APPLICABLE (reason). `IMPLEMENTED` below means code + named tests exist; it is not a gate PASS by itself. This file supersedes the 2026-12-14 matrix at commit `14ec6bd`: BD-01 is fixed, E2E-06/11/12 now exist as named tests in `tests/e2e/gaps.spec.ts`, PERF has [AR] measurements, and backup/CI/scans have [AR] Dec-14 evidence (freshness limits stated).
+**Provenance:** **[S]** = run this session (2026-12-15) at `57cea0d`+patch: `npm run lint` exit 0, `npm run typecheck` exit 0, frontend Vitest **126 passed**, `npm run build` + frontend build exit 0, `npm run test-bundle` PASS (initial JS gzip 172.0 KiB, critical 180.0 KiB), `docker compose up -d --build api` exit 0, screenshots regenerated (4 passed), Playwright Chromium **47 passed + 1 skipped** and iPhone **47 passed + 1 skipped** (exit 0 each) — exact commands in [EVIDENCE.md](EVIDENCE.md). **[GH]** = orchestrator-supplied GitHub CI facts: run 49416966411 succeeded on `225260e`, run 49397489128 on `0654fec`; **not** run or fetched this session, and **not verified** for `57cea0d`+patch. **[OV]** = orchestrator-verified 2026-12-15 at `443fec4` (earlier; frontend 78 tests, iPhone profile 39/39, Chromium 38 + 1 flaky — superseded for those scopes by [CI]/[S]). **[AR]** = agent-reported in a retained file, not re-run. **[MR]** = run by an earlier closing-docs lane. **[CI]** = 2026-12-15 CI-fix pass at `ac4b703`+patch in a fresh clone: frontend 81 tests, Chromium/Firefox/WebKit 40/40 each, ENT-05 21/21, scans 0 findings, OpenAPI lint 0 errors — **not re-run this session**. **Status vocabulary:** PASS / FAIL / BLOCKED / NOT VERIFIED / NOT_APPLICABLE (reason). `IMPLEMENTED` means code + named tests exist; it is not a gate PASS by itself. Rows below state their provenance per claim; anything without a fresh label keeps its earlier label and commit.
 
 ## F01–F20 (functional acceptance, §16)
 
-Gate basis for every row: [OV] iPhone profile 39/39 + [OV] `test-integration` PASS at `443fec4`. BD-01 fix + test: [BACKEND_DEFECTS.md](BACKEND_DEFECTS.md).
+Gate basis for every row: [S] frontend 126 + Playwright Chromium/iPhone passes at `57cea0d`+patch — both [S] suites include the F01–F20 journeys, so every F row’s journey passed this session; [OV] `test-integration` PASS at `443fec4` (backend unchanged since `225260e`, whose GitHub CI succeeded [GH]); [CI] fresh-clone passes at `ac4b703`+patch. Status cells keep their original first-verification label ([OV]/[S]) — read them as “first verified …; journey re-passed [S]” unless the row says otherwise. Integration/PERF/scan claims keep their earlier labels and commits. BD-01 fix + test: [BACKEND_DEFECTS.md](BACKEND_DEFECTS.md).
 
 | ID | Route | Code | Test(s) naming it | Evidence | Status |
 |---|---|---|---|---|---|
 | F01 | `/today` | `frontend/src/screens/Today.tsx`; `GET …/dashboard` | Playwright `F01 today shows due task and inbox count after reload`; `BD-01 dashboard Today bucket contains only tasks`; Go `TestSearchDashboardActivityPremium` | `docs/screenshots/today-*.png` | **PASS** [OV] (BD-01 recorded fixed) |
 | F02 | `/inbox` + capture | `screens/Inbox.tsx`, `shell/CaptureDialog.tsx`; `POST …/inbox/{id}/convert` | Playwright `F02 inbox capture converts once to a task`; Go `TestInboxConvert`; Vitest capture+undo | `inbox-*.png` | **PASS** [OV] |
-| F03 | `/tasks` | `screens/Tasks.tsx`; generic item handlers + `Apply` | Playwright `F03 tasks create, subtask, complete and reload`; Go lifecycle/recurrence/cycle suites ([testing.md](../testing.md)) | `tasks-*.png` | **PASS** [OV] |
-| F04 | `/notes` | `screens/Notes.tsx`, `NoteEditor.tsx`; revisions handlers | Playwright `F04 notes autosave, pin and reload`; Go `TestNoteRevisionsAndRestore`; Vitest autosave-conflict | `notes-*.png` | **PASS** [OV] |
-| F05 | `/projects` | `screens/Projects.tsx` | Playwright `F05 projects create, link task, progress, archive` | `projects-*.png` | **PASS** [OV] |
+| F03 | `/tasks` | `screens/Tasks.tsx`, `components/TaskBoard.tsx` (kanban board default, list remembered); generic item handlers + `Apply` | Playwright `F03 …`; `board.spec.ts` drag (desktop)/keyboard-move+reload/blocked-confirm [S both suites]; Vitest `taskBoard.test.tsx` [S]; Go lifecycle/recurrence/cycle suites ([testing.md](../testing.md)) [earlier] | `tasks-*.png`, `task-drawer-*.png` [S regenerated] | **PASS** [S] (functional); Go suites earlier/not re-run [S] |
+| F04 | `/notes` | `screens/Notes.tsx`, `NoteEditor.tsx`; revisions handlers | Playwright `F04 notes autosave, pin and reload` [S]; Go `TestNoteRevisionsAndRestore` [earlier]; Vitest autosave-conflict [S] | `notes-*.png` [S] | **PASS** [S] |
+| F05 | `/projects` | `screens/Projects.tsx` (workflow + progress + project task board above collapsed **Edit details** `ItemForm`) | Playwright `F05 projects create, link task, progress, archive` (now expands Edit details) [S]; Vitest `projectsCalendar.test.tsx` board-above-edit-form + workflow/undo [S] | `projects-*.png`, `project-detail-*.png` [S] | **PASS** [S] |
 | F06 | Search `/search` | `screens/Search.tsx`; `GET …/search` | Playwright `F06 search finds a created task and respects type filter`; Go search suites | `search-*.png` | **PASS** [OV] (scale latency: PERF characterisation FAIL, §below) |
-| F07 | `/settings` (+`/login`) | `screens/Settings.tsx`, `Login.tsx`; `GET/PATCH /me` | Playwright `F07 …` + sign-in journey; Go `TestMeProvisioningAndSettings`, `TestAuthRejections` | `settings-*.png` | **PASS** [OV] locally (hosted MFA: ENT-01 BLOCKED) |
+| F07 | `/settings` (+`/login`) | `screens/Settings.tsx`, `Login.tsx`, `shell/AppShell.tsx` theme switch (sidebar/mobile top bar), `locale/LocaleContext.tsx` + `lib/locale.ts`; `GET/PATCH /me` | Playwright `F07 …` + sign-in journey [S]; Vitest theme/locale/Expenses-locale [S]; Go `TestMeProvisioningAndSettings`, `TestAuthRejections` [earlier] | `settings-*.png` [S] | **PASS** [S] locally (hosted MFA: ENT-01 BLOCKED) |
 | F08 | `/graph` | `screens/Graph.tsx`, `GraphCanvas.tsx`; `GET …/graph`, links | Playwright `F08 graph creates a typed link visible after reload`; Go `TestLinksBacklinksTagsGraph`; Vitest graph | `graph-*.png` | **PASS** [OV] |
-| F09 | `/calendar` | `screens/CalendarScreen.tsx`; `GET …/calendar` | Playwright `F09 calendar creates timed and all-day events`; Go `TestCalendarRecurrenceDSTExceptionsIntegration`; Vitest calendar | `calendar-*.png` | **PASS** [OV] |
+| F09 | `/calendar` | `screens/CalendarScreen.tsx` (`dayMaxEvents=3` Month-only + **+N more → day panel**, phone **Types** collapse, type/project filters, PH holidays in `lib/holidays.ts`); `GET …/calendar` | Playwright `F09 …` [S]; `board.spec.ts` busy-day + phone-Types + dated-types/holiday-toggle [S]; Vitest calendar + holidays (`miscFixes.test.tsx`) [S]; Go `TestCalendarRecurrenceDSTExceptionsIntegration` [earlier]. Holiday dates: orchestrator-checked vs Proclamations 1006/1427/1189/1264 on lawphil.net, matched, 2027 no Eid [orchestrator-supplied] | `calendar-*.png`, `calendar-month-*.png` [S] | **PASS** [S] |
 | F10 | `/journal` | `screens/Journal.tsx`; journal type + date unique index | Playwright `F10 journal creates an entry for today and reloads`; Vitest journal | `journal-*.png` | **PASS** [OV] |
 | F11 | `/library/bookmarks` | `screens/Bookmarks.tsx`; bookmark validation | Playwright `F11 bookmarks save a URL and reload`; Vitest bookmarks | `library-bookmarks-*.png` | **PASS** [OV] |
 | F12 | `/library/documents` | `screens/Documents.tsx`; `handlers_documents.go`, S3 storage | Playwright `F12 documents upload shows checksum and reloads`; Go `TestDocumentsLifecycleStorageWorkerIntegration`; Vitest documents | `library-documents-*.png` | **PASS** [OV] (blob throughput NOT MEASURED, PERF) |
@@ -51,7 +51,7 @@ Supporting UX (sidebar/bottom bar, palette `Ctrl+K`, capture `C`, workspace swit
 | WP11 | Habits/goals/learning/expenses/analytics | **PASS** [OV] |
 | WP12 | Security/performance/accessibility/observability | **BLOCKED** — PERF daily [AR] PASS; scans/SBOM regenerated fresh [CI] (0 findings); MFA/alert gaps (ENT-01/09) remain |
 | WP13 | Backup/restore, export/import, packaging, runbooks | **PASS locally / NOT VERIFIED hosted** — restore-test [CI] PASS in fresh clone + rollback rehearsal [AR] Dec-14; hosted rollback NOT VERIFIED (B-13) |
-| WP14 | Final regression, cross-device QA, acceptance | **BLOCKED** — local regression + cross-browser QA PASS [CI]; no live deployment, GitHub CI run pending orchestrator push (B-05) |
+| WP14 | Final regression, cross-device QA, acceptance | **BLOCKED** — local regression PASS [S] (Chromium/iPhone) + [CI] (Firefox/WebKit at `ac4b703`+patch); GitHub CI succeeded at `225260e`/`0654fec` [GH] but NOT VERIFIED for `57cea0d`+patch; no live deployment (B-02/B-05) |
 
 ## E2E-01…E2E-14 (§17.2)
 
@@ -72,11 +72,11 @@ Supporting UX (sidebar/bottom bar, palette `Ctrl+K`, capture `C`, workspace swit
 | E2E-13 | `e2e.spec.ts` “E2E-13 native journey records zero non-local requests” (= BND-01 browser evidence) | **PASS** [OV] |
 | E2E-14 | No connector exists | **NOT_APPLICABLE** (reason: deferred connector) |
 
-Browser matrix: Chromium **PASS 40/40** [CI]; Firefox **PASS 40/40** [CI]; WebKit **PASS 40/40** [CI] (all in Playwright Docker image v1.66.0-jammy, retained logs/summaries in [ci-evidence/](ci-evidence/README.md)); iPhone-emulation [OV] 39/39 (superseded by the 40-test suites); real iPhone **BLOCKED**.
+Browser matrix: Chromium **47 passed + 1 skipped** [S this session, incl. setup; skipped = phone-only test on desktop], iPhone-emulation **47 passed + 1 skipped** [S; skipped = desktop-only drag test]; Firefox/WebKit **40/40 each** [CI at `ac4b703`+patch, Playwright Docker image, **not re-run this session**]; earlier iPhone-emulation 39/39 [OV at `443fec4`]; GitHub CI succeeded at `225260e`/`0654fec` [GH] but is **NOT VERIFIED for `57cea0d`+patch**; real iPhone **BLOCKED**.
 
-## PERF-01…PERF-12 (§20.2) — all [AR]
+## PERF-01…PERF-12 (§20.2) — [AR] earlier, except PERF-09 re-measured [S]
 
-Evidence: [PERFORMANCE_RESULTS.md](PERFORMANCE_RESULTS.md), [../performance.md](../performance.md), raw files in [perf-raw/](perf-raw/). Commands: `npm run test-performance-smoke`, `npm run test-performance`, `npm run test-soak`, `npm run test-bundle`.
+Evidence: [PERFORMANCE_RESULTS.md](PERFORMANCE_RESULTS.md), [../performance.md](../performance.md), raw files in [perf-raw/](perf-raw/). Commands: `npm run test-performance-smoke`, `npm run test-performance`, `npm run test-soak`, `npm run test-bundle`. Only `npm run test-bundle` (PERF-09) was re-run this session [S]; PERF-01…08/10…12 below are the earlier [AR] pass, **not verified this session**.
 
 | ID | Verdict | Headline (daily fixture unless noted) |
 |---|---|---|
@@ -88,7 +88,7 @@ Evidence: [PERFORMANCE_RESULTS.md](PERFORMANCE_RESULTS.md), [../performance.md](
 | PERF-06 | PASS | Mandatory 20-session/10-min: 11,521 req, 0 failures (<0.1%) |
 | PERF-07 | PASS | Mobile lab median LCP 2,040 ms, CLS 0.0008 (median ≤2,500 ms, lab only) |
 | PERF-08 | PASS | Warm nav p95 46 ms; capture feedback p95 127 ms (≤200) |
-| PERF-09 | PASS | Initial JS gzip 169.8 KiB; critical JS+CSS 176.2 KiB (250/350) |
+| PERF-09 | PASS | Earlier [AR]: initial JS gzip 169.8 KiB; critical 176.2 KiB. **Re-measured [S] this session:** initial JS gzip **172.0 KiB**, critical JS+CSS **180.0 KiB** (budgets 250/350), verdict PASS, `perf-raw/bundle.json` updated by that run |
 | PERF-10 | PASS | 30-min soak 34,126 req, 0 failures; API RSS max 17.6 MiB (384) |
 | PERF-11 | PASS | 100 queued mutations replayed in 1,170 ms (≤30 s), idempotent |
 | PERF-12 | PASS | Ready 2.75–2.80 s (≤10 s); shutdown ≤30 s |
@@ -102,12 +102,12 @@ Evidence: [PERFORMANCE_RESULTS.md](PERFORMANCE_RESULTS.md), [../performance.md](
 |---|---|---|
 | ENT-01 | **BLOCKED** | Owner-only/token/JWKS suites [OV]; MFA/recovery enablement is an un-done hosted owner action ([../enterprise-readiness.md](../enterprise-readiness.md)) |
 | ENT-02 | **PASS** | [OV] integration (two-user/RLS/pooled-context suites named in [../testing.md](../testing.md)) |
-| ENT-03 | **PASS** | [CI] integration+axe in fresh clone; scanners re-run 2026-12-15: govulncheck/Trivy/npm audit/gitleaks all 0 findings ([../sbom/](../sbom/), [ci-evidence/README.md](ci-evidence/README.md)) |
+| ENT-03 | **PASS** (at stated commits) | [CI] integration+axe in fresh clone at `ac4b703`+patch; scanners 2026-12-15 at that tree: govulncheck/Trivy/npm audit/gitleaks all 0 findings ([../sbom/](../sbom/), [ci-evidence/README.md](ci-evidence/README.md)) — **scans not re-run this session**; [S] axe re-passed in Chromium/iPhone suites at `57cea0d`+patch |
 | ENT-04 | **PASS** | [OV]/[CI] integration (concurrency/idempotency/outbox suites) |
 | ENT-05 | **PASS** | [CI] `scripts/failure-injection.mjs` 21/21: DB stop → readyz 503 + safe 500, storage stop → 502 `storage_unavailable`, recovery with no data loss ([ci-evidence/failure-injection.json](ci-evidence/failure-injection.json)) |
 | ENT-06 | **PASS (fresh-clone) / NOT VERIFIED (hosted)** | [CI] fresh-clone setup + restore drill PASS; rollback rehearsal [AR] Dec-14 local only; hosted upgrade/rollback NOT VERIFIED (B-13) |
 | ENT-07 | **PASS** (daily PERF + no-AI) with §PERF characterisation FAILs | [AR] PERF files; no-AI inventory [AR] [../technology-stack.md](../technology-stack.md) + [MR] grep (§4 final report) |
-| ENT-08 | **PASS (emulated browsers) / BLOCKED (real device)** | [CI] Chromium/Firefox/WebKit 40/40 each in Playwright Docker image with retained reports; real iPhone BLOCKED (B-03); axe is automated checks, not WCAG certification |
+| ENT-08 | **PASS (emulated browsers) / BLOCKED (real device)** | [S] Chromium + iPhone-emulation passes this session incl. axe dark/light/320px; [CI] Firefox/WebKit 40/40 at `ac4b703`+patch (not re-run [S]); real iPhone BLOCKED (B-03); axe is automated checks, not WCAG certification |
 | ENT-09 | **BLOCKED** (alert/attestation parts) | Scans/SBOMs fresh [CI] 0 findings; alert delivery defined-not-wired (B-09); no signed attestation (SBOM/digest substitute stated) |
 | ENT-10 | **BLOCKED** | No authorised staging/production; local rehearsal [AR] only |
 
@@ -116,7 +116,7 @@ Evidence: [PERFORMANCE_RESULTS.md](PERFORMANCE_RESULTS.md), [../performance.md](
 | ID | Gate | Status |
 |---|---|---|
 | BND-01 | Standalone run, zero Memora traffic | **PASS** — E2E-13 [OV]/[CI]; [MR] grep `memora` → no matches; native graph/search/export shipped; fresh-checkout half now PASS [CI] (E2E-12 fresh-clone part). |
-| BND-02 | Independent CI/images/migrations without Memora repo | **PASS** (inspection) / GitHub CI-run **NOT VERIFIED** pending push — Akashi-only remote/compose/Dockerfiles/migrations; every CI job run locally [CI], GitHub run awaits orchestrator push (B-05) |
+| BND-02 | Independent CI/images/migrations without Memora repo | **PASS** (inspection) / GitHub CI succeeded at `225260e`+`0654fec` [GH], **NOT VERIFIED for `57cea0d`+patch** — Akashi-only remote/compose/Dockerfiles/migrations; every CI job run locally [CI at `ac4b703`+patch]; current-tree run awaits orchestrator push (B-05) |
 | BND-03 | Connector failure handling | **NOT_APPLICABLE** — no connector exists |
 | BND-04 | Opt-in/revoke/reauth/redaction, no traffic when disabled | **NOT_APPLICABLE** — no connector; no external traffic in the only (disabled) mode [OV E2E-13] |
 | BND-05 | Real multi-app isolation vs authorised Memora | **BLOCKED** (optional profile) — no authorised instance/contract |
@@ -126,4 +126,4 @@ Upstream changes: none — Memora repo untouched ([../memora-integration.md](../
 
 ## Documentation (§15)
 
-Required-file inventory + internal links: `npm run docs-check` exit 0 [CI] (temp clone and main). §15 files present including [ci-evidence/README.md](ci-evidence/README.md). OpenAPI lint: **PASS, 0 errors** (Spectral 6.17.1 pinned container, 146 style warnings retained) — [ci-evidence/openapi-spectral.json](ci-evidence/openapi-spectral.json). Screenshots present in `docs/screenshots/` [MR inspection].
+Required-file inventory + internal links: `npm run docs-check` exit 0 [CI] (temp clone and main, at `ac4b703`+patch) and re-run **this session** at `57cea0d`+patch [S] — see [EVIDENCE.md](EVIDENCE.md) for the final gate (claim recorded after that run; re-run at handover). §15 files present including [ci-evidence/README.md](ci-evidence/README.md). OpenAPI lint: **PASS, 0 errors** (Spectral 6.17.1 pinned container, 146 style warnings retained) [CI at `ac4b703`+patch, not re-run this session] — [ci-evidence/openapi-spectral.json](ci-evidence/openapi-spectral.json). Screenshots present in `docs/screenshots/` — regenerated this session [S] (109 PNGs counted by `ls` this session).

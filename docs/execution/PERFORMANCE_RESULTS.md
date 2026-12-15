@@ -14,7 +14,7 @@ unmeasured or failed budgets are FAIL/NOT MEASURED, never PASS.
 | PERF-06 | PASS | 20 sessions × 10 min: 11,521 requests, 19.17 req/s, 0 failures (< 0.1%), budgets held |
 | PERF-07 | PASS | Mobile lab (4× CPU, 150 ms, 1.6/0.75 Mbps), 5 runs: median LCP 2,040 ms, worst 2,548 ms, CLS 0.0008 |
 | PERF-08 | PASS | Warm nav p95 46 ms, capture feedback p95 127 ms |
-| PERF-09 | PASS | Initial JS gzip 169.8 KiB; critical JS+CSS gzip 176.2 KiB; heavy chunks lazy |
+| PERF-09 | PASS | Earlier [AR]: initial JS gzip 169.8 KiB; critical JS+CSS gzip 176.2 KiB; heavy chunks lazy. **Re-measured this session [S] (`npm run test-bundle`, exit 0): initial JS gzip 172.0 KiB (≤250), critical JS+CSS gzip 180.0 KiB (≤350), verdict PASS; `perf-raw/bundle.json` rewritten by that run.** All other rows in this table are the earlier [AR] pass, not re-run this session. |
 | PERF-10 | PASS | 30-min soak: 34,126 requests, 0 failures; API RSS max 17.6 MiB (budget 384 MiB), goroutines 11→8, pool steady 10, outbox 0 |
 | PERF-11 | PASS | 100 queued mutations replayed in 1,170 ms (≤ 30 s), replay idempotent, conflict visible |
 | PERF-12 | PASS | Ready 2.75–2.80 s (≤ 10 s), shutdown 1.78–1.91 s (≤ 30 s), 3 cycles |

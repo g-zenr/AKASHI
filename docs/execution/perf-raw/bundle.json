@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-15T00:23:24.709Z",
+  "generatedAt": "2026-12-15T01:01:39.820Z",
   "hardware": {
     "os": "win32 (Windows 11 host, Git Bash)",
     "cpu": "13th Gen Intel(R) Core(TM) i5-13450HX",
@@ -16,14 +16,14 @@
   "indexHtmlRefs": [
     "icon.svg",
     "theme-init.js",
-    "assets/index-B3howAfH.js",
+    "assets/index-DJnsx6_3.js",
     "assets/index-DaDL3Zmb.css",
     "manifest.webmanifest"
   ],
   "initialJsFiles": [
     "theme-init.js",
-    "assets/index-B3howAfH.js",
-    "assets/Today-DeZU_-J4.js"
+    "assets/index-DJnsx6_3.js",
+    "assets/Today-BN_1XsVo.js"
   ],
   "cssFiles": [
     "assets/index-DaDL3Zmb.css"
@@ -34,15 +34,15 @@
       "gzip9": 199,
       "brotli11": 155
     },
-    "assets/index-B3howAfH.js": {
+    "assets/index-DJnsx6_3.js": {
       "raw": 595461,
-      "gzip9": 174152,
-      "brotli11": 149682
+      "gzip9": 174131,
+      "brotli11": 149567
     },
-    "assets/Today-DeZU_-J4.js": {
+    "assets/Today-BN_1XsVo.js": {
       "raw": 4700,
       "gzip9": 1828,
-      "brotli11": 1641
+      "brotli11": 1647
     },
     "assets/index-DaDL3Zmb.css": {
       "raw": 39168,
@@ -53,16 +53,16 @@
   "totals": {
     "initialJs": {
       "raw": 600459,
-      "gzip9": 176179,
-      "brotli11": 151478
+      "gzip9": 176158,
+      "brotli11": 151369
     },
     "css": {
       "raw": 39168,
       "gzip9": 8140,
       "brotli11": 7026
     },
-    "criticalJsCssGzip9": 184319,
-    "criticalJsCssBrotli11": 158504
+    "criticalJsCssGzip9": 184298,
+    "criticalJsCssBrotli11": 158395
   },
   "budgets": {
     "PERF-09 initial JS gzip <= 250 KiB": {
@@ -76,14 +76,14 @@
     "PERF-09 editor/graph/calendar lazy": {
       "lazyChunks": {
         "editor": [
-          "NoteEditor-DtMWZs7V.js"
+          "NoteEditor-D7NpCriP.js"
         ],
         "graph": [
           "cytoscape.esm-DARv3Vna.js",
-          "GraphCanvas-DPcWj68L.js"
+          "GraphCanvas-DRmcdu2w.js"
         ],
         "calendar": [
-          "CalendarScreen-CAWbGreK.js"
+          "CalendarScreen-D66SlesG.js"
         ]
       },
       "pass": true

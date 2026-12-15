@@ -74,6 +74,39 @@ test('task board: completing a blocked task asks first', async ({ authed, page }
   await expect.poll(async () => (await taskByTitle(authed.wsId, blockedTitle))?.status, { timeout: 15_000 }).toBe('done');
 });
 
+test('calendar month: busy day caps events and +N more opens the day panel', async ({ authed, page }) => {
+  const today = todayInTz();
+  const prefix = uniq('Busy day');
+  for (let i = 0; i < 6; i++) {
+    await apiRequest('POST', `/api/v1/workspaces/${authed.wsId}/tasks`, { title: `${prefix} ${i + 1}`, status: 'todo', dueDate: today });
+  }
+  await page.goto('/calendar');
+  await expect(page.getByRole('heading', { name: 'Calendar' })).toBeVisible();
+  await page.getByRole('button', { name: 'Month', exact: true }).click();
+  const moreLink = page.locator(`[data-date="${today}"] .fc-more-link`);
+  await expect(moreLink).toBeVisible();
+  await expect(moreLink).toHaveText(/^\+\d+ more$/);
+  await moreLink.click();
+  const panel = page.locator(`section[aria-label="Day details for ${today}"]`);
+  await expect(panel).toBeVisible();
+  await expect(panel.getByText(`${prefix} 6`)).toBeVisible();
+  await expect(page.locator('.fc-popover')).toHaveCount(0);
+});
+
+test('calendar on phone: type filters collapse behind the Types button', async ({ page }) => {
+  test.skip((page.viewportSize()?.width ?? 9999) >= 768, 'phone layout only');
+  await page.goto('/calendar');
+  await expect(page.getByRole('heading', { name: 'Calendar' })).toBeVisible();
+  const typesButton = page.getByRole('button', { name: 'Types', exact: true });
+  await expect(typesButton).toBeVisible();
+  await expect(typesButton).toHaveAttribute('aria-expanded', 'false');
+  await expect(page.getByLabel('Show Journal')).toBeHidden();
+  await expect(page.locator('.akashi-calendar')).toBeVisible();
+  await typesButton.click();
+  await expect(typesButton).toHaveAttribute('aria-expanded', 'true');
+  await expect(page.getByLabel('Show Journal')).toBeVisible();
+});
+
 test('calendar: dated types appear and holidays can be switched off', async ({ authed, page }) => {
   const today = todayInTz();
   const day = today; // same day so the iPhone day view range includes it too
@@ -86,6 +119,8 @@ test('calendar: dated types appear and holidays can be switched off', async ({ a
   });
   await page.goto('/calendar');
   await expect(page.getByRole('heading', { name: 'Calendar' })).toBeVisible();
+  const typesButton = page.getByRole('button', { name: 'Types', exact: true });
+  if (await typesButton.isVisible().catch(() => false)) await typesButton.click();
   await expect(page.getByRole('button', { name: new RegExp(journalTitle) })).toBeVisible();
   await expect(page.getByRole('button', { name: new RegExp(sessionTitle) })).toBeVisible();
   await expect(page.getByText(/Proclamation No\./).first()).toBeVisible();

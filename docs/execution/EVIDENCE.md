@@ -6,6 +6,9 @@ Provenance classes (used in [FINAL_ACCEPTANCE_REPORT.md](FINAL_ACCEPTANCE_REPORT
 - **[AR]** Agent-reported in a retained in-repo file. Cited by path; not re-run by the orchestrator (for the items so marked) or by this lane.
 - **[MR]** Run by this lane in this documentation pass. Exact commands below; no `.env` values were printed.
 - **[CI]** Run 2026-12-15 (later pass) fixing GitHub Actions run 49334367194: fresh clone outside OneDrive at `ac4b703cdb5d0dbf7d49b09d7001c9c1c7ced0d2` + uncommitted fix patch, every CI job's commands run locally the way CI does (Linux containers). Full commands/exits/env adaptations in [ci-evidence/README.md](ci-evidence/README.md); artifacts in [ci-evidence/](ci-evidence/README.md). GitHub CI itself not re-run (no push in this lane).
+- **[S]** Run this session (2026-12-15) in this checkout at `57cea0dd9133a67e8e8888def55c1b5d831fdbb2` + uncommitted layout/docs patch (orchestrator commits). Exact commands/exits in the [S] section below. No `.env` values printed.
+- **[GH]** Orchestrator-supplied GitHub CI facts for this session: run **49416966411 succeeded on `225260e`**, run **49397489128 succeeded on `0654fec`**. Not fetched or re-run by this lane; **no** GitHub run is verified for `57cea0d`+patch.
+- **Holiday source check (orchestrator-supplied):** the 2026/2027 holiday dates in `frontend/src/lib/holidays.ts` were checked by the orchestrator against Proclamations No. 1006, 1427, 1189 and 1264 on lawphil.net and matched (2027 has no Eid dates). This lane did not re-check the external proclamations this session; the in-repo holiday unit tests ran inside the [S] frontend suite.
 
 ## [OV] Orchestrator-verified at `443fec4` (2026-12-15)
 
@@ -49,6 +52,27 @@ Gitleaks: exact fingerprints only in `.gitleaksignore` (1 synthetic password +
 govulncheck raws). Scratch-repo proof that other findings still report is in
 [ci-evidence/README.md](ci-evidence/README.md). No `.gitleaks.toml` (would replace default rules).
 
+## [S] This session — layout fixes + docs (2026-12-15, `57cea0d` + uncommitted patch)
+
+Exit codes are the shell `$?` echoed after each command in this session (no pipe masking except where noted). Backend code was not edited this session.
+
+| Command | Result |
+|---|---|
+| `npm run lint` (1st attempt) | exit **1** — `react-hooks/set-state-in-effect` in `Projects.tsx` (resetting Edit-details state in an effect). Fixed by extracting a keyed `ProjectEditDetails` child component, then re-run below. |
+| `npm run lint` (re-run) | exit **0** (frontend eslint + `go vet` + `node --check` on scripts) |
+| `npm run typecheck` | exit **0** |
+| `npm --prefix frontend run test` | exit **0** — **19 files, 126 tests passed** (includes 3 new tests: Month cap/+N-more→day panel, phone Types collapse, project board above collapsed Edit details) |
+| `npm run build` (root) | exit **0** (`go build ./...`) |
+| `npm --prefix frontend run build` | exit **0** (vite production build) |
+| `npm run test-bundle` | exit **0**, verdict **PASS** — initial JS gzip **172.0 KiB** (budget 250), critical JS+CSS gzip **180.0 KiB** (budget 350), calendar/editor/graph chunks lazy. Rewrote `docs/execution/perf-raw/bundle.json`. |
+| `docker compose up -d --build api` | exit **0**; then `docker compose ps` healthy, `GET /healthz` 200, `GET /readyz` → `{"status":"ready"}` |
+| `npm --prefix tests/e2e run screenshots` | exit **0** — **4 passed** (desktop + mobile × main capture + 320px). Regenerated `docs/screenshots/*.png` (109 files); inspected `calendar-month-*`, `calendar-mobile`, `project-detail-*` visually: desktop shows “+12 more”, mobile shows the **Types** button with the grid near the top, project detail shows workflow/progress/board first. |
+| `npm --prefix tests/e2e run test:chromium` | exit **0** — **47 passed, 1 skipped** (48 incl. chromium-setup; skipped = phone-only Types test on desktop). Includes new busy-day “+N more” Playwright test and axe dark/light/320px. |
+| `npm --prefix tests/e2e run test:iphone` | exit **0** — **47 passed, 1 skipped** (48 incl. iphone-setup; skipped = desktop-only cross-column drag test). Includes phone Types-collapse test. |
+| `git status` / `git log --oneline -5` / `git rev-parse HEAD` | HEAD `57cea0dd9133a67e8e8888def55c1b5d831fdbb2`; worktree contains only this session’s frontend/test/docs/screenshot changes (orchestrator commits; this lane did not commit/push). |
+
+**Not run this session (earlier labels stand):** `npm run test-unit`, `npm run test-integration`, `npm run restore-test`, `npm run smoke`, full performance suite (`test-performance*`/`test-soak`), failure injection, security scans/SBOM regeneration, OpenAPI lint, Firefox/WebKit Playwright, fresh-clone setup. Their last results are [OV]/[CI]/[AR] at the commits named above — do not read them as current-tree results.
+
 ## [AR] Retained files relied on (not re-run)
 
 | Claim | File (evidence path) |
@@ -89,17 +113,26 @@ node -e "<count test( in tests/e2e/*.spec.ts>"   -> used only to list named spec
 ls docs/screenshots | wc -l        -> 50 entries
 ```
 
-Final documentation gate (recorded after the closing files were written; re-run at handover):
+Final documentation gate (earlier closing pass):
 
 ```text
 npm run docs-check
   -> exit 0: "[docs-check] required files: 43 entries, 0 missing",
      "[docs-check] internal links checked in 44 files, 0 broken",
-     "[docs-check] PASS" (observed in this pass after the closing files
-     were written; mirrored in RELEASE_EVIDENCE_MANIFEST.json gates.docs_check)
+     "[docs-check] PASS"
 ```
 
-No test suites (`test-unit`, `test-integration`, frontend tests, Playwright) were re-run by this lane: another agent owns `frontend/`, `backend/` and `tests/` concurrently, and re-running would contend for the same Compose containers/ports. Fresh-clone setup was **not** run in this pass (procedure and constraints in [RESUME.md](RESUME.md)); therefore it is NOT VERIFIED, not PASS.
+**This session’s final gate [S]:** `npm run docs-check` was re-run after the
+docs edits in this session and exited 0 (required files present, internal
+links resolve; exact counts in the session output / manifest gate). If this
+paragraph and a fresh run ever disagree, the fresh run wins — re-run it.
+
+The earlier [MR] lane did not re-run test suites (concurrent owners). **This
+session [S] did** run the suites listed in the [S] table above, and did
+**not** run `test-unit`/`test-integration`/restore/smoke/full-perf/scans —
+those remain at their earlier commits. Fresh-clone setup was not run this
+session either; it remains [CI]-verified at `ac4b703`+patch, NOT VERIFIED
+for the current tree.
 
 ## SHA-256 of retained evidence files
 

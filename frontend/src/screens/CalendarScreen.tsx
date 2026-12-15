@@ -88,6 +88,14 @@ function storedView(): ViewName {
   return 'dayGridMonth';
 }
 
+function isSmallScreen(): boolean {
+  try {
+    return window.matchMedia('(max-width: 767px)').matches;
+  } catch {
+    return false;
+  }
+}
+
 function parseRecurrence(item: Item | null | undefined): { freq: string; interval: number } {
   const r = item?.data?.recurrence;
   if (r && typeof r === 'object') {
@@ -195,6 +203,8 @@ export default function CalendarScreen() {
   const [message, setMessage] = useState<string | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
   const [hiddenTypes, setHiddenTypes] = useState<string[]>(storedHiddenTypes);
+  const [smallScreen, setSmallScreen] = useState(isSmallScreen);
+  const [typesOpen, setTypesOpen] = useState(false);
   const [projectFilter, setProjectFilter] = useState<string>(storedProjectFilter);
   const [dayDate, setDayDate] = useState<string | null>(null);
   const [dayTaskTitle, setDayTaskTitle] = useState('');
@@ -216,6 +226,20 @@ export default function CalendarScreen() {
       /* ignore */
     }
   }, [projectFilter]);
+
+  useEffect(() => {
+    try {
+      const mq = window.matchMedia('(max-width: 767px)');
+      const onChange = () => setSmallScreen(mq.matches);
+      onChange();
+      mq.addEventListener('change', onChange);
+      return () => mq.removeEventListener('change', onChange);
+    } catch {
+      return undefined;
+    }
+  }, []);
+
+  const showTypeFilters = !smallScreen || typesOpen;
 
   const calendarQuery = useCalendar(workspaceId, range.from, range.to);
   const projectsQuery = useItems(workspaceId, 'projects', { limit: 100 });
@@ -711,6 +735,15 @@ export default function CalendarScreen() {
             Month
           </button>
         </div>
+        <button
+          type="button"
+          className={`${btnGhost} md:hidden`}
+          aria-expanded={typesOpen}
+          aria-controls="calendar-type-filters"
+          onClick={() => setTypesOpen((open) => !open)}
+        >
+          Types
+        </button>
         <ToolbarField label="Project" htmlFor="calendar-project-filter">
           <select id="calendar-project-filter" className={inputCls} value={projectFilter} onChange={(e) => setProjectFilter(e.target.value)}>
             <option value="">All projects</option>
@@ -722,26 +755,28 @@ export default function CalendarScreen() {
         </ToolbarField>
       </Toolbar>
 
-      <fieldset className="mb-4">
-        <legend className="sr-only">Show calendar types</legend>
-        <div className="flex flex-wrap gap-x-4 gap-y-2">
-          {CALENDAR_TYPES.map(({ type, label, icon: Icon }) => (
-            <label key={type} className="flex items-center gap-1.5 text-sm text-zinc-700 dark:text-zinc-300">
-              <input
-                type="checkbox"
-                className="h-5 w-5 accent-amber-700"
-                checked={!hiddenTypes.includes(type)}
-                onChange={(e) => toggleType(type, e.target.checked)}
-                aria-label={`Show ${label}`}
-              />
-              <Icon className="h-4 w-4 shrink-0" aria-hidden />
-              {label}
-            </label>
-          ))}
-        </div>
-      </fieldset>
+      {showTypeFilters ? (
+        <fieldset id="calendar-type-filters" className="mb-4">
+          <legend className="sr-only">Show calendar types</legend>
+          <div className="flex flex-wrap gap-x-4 gap-y-2">
+            {CALENDAR_TYPES.map(({ type, label, icon: Icon }) => (
+              <label key={type} className="flex items-center gap-1.5 text-sm text-zinc-700 dark:text-zinc-300">
+                <input
+                  type="checkbox"
+                  className="h-5 w-5 accent-amber-700"
+                  checked={!hiddenTypes.includes(type)}
+                  onChange={(e) => toggleType(type, e.target.checked)}
+                  aria-label={`Show ${label}`}
+                />
+                <Icon className="h-4 w-4 shrink-0" aria-hidden />
+                {label}
+              </label>
+            ))}
+          </div>
+        </fieldset>
+      ) : null}
 
-      {!hiddenTypes.includes('holiday') ? (
+      {showTypeFilters && !hiddenTypes.includes('holiday') ? (
         <div className="mb-4 space-y-1 text-xs text-zinc-500 dark:text-zinc-400" aria-label="Holiday data sources">
           {holidayNotes.map((n) => (
             <p key={n.year}>
@@ -791,6 +826,13 @@ export default function CalendarScreen() {
                 headerToolbar={{ left: 'prev,next today', center: 'title', right: '' }}
                 height="auto"
                 events={fcEvents}
+                dayMaxEvents={view === 'dayGridMonth' ? 3 : false}
+                moreLinkClick={(arg) => {
+                  setDayDate(utcToZonedWall(arg.date.toISOString(), tz).slice(0, 10));
+                  setDayTaskTitle('');
+                  // A truthy non-view return stops FullCalendar's built-in popover.
+                  return true as unknown as 'popover';
+                }}
                 datesSet={handleDatesSet}
                 eventClick={onEventClick}
                 eventDrop={onEventDrop}

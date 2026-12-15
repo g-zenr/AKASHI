@@ -1,5 +1,5 @@
 import { useMutation } from '@tanstack/react-query';
-import { lazy, Suspense, useMemo, useState } from 'react';
+import { lazy, Suspense, useMemo, useState, type ReactNode } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { api } from '../api/client';
 import { useGraph, useInvalidateItems, useItems, useUpdateCachedItem } from '../api/hooks';
@@ -20,6 +20,28 @@ import { useWorkspace } from '../workspace/WorkspaceContext';
 import { routeForItem } from '../views/registry';
 
 const STATUSES = ['planning', 'active', 'on_hold', 'completed', 'cancelled'];
+
+function ProjectEditDetails({ projectId, children }: { projectId: string; children: ReactNode }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <div>
+      <button
+        type="button"
+        className={btnGhost}
+        aria-expanded={open}
+        aria-controls={`project-edit-${projectId}`}
+        onClick={() => setOpen((value) => !value)}
+      >
+        Edit details
+      </button>
+      {open ? (
+        <div id={`project-edit-${projectId}`} className="mt-3 space-y-4">
+          {children}
+        </div>
+      ) : null}
+    </div>
+  );
+}
 
 function toProjectInput(v: ItemFormValues) {
   return {
@@ -415,26 +437,6 @@ export default function Projects() {
                 ) : null}
               </div>
 
-              <ItemForm
-                key={selected.id}
-                initialItem={selected}
-                defaultStatus="planning"
-                statuses={STATUSES}
-                submitLabel="Save changes"
-                isPending={patchMut.isPending}
-                onSubmit={(v) => patchMut.mutate({ item: selected, v })}
-              />
-              <div className="flex flex-wrap gap-2">
-                {!selected.archivedAt ? (
-                  <button type="button" className={btnGhost} onClick={() => setConfirmArchive(true)}>
-                    Archive project
-                  </button>
-                ) : null}
-                <button type="button" className={btnDanger} onClick={() => setConfirmDelete(true)}>
-                  Delete project
-                </button>
-              </div>
-
               <section aria-label="Project task board">
                 <h3 className={sectionHeadingCls}>Task board ({linkedTasks.length})</h3>
                 {linkedTasksQuery.isLoading ? (
@@ -458,6 +460,28 @@ export default function Projects() {
                   </div>
                 )}
               </section>
+
+              <ProjectEditDetails key={selected.id} projectId={selected.id}>
+                <ItemForm
+                  key={selected.id}
+                  initialItem={selected}
+                  defaultStatus="planning"
+                  statuses={STATUSES}
+                  submitLabel="Save changes"
+                  isPending={patchMut.isPending}
+                  onSubmit={(v) => patchMut.mutate({ item: selected, v })}
+                />
+                <div className="flex flex-wrap gap-2">
+                  {!selected.archivedAt ? (
+                    <button type="button" className={btnGhost} onClick={() => setConfirmArchive(true)}>
+                      Archive project
+                    </button>
+                  ) : null}
+                  <button type="button" className={btnDanger} onClick={() => setConfirmDelete(true)}>
+                    Delete project
+                  </button>
+                </div>
+              </ProjectEditDetails>
 
               <section aria-label="Linked notes">
                 <h3 className={sectionHeadingCls}>Notes in this project ({linkedNotes.length})</h3>

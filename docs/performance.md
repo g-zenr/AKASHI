@@ -5,7 +5,9 @@ machine-readable results are in [`execution/perf-raw/`](execution/perf-raw/)
 (sanitised: no tokens, passwords, or `.env.perf` contents; the largest
 k6 point-level files are stored gzipped as `*.json.gz`, 13 MiB total).
 A budget that failed or was not measured is reported
-`FAIL`/`NOT MEASURED`, never PASS.
+`FAIL`/`NOT MEASURED`, never PASS. Provenance: the full PERF pass below is
+the earlier agent-reported run; **only PERF-09 was re-measured** on
+2026-12-15 (`npm run test-bundle`, exit 0 — see the PERF-09 row).
 
 ## Reference environment (actual, with deviations)
 
@@ -72,7 +74,7 @@ reproduces the same sequence end-to-end (it is the long-form command).
 | PERF-06 | mixed, 20 sessions, 10 min | 11,521 requests, 19.17 req/s, 0 failures; per-tag budgets held (see below) | ≥10 req/s, failures < 0.1% | PASS |
 | PERF-07 | mobile lab cold Today, 5 runs | median LCP 2,040 ms, worst 2,548 ms, CLS 0.0008, long-task blocking excess 111–474 ms/run | median LCP ≤ 2.5 s, CLS ≤ 0.1 | PASS |
 | PERF-08 | warm nav + capture | nav p50 36 / p95 46 ms (n=20), capture feedback p50 31 / p95 127 ms (n=10) | visible feedback ≤ 200 ms p95 | PASS |
-| PERF-09 | initial JS / critical JS+CSS | JS gzip 169.8 KiB, JS+CSS gzip 176.2 KiB; editor/graph/calendar separate lazy chunks | ≤ 250 / ≤ 350 KiB | PASS |
+| PERF-09 | initial JS / critical JS+CSS | JS gzip 169.8 KiB, JS+CSS gzip 176.2 KiB; editor/graph/calendar separate lazy chunks. **Re-measured 2026-12-15 (`npm run test-bundle`, exit 0): JS gzip 172.0 KiB, JS+CSS gzip 180.0 KiB, verdict PASS (`perf-raw/bundle.json` updated)** | ≤ 250 / ≤ 350 KiB | PASS |
 | PERF-10 | steady state under load + 30-min soak | Soak: 34,126 requests, 0 failures; API RSS max 17.6 MiB (budget 384 MiB), goroutines 11 → 8 (transient max 33), pool steady at 10, outbox pending 0 throughout, Go alloc 2.9–5.9 MiB | RSS ≤ 384 MiB, no growth/divergence | PASS |
 | PERF-11 | offline replay 100 mutations | 1,170 ms first pass, 257 ms replay, 100 applied + 100 replayed, 100 items in DB, stale-version conflict surfaced | ≤ 30 s, no dup/loss | PASS |
 | PERF-12 | startup / shutdown | ready 2.75–2.80 s (3 cycles), shutdown 1.78–1.91 s | ready ≤ 10 s, shutdown ≤ 30 s | PASS |

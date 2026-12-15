@@ -9,6 +9,33 @@ import { todayInTz } from '../lib/format';
 import { installMockFetch, type MockController } from '../test/mockApi';
 import { renderWithProviders } from '../test/render';
 
+const originalMatchMedia = window.matchMedia;
+
+function stubSmallScreen(small: boolean) {
+  Object.defineProperty(window, 'matchMedia', {
+    writable: true,
+    configurable: true,
+    value: (query: string) => ({
+      matches: small && query.includes('max-width'),
+      media: query,
+      onchange: null,
+      addListener: () => undefined,
+      removeListener: () => undefined,
+      addEventListener: () => undefined,
+      removeEventListener: () => undefined,
+      dispatchEvent: () => false,
+    }),
+  });
+}
+
+function restoreMatchMedia() {
+  Object.defineProperty(window, 'matchMedia', {
+    writable: true,
+    configurable: true,
+    value: originalMatchMedia,
+  });
+}
+
 describe('projects', () => {
   let mock: MockController;
   beforeEach(() => {
@@ -29,6 +56,22 @@ describe('projects', () => {
     expect(await screen.findByText(/Progress: 50% \(1\/2 tasks done\)/)).toBeInTheDocument();
     expect(screen.getByText(/Next step: Put on hold/)).toBeInTheDocument();
     expect(screen.getByText(/Target /)).toBeInTheDocument();
+  });
+
+  it('shows the task board above the collapsed edit form', async () => {
+    const user = userEvent.setup();
+    renderWithProviders(<Projects />, { route: '/projects' });
+    const detail = await openProject(user, 'Home studio');
+    expect(await screen.findByLabelText(/Write weekly review\. To do\./)).toBeInTheDocument();
+    const editButton = screen.getByRole('button', { name: 'Edit details' });
+    expect(editButton).toHaveAttribute('aria-expanded', 'false');
+    expect(detail.textContent?.indexOf('Task board')).toBeLessThan(detail.textContent?.indexOf('Edit details') ?? -1);
+    expect(screen.queryByRole('button', { name: 'Save changes' })).not.toBeInTheDocument();
+    expect(screen.queryByLabelText('Title', { exact: true })).not.toBeInTheDocument();
+    await user.click(editButton);
+    expect(editButton).toHaveAttribute('aria-expanded', 'true');
+    expect(await screen.findByRole('button', { name: 'Save changes' })).toBeInTheDocument();
+    expect(screen.getByLabelText('Title', { exact: true })).toHaveValue('Home studio');
   });
 
   it('asks before completing a project with unfinished tasks, and Undo restores status', async () => {
@@ -106,6 +149,7 @@ describe('calendar all dated types', () => {
   });
   afterEach(() => {
     mock.restore();
+    restoreMatchMedia();
     localStorage.removeItem('akashi-calendar-view');
   });
 
@@ -201,6 +245,40 @@ describe('calendar all dated types', () => {
       const created = mock.items('tasks').find((t) => t.title === 'Day panel task');
       expect(created?.dueDate).toBe(today);
       expect(created?.status).toBe('todo');
+    });
+  });
+
+  it('caps Month events per day and opens the day panel from the +N more link', async () => {
+    const user = userEvent.setup();
+    renderWithProviders(<CalendarScreen />, { route: '/calendar' });
+    await screen.findByRole('button', { name: /Dentist appointment/ });
+    await user.click(screen.getByRole('button', { name: 'Month' }));
+    const today = todayInTz('Asia/Manila');
+    await waitFor(() => {
+      expect(document.querySelector(`[data-date="${today}"] .fc-more-link`)).not.toBeNull();
+    });
+    const moreLink = document.querySelector(`[data-date="${today}"] .fc-more-link`);
+    expect(moreLink?.textContent).toMatch(/^\+\d+ more$/);
+    await user.click(moreLink as HTMLElement);
+    const panel = await screen.findByLabelText(`Day details for ${today}`);
+    expect(within(panel).getByText('Groceries')).toBeInTheDocument();
+    expect(document.querySelector('.fc-popover')).toBeNull();
+  });
+
+  it('collapses type filters behind Types on a phone', async () => {
+    stubSmallScreen(true);
+    const user = userEvent.setup();
+    renderWithProviders(<CalendarScreen />, { route: '/calendar' });
+    expect(await screen.findByRole('button', { name: /Dentist appointment/ })).toBeInTheDocument();
+    const typesButton = screen.getByRole('button', { name: 'Types' });
+    expect(typesButton).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.queryByLabelText('Show Journal')).not.toBeInTheDocument();
+    await user.click(typesButton);
+    expect(typesButton).toHaveAttribute('aria-expanded', 'true');
+    expect(await screen.findByLabelText('Show Journal')).toBeInTheDocument();
+    await user.click(screen.getByLabelText('Show Journal'));
+    await waitFor(() => {
+      expect(screen.queryByRole('button', { name: /Journal —/ })).not.toBeInTheDocument();
     });
   });
 

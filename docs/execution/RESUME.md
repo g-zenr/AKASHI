@@ -1,6 +1,6 @@
 # Resume — Akashi (exact next steps)
 
-State at handover: branch `main`, base commit `ac4b703cdb5d0dbf7d49b09d7001c9c1c7ced0d2` plus the uncommitted CI-fix patch (see [ci-evidence/README.md](ci-evidence/README.md)). Local functional gates PASS in a fresh clone [CI] (all suites, Chromium/Firefox/WebKit 40/40, ENT-05 injection, scans 0 findings, OpenAPI lint 0 errors). Overall verdict remains PARTIAL/BLOCKED (no live deployment, no GitHub CI run yet, no physical iPhone). Read [BLOCKERS.md](BLOCKERS.md) before claiming COMPLETE. Never print or commit `.env` values. **This host right now:** main-stack port 55432 is Windows-reserved (B-16) — free it (elevated `netsh … delete excludedportrange … startport=55399` or restart Docker Desktop), then `docker compose up -d`.
+State at handover: branch `main`, base commit `57cea0dd9133a67e8e8888def55c1b5d831fdbb2` plus this session’s uncommitted layout/docs patch (orchestrator commits). This session [S]: lint/typecheck exit 0, frontend 126 passed, root+frontend builds exit 0, test-bundle PASS, `docker compose up -d --build api` exit 0 (readyz ready), screenshots regenerated, Playwright Chromium+iPhone 47 passed + 1 skipped each, docs-check exit 0 — see [EVIDENCE.md](EVIDENCE.md) §[S]. Earlier [CI] fresh-clone pass at `ac4b703`+patch (all suites incl. Firefox/WebKit 40/40, ENT-05, scans, OpenAPI lint) was **not** re-run this session. GitHub CI succeeded at `225260e` (49416966411) and `0654fec` (49397489128) [GH]; NOT VERIFIED for `57cea0d`+patch until pushed. Overall verdict remains PARTIAL/BLOCKED (no live deployment, no physical iPhone, GitHub PVR not yet enabled). Read [BLOCKERS.md](BLOCKERS.md) before claiming COMPLETE. Never print or commit `.env` values. **This host:** the stack ran this session using the `AKASHI_DB_PORT` override (B-16 worked around); only free the default 55432 if you use the default port.
 
 ## 1. Re-establish state (any new session, 2 minutes)
 
@@ -36,11 +36,11 @@ npm run docs-check
 npm run test-e2e            # Playwright Chromium profile, real stack must be running
 ```
 
-Browser matrix: DONE [CI] — Firefox/WebKit/Chromium each 40/40 in the Playwright Docker image (do not rely on the Windows host where Application Control blocks unsigned browsers, [../testing.md](../testing.md)). E2E in a container on this host: `docker run --rm --network host -e AKASHI_BASE_URL=http://127.0.0.1:8080 -v <repo>:/work/repo -w /work/repo/tests/e2e mcr.microsoft.com/playwright:v1.66.0-jammy npx playwright test --project=<browser>` — `--network host` keeps the secure-context origin (service workers/offline reload need it).
+Browser matrix: [S] this session — Chromium and iPhone profiles each 47 passed + 1 skipped on this host via system Chrome (see playwright config win32 channel); [CI] earlier — Firefox/WebKit/Chromium each 40/40 in the Playwright Docker image (do not rely on the Windows host where Application Control blocks unsigned *bundled* browsers, [../testing.md](../testing.md)). E2E in a container on this host: `docker run --rm --network host -e AKASHI_BASE_URL=http://127.0.0.1:8080 -v <repo>:/work/repo -w /work/repo/tests/e2e mcr.microsoft.com/playwright:v1.66.0-jammy npx playwright test --project=<browser>` — `--network host` keeps the secure-context origin (service workers/offline reload need it).
 
 ## 4. Resolved: Chromium E2E-01 flake (B-01), fresh clone (B-04)
 
-Both closed 2026-12-15 [CI]: E2E-01 was a test race (fixed in ac4b703) plus a stale `test.fail()` BD-01 test and a WebKit-incompatible route capture in E2E-01b (both fixed in the patch); fresh-clone setup + every CI job ran green in a temp clone outside OneDrive. Full record: [ci-evidence/README.md](ci-evidence/README.md). Remaining CI step is the orchestrator's commit/push (B-05) — CI now uploads `playwright-report/` + `test-results/` on failure.
+Both closed 2026-12-15 [CI]: E2E-01 was a test race (fixed in ac4b703) plus a stale `test.fail()` BD-01 test and a WebKit-incompatible route capture in E2E-01b (both fixed in the patch); fresh-clone setup + every CI job ran green in a temp clone outside OneDrive. Full record: [ci-evidence/README.md](ci-evidence/README.md). GitHub CI has since succeeded at `225260e` (49416966411) and `0654fec` (49397489128) [GH]; remaining CI step is the orchestrator's commit/push of the current `57cea0d`+patch tree (B-05) — CI uploads `playwright-report/` + `test-results/` on failure.
 
 ## 5. Fresh-clone verification (repeatable)
 
@@ -82,4 +82,4 @@ Needs a real authorised instance + published versioned contract; qualify BND-05/
 
 ## Incomplete-tasks index
 
-B-16 free main-stack port 55432 on this host → B-05 commit/push + GitHub CI run linked → B-02/B-08/B-10/B-09/B-03/B-13 hosted deployment, MFA, off-host backup, alerts, real iPhone, hosted rollback → B-07 Memora (optional). Resolved 2026-12-15 [CI]: B-01, B-04, B-06, B-11, B-14, B-15 (see [BLOCKERS.md](BLOCKERS.md)). Full detail: [BLOCKERS.md](BLOCKERS.md).
+B-05 commit/push the current patch + link its GitHub CI run (runs at `225260e`/`0654fec` already succeeded [GH]) → B-17 enable GitHub private vulnerability reporting → B-02/B-08/B-10/B-09/B-03/B-13 hosted deployment, MFA, off-host backup, alerts, real iPhone, hosted rollback → B-07 Memora (optional). B-16 worked around via `AKASHI_DB_PORT` override [S]. Resolved 2026-12-15 [CI]: B-01, B-04, B-06, B-11, B-14, B-15 (see [BLOCKERS.md](BLOCKERS.md)). Full detail: [BLOCKERS.md](BLOCKERS.md).
