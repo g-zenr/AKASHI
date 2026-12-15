@@ -138,6 +138,10 @@ test('seed screenshots workspace and capture every main screen', async ({ authed
       await page.waitForTimeout(800);
       await page.screenshot({ path: join(shotsDir, `${slug(route.path)}-1024.png`) });
     }
+    await page.goto(`/projects?open=${project.id}`);
+    await expect(page.getByRole('heading', { name: 'Screenshot project', exact: true }).first()).toBeVisible({ timeout: 20_000 });
+    await page.waitForTimeout(800);
+    await page.screenshot({ path: join(shotsDir, 'project-detail-1024.png') });
     await page.setViewportSize({ width: 1440, height: 950 });
     await page.evaluate(() => localStorage.setItem('akashi-theme', 'light'));
     for (const route of extra) {

@@ -74,6 +74,40 @@ test('task board: completing a blocked task asks first', async ({ authed, page }
   await expect.poll(async () => (await taskByTitle(authed.wsId, blockedTitle))?.status, { timeout: 15_000 }).toBe('done');
 });
 
+test('task board: every column is at least 220px wide at desktop widths', async ({ authed, page }) => {
+  test.skip((page.viewportSize()?.width ?? 0) < 768, 'desktop widths only');
+  const projectTitle = uniq('Board width project');
+  const project = (await apiRequest('POST', `/api/v1/workspaces/${authed.wsId}/projects`, { title: projectTitle, status: 'active' })).body;
+  for (const status of ['backlog', 'todo', 'in_progress', 'in_review', 'done']) {
+    await apiRequest('POST', `/api/v1/workspaces/${authed.wsId}/tasks`, {
+      title: uniq(`Board width ${status}`), status, projectId: project.id, tags: ['shots'],
+    });
+  }
+  const columns = page.locator('section[aria-label$=" column"]');
+  const scrollRegion = page.getByRole('region', { name: 'Task board columns, scrollable' });
+  const columnWidths = () => columns.evaluateAll((els) => els.map((el) => el.getBoundingClientRect().width));
+  for (const width of [1024, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto('/tasks');
+    await expect(page.getByRole('heading', { name: 'Tasks', exact: true })).toBeVisible();
+    const boardButton = page.getByRole('button', { name: 'Board', exact: true });
+    if ((await boardButton.getAttribute('aria-pressed')) !== 'true') await boardButton.click();
+    await expect(columns).toHaveCount(5);
+    const taskWidths = await columnWidths();
+    expect(taskWidths, `Tasks board column widths at ${width}px: ${taskWidths.join(', ')}`).toHaveLength(5);
+    for (const w of taskWidths) expect(w, `Tasks board column width at ${width}px`).toBeGreaterThanOrEqual(220);
+    await expect(scrollRegion).toHaveAttribute('tabindex', '0');
+
+    await page.goto(`/projects?open=${project.id}`);
+    await expect(page.getByRole('heading', { name: projectTitle, exact: true }).first()).toBeVisible();
+    await expect(columns).toHaveCount(5);
+    const projectWidths = await columnWidths();
+    expect(projectWidths, `Project board column widths at ${width}px: ${projectWidths.join(', ')}`).toHaveLength(5);
+    for (const w of projectWidths) expect(w, `Project board column width at ${width}px`).toBeGreaterThanOrEqual(220);
+    await expect(scrollRegion).toHaveAttribute('tabindex', '0');
+  }
+});
+
 test('calendar month: busy day caps events and +N more opens the day panel', async ({ authed, page }) => {
   const today = todayInTz();
   const prefix = uniq('Busy day');

@@ -58,17 +58,27 @@ function CardMeta({ item, props, projectName }: { item: Item; props: TaskBoardPr
   return (
     <div className="mt-1 flex flex-wrap items-center gap-1.5 text-xs text-zinc-500 dark:text-zinc-400">
       {blocked ? <span className="font-semibold text-red-600 dark:text-red-400">Blocked</span> : null}
-      {pl ? <span className={badgeCls}>{pl} priority</span> : null}
+      {pl ? (
+        <span className={`${badgeCls} max-w-full`}>
+          <span className="min-w-0 truncate">{pl} priority</span>
+        </span>
+      ) : null}
       {item.dueDate ? (
         <span className={overdue ? 'font-semibold text-red-600 dark:text-red-400' : undefined}>
           Due {item.dueDate}
           {overdue ? ' (overdue)' : ''}
         </span>
       ) : null}
-      {projectName ? <span className={badgeCls}>{projectName}</span> : null}
+      {projectName ? (
+        <span className={`${badgeCls} max-w-full`} title={projectName}>
+          <span className="min-w-0 truncate">{projectName}</span>
+        </span>
+      ) : null}
       {subs.total > 0 ? <span>{subs.done}/{subs.total} subtasks done</span> : null}
       {item.tags.slice(0, 3).map((t) => (
-        <span key={t} className={badgeCls}>#{t}</span>
+        <span key={t} className={`${badgeCls} max-w-full`} title={`#${t}`}>
+          <span className="min-w-0 truncate">#{t}</span>
+        </span>
       ))}
     </div>
   );
@@ -189,7 +199,7 @@ function SortableCard({ item, props }: { item: Item; props: TaskBoardProps }) {
         <div className="min-w-0 flex-1">
           <button
             type="button"
-            className={`line-clamp-3 w-full text-left text-sm leading-snug font-medium ${done ? 'text-zinc-500 line-through dark:text-zinc-400' : 'text-zinc-900 dark:text-zinc-50'}`}
+            className={`line-clamp-3 w-full break-words text-left text-sm leading-snug font-medium ${done ? 'text-zinc-500 line-through dark:text-zinc-400' : 'text-zinc-900 dark:text-zinc-50'}`}
             aria-label={`${item.title || 'Untitled task'}. ${label}. Press Alt plus arrow keys to move.`}
             onClick={() => props.onOpen(item)}
             onKeyDown={onCardKey}
@@ -338,7 +348,7 @@ function Column({
     <section
       ref={setNodeRef}
       aria-label={`${COLUMN_LABEL[status]} column`}
-      className={`${mobileActive ? 'flex' : 'hidden'} min-w-[85vw] flex-col rounded-lg border border-zinc-200 p-2 sm:min-w-[300px] md:flex md:min-w-0 md:flex-1 dark:border-zinc-800 ${isOver ? 'bg-amber-50 dark:bg-amber-950/30' : ''}`}
+      className={`${mobileActive ? 'flex' : 'hidden'} min-w-[85vw] flex-col rounded-lg border border-zinc-200 p-2 sm:min-w-[300px] md:flex md:min-w-[240px] md:flex-[1_0_240px] dark:border-zinc-800 ${isOver ? 'bg-amber-50 dark:bg-amber-950/30' : ''}`}
     >
       <h2 className="mb-2 truncate text-[13px] font-semibold text-zinc-800 dark:text-zinc-100">
         {COLUMN_LABEL[status]} <span className="font-normal text-zinc-500 dark:text-zinc-400">({items.length})</span>
@@ -347,7 +357,7 @@ function Column({
         <label htmlFor={`add-${status}`} className="sr-only">New task in {COLUMN_LABEL[status]}</label>
         <input
           id={`add-${status}`}
-          className={`${inputCls} min-h-9 py-1 text-sm`}
+          className={`${inputCls} min-h-9 min-w-0 flex-1 py-1 text-sm`}
           value={title}
           onChange={(e) => setTitle(e.target.value)}
           placeholder="Add a task…"
@@ -412,7 +422,7 @@ export default function TaskBoard(props: TaskBoardProps) {
     <div>
       <div className="mb-2 flex flex-wrap items-center gap-2">
         <div className="flex items-center gap-2 md:hidden">
-          <label htmlFor="board-mobile-column" className="text-sm text-zinc-600 dark:text-zinc-300">Column</label>
+          <label htmlFor="board-mobile-column" className="shrink-0 whitespace-nowrap text-sm text-zinc-600 dark:text-zinc-300">Column</label>
           <select
             id="board-mobile-column"
             className={`${inputCls} w-auto`}
@@ -443,7 +453,8 @@ export default function TaskBoard(props: TaskBoardProps) {
         onDragCancel={() => setActiveId(null)}
         onDragEnd={onDragEnd}
       >
-        <div className="flex gap-3 overflow-x-auto pb-2 md:h-[calc(100dvh-320px)] md:min-h-[320px]">
+        {/* eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- scrollable region must be keyboard-focusable */}
+        <div role="region" aria-label="Task board columns, scrollable" tabIndex={0} className="flex gap-3 overflow-x-auto pb-2 md:h-[calc(100dvh-320px)] md:min-h-[320px]">
           {columns.map((status) => (
             <Column key={status} status={status} props={props} mobileActive={mobileStatus === status} />
           ))}

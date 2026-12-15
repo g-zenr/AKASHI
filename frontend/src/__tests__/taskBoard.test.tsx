@@ -118,6 +118,20 @@ describe('task board screen', () => {
     expect(screen.getByRole('heading', { name: /Done \(1\)/ })).toBeInTheDocument();
   });
 
+  it('board scroll region is keyboard-focusable and labelled, columns keep a minimum width, chips truncate', async () => {
+    renderWithProviders(<Tasks />, { route: '/tasks' });
+    await screen.findByRole('heading', { name: /Backlog \(0\)/ });
+    const region = screen.getByRole('region', { name: 'Task board columns, scrollable' });
+    expect(region).toHaveAttribute('tabindex', '0');
+    expect(region).toHaveClass('overflow-x-auto');
+    expect(screen.getByLabelText('Backlog column')).toHaveClass('md:min-w-[240px]');
+    const review = await screen.findByLabelText(/Write weekly review\. To do\./);
+    const reviewLi = review.closest('li') as HTMLElement;
+    const chip = within(reviewLi).getByText('Home studio');
+    expect(chip).toHaveClass('truncate');
+    expect(chip.parentElement).toHaveClass('max-w-full');
+  });
+
   it('shows card details: blocked, project, priority, overdue, subtask progress', async () => {
     const user = userEvent.setup();
     renderWithProviders(<Tasks />, { route: '/tasks' });

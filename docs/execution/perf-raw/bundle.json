@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-15T01:01:39.820Z",
+  "generatedAt": "2026-12-15T01:37:14.530Z",
   "hardware": {
     "os": "win32 (Windows 11 host, Git Bash)",
     "cpu": "13th Gen Intel(R) Core(TM) i5-13450HX",
@@ -16,17 +16,17 @@
   "indexHtmlRefs": [
     "icon.svg",
     "theme-init.js",
-    "assets/index-DJnsx6_3.js",
-    "assets/index-DaDL3Zmb.css",
+    "assets/index-8dMpLG3b.js",
+    "assets/index-C3qBi56v.css",
     "manifest.webmanifest"
   ],
   "initialJsFiles": [
     "theme-init.js",
-    "assets/index-DJnsx6_3.js",
-    "assets/Today-BN_1XsVo.js"
+    "assets/index-8dMpLG3b.js",
+    "assets/Today-B2mw0uqe.js"
   ],
   "cssFiles": [
-    "assets/index-DaDL3Zmb.css"
+    "assets/index-C3qBi56v.css"
   ],
   "files": {
     "theme-init.js": {
@@ -34,35 +34,35 @@
       "gzip9": 199,
       "brotli11": 155
     },
-    "assets/index-DJnsx6_3.js": {
+    "assets/index-8dMpLG3b.js": {
       "raw": 595461,
-      "gzip9": 174131,
-      "brotli11": 149567
+      "gzip9": 174145,
+      "brotli11": 149582
     },
-    "assets/Today-BN_1XsVo.js": {
+    "assets/Today-B2mw0uqe.js": {
       "raw": 4700,
-      "gzip9": 1828,
-      "brotli11": 1647
+      "gzip9": 1829,
+      "brotli11": 1635
     },
-    "assets/index-DaDL3Zmb.css": {
-      "raw": 39168,
-      "gzip9": 8140,
-      "brotli11": 7026
+    "assets/index-C3qBi56v.css": {
+      "raw": 39238,
+      "gzip9": 8164,
+      "brotli11": 7050
     }
   },
   "totals": {
     "initialJs": {
       "raw": 600459,
-      "gzip9": 176158,
-      "brotli11": 151369
+      "gzip9": 176173,
+      "brotli11": 151372
     },
     "css": {
-      "raw": 39168,
-      "gzip9": 8140,
-      "brotli11": 7026
+      "raw": 39238,
+      "gzip9": 8164,
+      "brotli11": 7050
     },
-    "criticalJsCssGzip9": 184298,
-    "criticalJsCssBrotli11": 158395
+    "criticalJsCssGzip9": 184337,
+    "criticalJsCssBrotli11": 158422
   },
   "budgets": {
     "PERF-09 initial JS gzip <= 250 KiB": {
@@ -76,14 +76,14 @@
     "PERF-09 editor/graph/calendar lazy": {
       "lazyChunks": {
         "editor": [
-          "NoteEditor-D7NpCriP.js"
+          "NoteEditor-D9ywWauc.js"
         ],
         "graph": [
           "cytoscape.esm-DARv3Vna.js",
-          "GraphCanvas-DRmcdu2w.js"
+          "GraphCanvas-CDEkPcTc.js"
         ],
         "calendar": [
-          "CalendarScreen-D66SlesG.js"
+          "CalendarScreen-o14RnebE.js"
         ]
       },
       "pass": true
