@@ -98,7 +98,7 @@ Both lanes build to these.
 - `GET …/habits/{id}/logs?from&to` -> `{logs:[{date,state}],streak,longestStreak}`; `PUT …/{date}` body `{state:"done"|"skip"}`; a skip neither breaks nor extends a streak.
 - `POST …/documents` multipart fields `file`, `title?`, `projectId?` -> document item with `data:{filename,contentType,size,sha256}`; errors 413 `file_too_large`, 422 `file_type_not_allowed`.
 - `GET …/analytics?from&to` -> `{range:{from,to},tasks:{created,completed,completionRate,byDay:[{date,created,completed}]},journalDays,habits:{done,skipped},learningMinutes,expenses:[{currency,incomeMinor,expenseMinor}]}`. `completionRate` is completed / created in range, null when none were created.
-- `GET …/activity?type&from&to&cursor` -> `{items:[{id,action,itemId,itemType,title,at,deleted}],nextCursor}` (title joined at read time).
-- `GET …/graph` -> `{nodes:[{id,type,title}],edges:[{id,source,target,relation}],truncated}`.
+- `GET …/activity?type&from&to&cursor` -> `{items:[{id,action,itemId,itemType,parentId?,title,at,deleted}],nextCursor}` (title and parentId joined at read time; parentId omitted when none).
+- `GET …/graph` -> `{nodes:[{id,type,title,status,parentId?}],edges:[{id,source,target,relation}],truncated}`.
 - `POST …/exports` -> `application/zip` (`manifest.json`, `items.json`, `links.json`, `notes/*.md`, `files/*`). `POST …/imports` multipart `file` -> `{imported,skipped,errors:[]}`; importing the same export twice changes nothing.
 - Minutes for learning sessions are `data.minutes` (integer >= 0); session `parentId` is the learning item. Goal progress is `data.progress` or, when milestones exist, done/total. Milestone `parentId` is the goal.

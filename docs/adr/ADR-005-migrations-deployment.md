@@ -30,5 +30,13 @@ read-only rootfs + tmpfs, `cap_drop: ALL`, `no-new-privileges`, and
 a behind-the-code schema: migrate either succeeds first or the api
 does not start. On non-Compose hosts the same split applies (run the
 image's `/migrate up` as a job with owner credentials, then start the
-api). Rollback is image-only (retag previous + `--no-build` up);
-migrations stay additive so old code tolerates the newer schema.
+api). Rollback is normally image-only (retag previous + `--no-build` up),
+and migrations stay additive so old code tolerates the newer schema
+except where a migration adds values old code rejects. Migration 00013
+adds task statuses `backlog` and `in_review` that an image predating it
+rejects on update, so before starting that older image: stop the api,
+run the reviewed conversion SQL in `docs/runbooks/release-rollback.md`
+as `akashi_owner`, verify none remain, then retag and start. That
+conversion is lossy (`backlog`/`in_review` become `todo`, not restored
+on re-upgrade), and plain goose `down` remains forbidden against real
+data.

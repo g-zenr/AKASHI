@@ -260,6 +260,7 @@ components:
         action: { type: string, example: create }
         itemId: { oneOf: [{ type: string, format: uuid }, { type: 'null' }] }
         itemType: { oneOf: [{ type: string }, { type: 'null' }] }
+        parentId: { type: string, format: uuid, description: Parent item joined at read time; omitted when none. }
         title: { type: string, description: Item title joined at read time; empty when the item was purged. }
         deleted: { type: boolean, description: True when the target item is currently in trash or purged. }
         at: { type: string, format: date-time }
@@ -838,6 +839,7 @@ paths:
                         type: { $ref: '#/components/schemas/ItemType' }
                         title: { type: string }
                         status: { type: string }
+                        parentId: { type: string, format: uuid, description: Parent item when any; omitted when none. }
                   edges:
                     type: array
                     items:

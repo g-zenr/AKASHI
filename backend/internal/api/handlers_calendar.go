@@ -198,21 +198,29 @@ func (s *Server) handleCalendar(w http.ResponseWriter, r *http.Request) {
 		SELECT id::text, type, title, COALESCE(project_id::text,'')
 		FROM items WHERE workspace_id=$1 AND deleted_at IS NULL
 		  AND type IN ('project','goal','learning')`, wsID)
-	if perr == nil {
-		for prows.Next() {
-			var pid, ptype, ptitle, pproj string
-			if err := prows.Scan(&pid, &ptype, &ptitle, &pproj); err != nil {
-				continue
-			}
-			if ptype == "project" {
-				projTitles[pid] = ptitle
-			} else if ptype == "goal" && pproj != "" {
-				goalProject[pid] = pproj
-			} else if ptype == "learning" && pproj != "" {
-				learningProject[pid] = pproj
-			}
+	if perr != nil {
+		s.log.Error("calendar project query failed", "error", logging.RedactAny(perr))
+		s.writeHandlerError(w, r, perr)
+		return
+	}
+	defer prows.Close()
+	for prows.Next() {
+		var pid, ptype, ptitle, pproj string
+		if err := prows.Scan(&pid, &ptype, &ptitle, &pproj); err != nil {
+			s.writeHandlerError(w, r, err)
+			return
 		}
-		prows.Close()
+		if ptype == "project" {
+			projTitles[pid] = ptitle
+		} else if ptype == "goal" && pproj != "" {
+			goalProject[pid] = pproj
+		} else if ptype == "learning" && pproj != "" {
+			learningProject[pid] = pproj
+		}
+	}
+	if err := prows.Err(); err != nil {
+		s.writeHandlerError(w, r, err)
+		return
 	}
 	resolveProject := func(it *store.Item) (string, string) {
 		if it.Type == "project" {
