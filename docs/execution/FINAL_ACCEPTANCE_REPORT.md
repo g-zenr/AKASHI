@@ -1,33 +1,33 @@
 # Final acceptance report — Akashi
 
-> **Owner summary first.** Verdict: **PARTIAL/BLOCKED overall — local functional PASS for the scopes run.** This session (2026-12-15, working tree on `57cea0d` + uncommitted patch, labelled **[S]** below): three layout fixes landed with tests — Calendar Month caps busy days (`dayMaxEvents`, “+N more” opens the day panel), phone calendar collapses type filters behind **Types**, and the project task board now sits above the collapsed **Edit details** form — plus regenerated screenshots. Verified [S]: `npm run lint`/`typecheck` exit 0, frontend **126 tests passed**, root + frontend builds exit 0, `test-bundle` PASS (172.0/180.0 KiB vs 250/350 budgets), `docker compose up -d --build api` exit 0 with `/readyz` ready, Playwright **Chromium 47 passed + 1 skipped** and **iPhone 47 passed + 1 skipped** (exit 0 each). **Not re-run this session:** Go unit/integration, restore drill, smoke, full performance, failure injection, security scans/SBOMs, OpenAPI lint, Firefox/WebKit, fresh-clone setup — those remain at their earlier commits ([OV] at `443fec4`, [CI] at `ac4b703`+patch, §6).
+> **Owner summary first.** Verdict: **PARTIAL/BLOCKED overall — local functional PASS for the scopes run.** The layout-fix patch was committed as `a141ca5`, and a follow-up board fix as `81caf01`, now pushed to `main`. Verified on the code committed as `81caf01` **[OC]** (§6.6): `npm run lint`/`typecheck`/`test-unit`/`test-integration` exit 0, frontend **127 tests passed**, `build`/`test-bundle`/`docs-check` exit 0, Playwright **Chromium 48 passed + 1 skipped** and **iPhone 47 passed + 2 skipped** (exit 0 each). The earlier [S] session at `57cea0d`+patch (126 frontend tests; Chromium/iPhone 47 passed + 1 skipped each; §6.5) is retained as the historical record that produced the patch. One agent-run frontend unit failure in `login.test.tsx` did not recur in three reruns — recorded as a possible flake (§6.6). Still **not re-verified on `81caf01`**: restore drill, smoke, full performance, failure injection, security scans/SBOMs, OpenAPI lint, Firefox/WebKit, fresh-clone setup — those remain at their earlier commits ([OV] at `443fec4`, [CI] at `ac4b703`+patch, §6).
 >
-> GitHub CI: runs **49416966411 succeeded on `225260e`** and **49397489128 on `0654fec`** (orchestrator-supplied fact [GH], not fetched this session). GitHub CI for `57cea0d` + this patch is **NOT VERIFIED** until the orchestrator commits/pushes it. There is still no live deployment, no hosted Supabase, and no physical-iPhone test. Nothing below claims those passed.
+> GitHub CI: run **49442289906 concluded success on `81caf01`** (pushed to `main`) and run **49435752741 succeeded on `a141ca5`**; earlier runs **49416966411 on `225260e`** and **49397489128 on `0654fec`** also succeeded (orchestrator-supplied facts [GH]/[OC], not fetched by this docs lane). There is still no live deployment, no hosted Supabase, and no physical-iPhone test. Nothing below claims those passed.
 >
 > What works today (evidence in §6): run `npm run setup`, then open <http://127.0.0.1:8080> and sign in with the owner account it creates in `.env` (never printed here). All 20 feature modules are implemented locally, including the task board, project workflow/board, calendar with Philippine holidays, theme switch and account locale. This session the main stack was rebuilt and healthy (`docker compose up -d --build api` exit 0; the DB port uses the `AKASHI_DB_PORT` override on this host, B-16).
 >
-> What prevents a COMPLETE verdict: §11 blockers, in order — commit/push of the current patch + GitHub CI run for it (B-05, narrowed); no authorised hosting target/TLS/DNS/credentials or cost approval (B-02); MFA, off-host backups and alert wiring are owner/provider actions (B-08/B-09/B-10); real-iPhone test (B-03); enabling GitHub private vulnerability reporting (B-17). Resolved earlier: E2E-01 flake (B-01), fresh clone (B-04), Firefox/WebKit evidence (B-06), scan/SBOM freshness (B-11), OpenAPI lint (B-14), ENT-05 injection (B-15).
+> What prevents a COMPLETE verdict: §11 blockers, in order — no authorised hosting target/TLS/DNS/credentials or cost approval (B-02); MFA, off-host backups and alert wiring are owner/provider actions (B-08/B-09/B-10); real-iPhone test (B-03); enabling GitHub private vulnerability reporting (B-17). Resolved: commit/push + GitHub CI for the current code (B-05, run 49442289906 success on `81caf01`); E2E-01 flake (B-01), fresh clone (B-04), Firefox/WebKit evidence (B-06), scan/SBOM freshness (B-11), OpenAPI lint (B-14), ENT-05 injection (B-15).
 
 | Field | Value |
 |---|---|
 | Date of this report | 2026-12-15 (this session’s update; earlier passes same date) |
 | Branch | `main` |
-| Tested commit | **[S]** Base `57cea0dd9133a67e8e8888def55c1b5d831fdbb2` (“Clean up board cards, theme the calendar and fix weak controls”) **plus this session’s uncommitted patch** (frontend layout fixes + tests/e2e + docs/screenshots; backend unchanged by the patch and unchanged since `225260e`). Earlier: [CI] at `ac4b703…`+patch in a fresh clone; [OV] at `443fec4…`. |
-| This report's own changes | Uncommitted working-tree changes on top of `57cea0d`; the orchestrator commits. No commit/push was made by this session. |
-| Remote / GitHub CI | [GH] Orchestrator-supplied: GitHub Actions run **49416966411 succeeded on `225260e`** and run **49397489128 on `0654fec`**. Not fetched this session. GitHub CI for `57cea0d`+patch: **NOT VERIFIED** (needs the orchestrator’s push). |
+| Tested commit | **[OC]** Current code committed as `81caf012444844bc84975241dcb85bc81a8fadf2` (“Keep board columns readable in narrow panes”), pushed to `main`. Its parent `a141ca5` carried the [S] layout patch (`57cea0dd9133a67e8e8888def55c1b5d831fdbb2` + patch: Calendar `dayMaxEvents`/phone **Types**, project board above collapsed **Edit details**, tests/screenshots/docs; backend unchanged by that patch) and contained the project board squeeze bug fixed in `81caf01`. Earlier: [CI] at `ac4b703…`+patch in a fresh clone; [OV] at `443fec4…`. |
+| This report's own changes | Docs-only working-tree update on top of `81caf01` recording the [OC]/[GH] facts; no code change. No commit/push was made by this docs lane. |
+| Remote / GitHub CI | [GH]/[OC] Orchestrator-supplied: GitHub Actions run **49442289906 concluded success on `81caf01`** (pushed to `main`), run **49435752741 succeeded on `a141ca5`**, run **49416966411 succeeded on `225260e`**, run **49397489128 on `0654fec`**. Not fetched by this docs lane. |
 | Environment ([S] runs) | This Windows host + Docker Compose stack (api healthy after `docker compose up -d --build api`); Playwright via system Chrome channel on win32 per `tests/e2e/playwright.config.ts`. Earlier [OV]/[CI] environments are as recorded in §6 / [ci-evidence/README.md](ci-evidence/README.md). |
 
-Provenance labels used everywhere below — **[S]** run this session at `57cea0d`+patch (exact commands/exits/counts in §6.5 and [EVIDENCE.md](EVIDENCE.md)); **[GH]** orchestrator-supplied GitHub-CI/holiday facts (not run/fetched this session); **[OV]** orchestrator-verified 2026-12-15 at `443fec4`; **[AR]** agent-reported in a retained file; **[MR]** run by an earlier closing-docs lane; **[CI]** run 2026-12-15 in the CI-fix pass at `ac4b703`+patch in a fresh clone with Linux containers. A PASS always cites one of these plus a file, command, or commit. Anything else is FAIL, BLOCKED, NOT VERIFIED, or NOT_APPLICABLE with a reason. Earlier-labelled results below were **not** re-run this session unless marked [S].
+Provenance labels used everywhere below — **[OC]** orchestrator-verified on the code committed as `81caf01` (2026-12-15; exact commands/exits/counts in §6.6 and [EVIDENCE.md](EVIDENCE.md)); **[S]** run by an earlier layout-fix session at `57cea0d`+patch (exact commands/exits/counts in §6.5; that patch is now commit `a141ca5`, with the board squeeze fix in `81caf01`); **[GH]** orchestrator-supplied GitHub-CI/holiday facts (not run/fetched by this docs lane); **[OV]** orchestrator-verified 2026-12-15 at `443fec4`; **[AR]** agent-reported in a retained file; **[MR]** run by an earlier closing-docs lane; **[CI]** run 2026-12-15 in the CI-fix pass at `ac4b703`+patch in a fresh clone with Linux containers. A PASS always cites one of these plus a file, command, or commit. Anything else is FAIL, BLOCKED, NOT VERIFIED, or NOT_APPLICABLE with a reason. Earlier-labelled results below were **not** re-run on `81caf01` unless marked [OC].
 
 ## 1. Verdicts (§15.1.1, §23)
 
 | Scope | Verdict | Why (one line; evidence in §12 matrix) |
 |---|---|---|
-| Local functional | **PASS** (local scope only) | [S] This session at `57cea0d`+patch: lint/typecheck, frontend 126, root+frontend builds, test-bundle PASS, screenshots, Playwright Chromium+iPhone 47 passed (+1 skipped each), docs-check — all exit 0 (§6.5). [CI] at `ac4b703`+patch additionally: Go race, integration, smoke, restore drill, Firefox/WebKit 40/40, ENT-05 (earlier, not re-run [S]). Go unit/integration/restore/smoke for the current tree: backend unchanged since `225260e`, whose GitHub CI succeeded [GH]; direct re-run this session **NOT VERIFIED**. Live/hosted/device scopes below excluded. |
-| Enterprise-readiness | **PARTIAL/BLOCKED — provisional only** | §23 requires every mandatory gate to PASS. Scans/SBOM/OpenAPI/fresh-clone/ENT-05 PASS [CI] at `ac4b703`+patch (not re-run [S]); GitHub CI succeeded at `225260e`/`0654fec` [GH] but NOT VERIFIED for the current patch; MFA, alert wiring, off-host backup, hosted deployment and GitHub PVR remain owner/orchestrator actions. No unconditional enterprise-ready claim. |
+| Local functional | **PASS** (local scope only) | [OC] On committed `81caf01`: lint/typecheck/Go unit/Go integration exit 0, frontend 127, build/test-bundle/docs-check exit 0, Playwright Chromium 48 passed + 1 skipped and iPhone 47 passed + 2 skipped (§6.6). [S] at `57cea0d`+patch (now `a141ca5` + squeeze fix in `81caf01`) and [CI] at `ac4b703`+patch remain the earlier records; [CI] additionally covers Go race, smoke, restore drill, Firefox/WebKit 40/40, ENT-05 at that earlier tree. Restore/smoke for `81caf01` specifically were not in the [OC] run list. Live/hosted/device scopes below excluded. |
+| Enterprise-readiness | **PARTIAL/BLOCKED — provisional only** | §23 requires every mandatory gate to PASS. Scans/SBOM/OpenAPI/fresh-clone/ENT-05 PASS [CI] at `ac4b703`+patch (not re-run on `81caf01`); GitHub CI **succeeded on `81caf01`** (run 49442289906) and on `a141ca5`/`225260e`/`0654fec` [GH]/[OC]; MFA, alert wiring, off-host backup, hosted deployment and GitHub PVR remain owner/orchestrator actions. No unconditional enterprise-ready claim. |
 | Integration (optional Memora profile) | **BLOCKED / DEFERRED** | No connector was built and no authorised Memora contract/instance was available (BND-05/06). This does not block standalone scope per §5.1. |
 | Deployment / production live-verified | **BLOCKED** | No authorised target, TLS/DNS, hosted Supabase, or live smoke. Local production-like rehearsal is documented [AR, 2026-12-14] in [deployment.md](../deployment.md) (not re-run [S]). |
-| Real-device (physical iPhone) | **BLOCKED / NOT VERIFIED** | Only iPhone-sized emulation ran ([OV] earlier, [S] this session). Emulation is not a device (§17.2). |
+| Real-device (physical iPhone) | **BLOCKED / NOT VERIFIED** | Only iPhone-sized emulation ran ([OV] earlier, [S], and [OC] on `81caf01`). Emulation is not a device (§17.2). |
 | **Overall standalone** | **PARTIAL/BLOCKED** | Per §23, a failed or unverified mandatory gate prohibits COMPLETE for the affected scope; gates are not averaged. |
 
 ## 2. What was built; screenshots (§15.1.2)
@@ -48,7 +48,7 @@ More: [tasks-mobile.png](../screenshots/tasks-mobile.png), [graph-desktop.png](.
 
 ## 3. Module matrix F01–F20 (§15.1.3)
 
-Verdict basis for every row: [S] Playwright Chromium + iPhone suites this session (both include F01–F20 journeys; 47 passed + 1 skipped each) and frontend 126, plus [OV] `test-integration` PASS at `443fec4` for backend scopes (backend unchanged since `225260e` [GH] CI success). Per-module named tests are listed in [TRACEABILITY.md](TRACEABILITY.md). Limitations that survive a PASS are stated in the last column.
+Verdict basis for every row: [OC] on committed `81caf01` — Playwright Chromium (48 passed + 1 skipped) and iPhone (47 passed + 2 skipped) suites include the F01–F20 journeys, frontend 127 passed, Go integration PASS — re-passed for the current code (§6.6); [S] suites at `57cea0d`+patch are the earlier journey record. Per-module named tests are listed in [TRACEABILITY.md](TRACEABILITY.md). Limitations that survive a PASS are stated in the last column.
 
 | ID | Module / route | Verdict | Limitations / notes |
 |---|---|---|---|
@@ -133,7 +133,7 @@ Full commands/exits: [ci-evidence/README.md](ci-evidence/README.md).
 | OpenAPI lint (Spectral pinned) | 0 errors, 146 style warnings ([ci-evidence/openapi-spectral.json](ci-evidence/openapi-spectral.json)) |
 | `npm run docs-check` | exit 0 |
 
-GitHub Actions run 49334367194's three failures are fixed at root cause (unit mock Blob; gitleaks exact fingerprints — no broad ignores, no `.gitleaks.toml`; E2E test defects + Playwright report artifact upload). GitHub CI has since succeeded at `225260e` (49416966411) and `0654fec` (49397489128) [GH]; a run for the current `57cea0d`+patch tree awaits the orchestrator's push (B-05).
+GitHub Actions run 49334367194's three failures are fixed at root cause (unit mock Blob; gitleaks exact fingerprints — no broad ignores, no `.gitleaks.toml`; E2E test defects + Playwright report artifact upload). GitHub CI has since succeeded at `225260e` (49416966411), `0654fec` (49397489128), `a141ca5` (49435752741) and `81caf01` (49442289906) [GH]/[OC] (B-05 resolved).
 
 ### 6.5 This session at `57cea0d` + patch, 2026-12-15 [S]
 
@@ -153,7 +153,26 @@ Full ledger: [EVIDENCE.md](EVIDENCE.md) §[S]. One initial `lint` failure (exit 
 | Playwright iPhone (`test:iphone`) | **47 passed, 1 skipped, exit 0** (48 incl. setup; skipped = desktop-only drag test) |
 | `npm run docs-check` | **exit 0** [S] (final gate; see [EVIDENCE.md](EVIDENCE.md)) |
 
-**Not run this session** (earlier labels stand): Go unit/integration, restore-test, smoke, full performance/soak, failure injection, security scans/SBOM/OpenAPI lint, Firefox/WebKit Playwright, fresh-clone setup, GitHub CI for this tree.
+**Not run that session** (earlier labels stand): Go unit/integration, restore-test, smoke, full performance/soak, failure injection, security scans/SBOM/OpenAPI lint, Firefox/WebKit Playwright, fresh-clone setup, GitHub CI for that tree. The patch was then committed as `a141ca5`; §6.6 supersedes the verification status for the current code.
+
+### 6.6 Orchestrator-verified on committed `81caf01`, 2026-12-15 [OC]
+
+Full ledger: [EVIDENCE.md](EVIDENCE.md) §[OC]. Commit `81caf01` (“Keep board columns readable in narrow panes”) is pushed to `main`; GitHub CI run **49442289906 concluded success** on it, and run **49435752741 succeeded** on its parent `a141ca5` [GH]. The project board squeeze bug was present in `a141ca5` and is fixed in `81caf01`.
+
+| Suite / command (on `81caf01`) | Result |
+|---|---|
+| `npm run lint` | **exit 0** |
+| `npm run typecheck` | **exit 0** |
+| `npm run test-unit` (Go unit) | **exit 0** |
+| `npm run test-integration` (real PostgreSQL) | **exit 0** |
+| Frontend tests | **127 passed, exit 0** |
+| `npm run build` | **exit 0** |
+| `npm run test-bundle` | **exit 0** |
+| `npm run docs-check` | **exit 0** |
+| Playwright Chromium | **48 passed, 1 skipped, exit 0** |
+| Playwright iPhone suite | **47 passed, 2 skipped, exit 0** |
+
+One frontend unit run by an agent had a single failure in `login.test.tsx` that did not recur in three reruns (and the [OC] frontend run above passed 127/127): recorded as a **possible flake**, not a reproduced defect. **Not in the [OC] run list** (earlier labels stand): restore-test, smoke, full performance/soak, failure injection, security scans/SBOM/OpenAPI lint, Firefox/WebKit Playwright, fresh-clone setup — see §§6.1/6.4.
 
 ### 6.2 Agent-reported, not re-run by orchestrator or this lane [AR]
 
@@ -199,6 +218,8 @@ Full measurements, hardware, fixtures and EXPLAIN evidence: [performance.md](../
 `git log --oneline` (run [MR] in this pass; newest first):
 
 ```text
+81caf01 Keep board columns readable in narrow panes
+a141ca5 Show the project board first and fit the calendar; refresh reports
 57cea0d Clean up board cards, theme the calendar and fix weak controls
 225260e Add task board, project workflow, dated calendar and theme switch
 0654fec Apply the design standard to every screen
@@ -221,19 +242,19 @@ f95ffc8 Record the first security review of the backend
 533eb19 Add Akashi architecture contract, ADRs and execution ledger
 ```
 
-Branch `main`; remote `origin` = Akashi only ([MR] `git remote -v`, earlier pass); `.gitmodules` absent ([MR] `ls` — no Memora submodule). This session [S]: HEAD `57cea0d…`, worktree holds only this session’s uncommitted frontend/test/docs/screenshot changes at handover (no commit/push by this lane). GitHub CI [GH, orchestrator-supplied]: run 49416966411 **succeeded on `225260e`**, run 49397489128 **succeeded on `0654fec`**; for `57cea0d`+patch it is **NOT VERIFIED** (needs the orchestrator’s push, B-05). Production resources changed: **none** (no deployment exists; no account/host was created by this lane).
+Branch `main`; remote `origin` = Akashi only ([MR] `git remote -v`, earlier pass); `.gitmodules` absent ([MR] `ls` — no Memora submodule). Current code: `81caf01` pushed to `main` (this docs lane made no commit/push; its docs-only update sits uncommitted on `81caf01`). GitHub CI [GH]/[OC, orchestrator-supplied]: run **49442289906 concluded success on `81caf01`**, run **49435752741 succeeded on `a141ca5`**, run 49416966411 **succeeded on `225260e`**, run 49397489128 **succeeded on `0654fec`** (B-05 resolved). Production resources changed: **none** (no deployment exists; no account/host was created by this lane).
 
 ## 11. Blockers, deferred scope, costs, owner actions (§15.1.11)
 
 Full ledger with remediation attempts and impact: [BLOCKERS.md](BLOCKERS.md). Ordered by impact; exact owner actions (no action below requires reconstructing state — commands are in [RESUME.md](RESUME.md)):
 
-1. **Commit, push, and link the GitHub CI run for the current patch** (orchestrator): GitHub CI succeeded at `225260e` (49416966411) and `0654fec` (49397489128) [GH], and §§6.4/6.5 local proof is green [CI]/[S]; the `57cea0d`+patch tree itself remains *local* proof until pushed and passing GitHub Actions. On failure the workflow uploads the Playwright HTML/JSON report + traces.
+1. **RESOLVED — commit, push, and GitHub CI run for the current code** (B-05): `a141ca5` (the [S] patch) and follow-up `81caf01` are pushed to `main`; GitHub CI run **49442289906 concluded success on `81caf01`** and run **49435752741 succeeded on `a141ca5`** [GH]/[OC], with the [OC] local suites green (§6.6). The project board squeeze bug in `a141ca5` is fixed in `81caf01`. On failure the workflow uploads the Playwright HTML/JSON report + traces.
 2. **Authorise and provision hosting** (owner): choose provider/region, approve any cost, domain + TLS, database/auth/private-storage (hosted Supabase or the documented Compose production shape in [deployment.md](../deployment.md)); provide credentials through the provider’s secret store — never commit them. Then run the preflight/migration/smoke/rollback sequence in [deployment.md](../deployment.md).
 3. **Enable owner MFA + recovery** on the hosted auth project (owner) before any internet exposure ([enterprise-readiness.md](../enterprise-readiness.md) gap 1).
 4. **Off-host backups + key custody** (owner): copy encrypted backups to separate authorised storage, store `BACKUP_PASSPHRASE`/`BACKUP_KEY_HEX` outside the repo, schedule daily backup + prune, restore once from the off-host copy ([backup-restore.md](../backup-restore.md)).
 5. **Wire metrics/alerts** (owner/dev): collector for `/metrics` plus the thresholds in [operations.md](../operations.md), backup-age alert first.
 6. **Physical iPhone test** (owner, §[mobile-pwa.md](../mobile-pwa.md) checklist): install via Safari Add-to-Home-Screen on the deployed HTTPS origin (or LAN rehearsal), exercise offline capture/replay, conflict, logout cleanup; record device/iOS/browser versions.
-7. **GitHub CI evidence + private vulnerability reporting** (orchestrator/owner): fresh-clone part DONE [CI] (§6.4); GitHub runs succeeded at `225260e`/`0654fec` [GH] — push/PR so `.github/workflows/ci.yml` runs on the current tree and link that run; separately **enable GitHub private vulnerability reporting** (B-17, see [../../SECURITY.md](../../SECURITY.md)) and confirm the Security-tab flow works. On this host the stack now runs via the `AKASHI_DB_PORT` override (B-16 worked around [S]); freeing the default 55432 is only needed if you use the default port.
+7. **Private vulnerability reporting** (owner): fresh-clone part DONE [CI] (§6.4) and the GitHub CI part DONE — run 49442289906 succeeded on the current code `81caf01` [GH]/[OC] (B-05 resolved); separately **enable GitHub private vulnerability reporting** (B-17, see [../../SECURITY.md](../../SECURITY.md)) and confirm the Security-tab flow works. On this host the stack now runs via the `AKASHI_DB_PORT` override (B-16 worked around [S]); freeing the default 55432 is only needed if you use the default port.
 8. **Re-run scans/SBOMs at each release commit** (dev): procedure refreshed [CI] (§6.4/§7) — keep doing it per release using [ci-evidence/README.md](ci-evidence/README.md) commands.
 9. **Memora (optional, deferred)** (owner): only if wanted — provide a real authorised instance + published versioned contract; then qualify BND-05/06 separately. Absent that, leave the connector absent.
 10. **Measure availability** over a real interval before any 99.5% claim; re-measure restore RTO after data growth.
@@ -244,17 +265,17 @@ Deferred scope (explicit, not silent): Memora connector (BND-05/06); hosted depl
 
 ## 12. Signed-off gate matrix (§15.1.12, §23) — scoreless, no averaging
 
-Verdict vocabulary: PASS / FAIL / BLOCKED / NOT VERIFIED / NOT_APPLICABLE (reason). “Commit” is `443fec4…` for [OV] rows, `ac4b703…`+patch for [CI] rows, and `57cea0d…`+patch for [S] rows (each row states its label). Evidence paths are relative to repo root. Impact states what the verdict prevents.
+Verdict vocabulary: PASS / FAIL / BLOCKED / NOT VERIFIED / NOT_APPLICABLE (reason). “Commit” is `443fec4…` for [OV] rows, `ac4b703…`+patch for [CI] rows, `57cea0d…`+patch → `a141ca5` for [S] rows, and `81caf01` for [OC] rows (each row states its label). Evidence paths are relative to repo root. Impact states what the verdict prevents.
 
 ### 12.1 Features F01–F20
 
-All PASS on [S] journeys this session (Chromium + iPhone suites include F01–F20; §6.5) plus [OV] integration PASS at `443fec4` for backend scopes, per-module limits in §3. Row-level code/test mapping: [TRACEABILITY.md](TRACEABILITY.md).
+All PASS on [OC] journeys on committed `81caf01` (Chromium + iPhone suites include F01–F20; §6.6), with the [S] suites at `57cea0d`+patch (`a141ca5`) as the earlier record, per-module limits in §3. Row-level code/test mapping: [TRACEABILITY.md](TRACEABILITY.md).
 
 ### 12.2 E2E-01…E2E-14 (§17.2)
 
 | ID | Verdict | Evidence (command / file) | Impact |
 |---|---|---|---|
-| E2E-01 | **PASS** (all browsers) | [CI] Chromium/Firefox/WebKit 40/40, 0 flaky ([ci-evidence/e2e-summary.json](ci-evidence/e2e-summary.json)). ac4b703 fixed the reload race (wait for the complete response + two offline bugs); this pass fixed the stale `test.fail()` BD-01 test and E2E-01b's WebKit-incompatible route capture. Tests: `tests/e2e/e2e.spec.ts` E2E-01/E2E-01b/BD-01; also passed [S] this session in Chromium+iPhone suites. | — (GitHub CI succeeded at `225260e`/`0654fec` [GH]; current-tree run pending push, B-05) |
+| E2E-01 | **PASS** (all browsers) | [CI] Chromium/Firefox/WebKit 40/40, 0 flaky ([ci-evidence/e2e-summary.json](ci-evidence/e2e-summary.json)). ac4b703 fixed the reload race (wait for the complete response + two offline bugs); this pass fixed the stale `test.fail()` BD-01 test and E2E-01b's WebKit-incompatible route capture. Tests: `tests/e2e/e2e.spec.ts` E2E-01/E2E-01b/BD-01; also passed [S] in Chromium+iPhone suites and [OC] on `81caf01`. | — (GitHub CI run 49442289906 succeeded on current code `81caf01` [GH]; B-05 resolved) |
 | E2E-02 | PASS | [OV] iPhone profile includes it; `tests/e2e/e2e.spec.ts` | — |
 | E2E-03 | PASS (emulation) | [OV] iPhone profile; `tests/e2e/gaps.spec.ts` 320px test | Real device remains BLOCKED (§1). |
 | E2E-04 | PASS | [OV] iPhone profile; `tests/e2e/e2e.spec.ts` | — |
@@ -264,12 +285,12 @@ All PASS on [S] journeys this session (Chromium + iPhone suites include F01–F2
 | E2E-08 | PASS | [OV] iPhone profile; `tests/e2e/e2e.spec.ts` | — |
 | E2E-09 | PASS | [OV] iPhone profile (export/import part) + [OV] `restore-test` PASS; `tests/e2e/e2e.spec.ts` | Hosted/off-host restore remains §11.4. |
 | E2E-10 | PASS | [OV] iPhone profile; `tests/e2e/e2e.spec.ts` | — |
-| E2E-11 | PASS | [CI] `tests/e2e/gaps.spec.ts` E2E-11 in all three 40/40 runs at `ac4b703`+patch; re-passed [S] this session in both suites; full outage injection is ENT-05 PASS below (not conflated; injection not re-run [S]). | — |
-| E2E-12 | **PASS (fresh-clone + in-profile) / NOT VERIFIED (GitHub run for current patch, hosted rollback)** | [CI] fresh-clone setup + production-build serving pass at `ac4b703`+patch (§6.4); GitHub CI succeeded at `225260e`/`0654fec` [GH] but NOT VERIFIED for `57cea0d`+patch (B-05); hosted rollback NOT VERIFIED (B-13). Local rollback rehearsal [AR] in [deployment.md](../deployment.md). | Hosted parts block enterprise COMPLETE. |
+| E2E-11 | PASS | [CI] `tests/e2e/gaps.spec.ts` E2E-11 in all three 40/40 runs at `ac4b703`+patch; re-passed [S] in both suites and [OC] on `81caf01`; full outage injection is ENT-05 PASS below (not conflated; injection not re-run on `81caf01`). | — |
+| E2E-12 | **PASS (fresh-clone + in-profile + GitHub run) / NOT VERIFIED (hosted rollback)** | [CI] fresh-clone setup + production-build serving pass at `ac4b703`+patch (§6.4); GitHub CI run **49442289906 succeeded on `81caf01`** [GH]/[OC] (B-05 resolved); hosted rollback NOT VERIFIED (B-13). Local rollback rehearsal [AR] in [deployment.md](../deployment.md). | Hosted parts block enterprise COMPLETE. |
 | E2E-13 | PASS | [OV] iPhone profile; `tests/e2e/e2e.spec.ts` zero-non-local-requests test = BND-01 browser evidence | — |
 | E2E-14 | NOT_APPLICABLE | No connector exists ([memora-integration.md](../memora-integration.md)) | Optional profile only. |
 
-Browser matrix: Chromium **47 passed + 1 skipped** [S this session]; iPhone-emulation **47 passed + 1 skipped** [S]; Firefox **PASS 40/40** [CI at `ac4b703`+patch, not re-run this session]; WebKit **PASS 40/40** [CI at `ac4b703`+patch, not re-run this session] (retained logs/summaries in [ci-evidence/](ci-evidence/README.md)); GitHub CI **succeeded at `225260e`/`0654fec`** [GH], NOT VERIFIED for `57cea0d`+patch; real iPhone **BLOCKED** (B-03).
+Browser matrix: Chromium **48 passed + 1 skipped** [OC on `81caf01`; earlier 47+1 skipped at [S]]; iPhone-emulation **47 passed + 2 skipped** [OC on `81caf01`; earlier 47+1 skipped at [S]]; Firefox **PASS 40/40** [CI at `ac4b703`+patch, not re-run on `81caf01`]; WebKit **PASS 40/40** [CI at `ac4b703`+patch, not re-run on `81caf01`] (retained logs/summaries in [ci-evidence/](ci-evidence/README.md)); GitHub CI **run 49442289906 succeeded on `81caf01`** [GH]; real iPhone **BLOCKED** (B-03).
 
 ### 12.3 PERF-01…PERF-12 (§20.2) — all [AR]
 
@@ -287,12 +308,12 @@ Impact: mandatory PERF budgets pass on the daily reference fixture [AR]; growth 
 |---|---|---|
 | ENT-01 | **BLOCKED** | Token/iss/aud/exp/sig/JWKS-rotation + owner-only onboarding pass [OV] via integration suites ([testing.md](../testing.md)); MFA/recovery enablement is an un-done owner/provider action ([enterprise-readiness.md](../enterprise-readiness.md)). |
 | ENT-02 | PASS | [OV] `test-integration` PASS (two-user/RLS denial suites named in [testing.md](../testing.md)). |
-| ENT-03 | **PASS** (at stated trees) | [CI] integration + axe-in-E2E in fresh clone at `ac4b703`+patch; scanners re-run 2026-12-15 at that tree all 0 findings (§7) — **not re-run this session**; [S] axe re-passed in Chromium/iPhone suites at `57cea0d`+patch. |
+| ENT-03 | **PASS** (at stated trees) | [CI] integration + axe-in-E2E in fresh clone at `ac4b703`+patch; scanners re-run 2026-12-15 at that tree all 0 findings (§7) — **scans not re-run on `81caf01`**; [OC] Go integration + axe-bearing Chromium/iPhone suites passed on `81caf01` (§6.6). |
 | ENT-04 | PASS | [OV] `test-integration` PASS (concurrency/idempotency/outbox suites named in [testing.md](../testing.md)). |
 | ENT-05 | **PASS** | [CI] `scripts/failure-injection.mjs` 21/21 ([ci-evidence/failure-injection.json](ci-evidence/failure-injection.json)): DB stop → readyz 503 + safe 500, storage stop → 502 `storage_unavailable`, recovery with no data loss. |
 | ENT-06 | **PASS (fresh-clone/restore) / NOT VERIFIED (hosted)** | [CI] fresh-clone setup + restore drill PASS; rollback rehearsal [AR] local ([deployment.md](../deployment.md)); hosted upgrade/rollback NOT VERIFIED (B-13). |
 | ENT-07 | PASS (daily PERF + no-AI) with §12.3 characterisation FAILs | [AR] [PERFORMANCE_RESULTS.md](PERFORMANCE_RESULTS.md); no-AI inventory in [technology-stack.md](../technology-stack.md) + §4 [MR] grep. |
-| ENT-08 | **PASS (emulated browsers) / BLOCKED (real device)** | [S] Chromium + iPhone-emulation passes this session incl. axe; [CI] Firefox/WebKit 40/40 at `ac4b703`+patch (not re-run [S]); real iPhone BLOCKED (B-03). Screenshots regenerated [S] (§2); axe is automated checks, not WCAG certification. |
+| ENT-08 | **PASS (emulated browsers) / BLOCKED (real device)** | [OC] Chromium + iPhone-emulation passes on `81caf01` incl. axe (earlier [S] passes at `57cea0d`+patch); [CI] Firefox/WebKit 40/40 at `ac4b703`+patch (not re-run on `81caf01`); real iPhone BLOCKED (B-03). Screenshots regenerated [S] (§2); axe is automated checks, not WCAG certification. |
 | ENT-09 | **BLOCKED** (alert + attestation parts) | SBOMs/scans fresh [CI] 0 findings in [docs/sbom/](../sbom/); alert delivery defined-not-wired (B-09, [enterprise-readiness.md](../enterprise-readiness.md)); provenance = SBOMs/digests, no signed attestation. |
 | ENT-10 | **BLOCKED** | No authorised staging/production target (§11.2); local production-like rehearsal [AR] in [deployment.md](../deployment.md) is the substitute, explicitly not a live verdict. |
 
@@ -301,7 +322,7 @@ Impact: mandatory PERF budgets pass on the daily reference fixture [AR]; growth 
 | ID | Verdict | Evidence |
 |---|---|---|
 | BND-01 | PASS | [OV]/[CI] E2E-13 in the 40/40 runs; [MR] grep → no Memora matches; native graph/search/export in §3; fresh-checkout part PASS [CI] (E2E-12). |
-| BND-02 | PASS (inspection) / GitHub CI succeeded at `225260e`+`0654fec` [GH], NOT VERIFIED for current patch | Akashi-only remote/compose/Dockerfiles/migrations; every CI job run locally [CI at `ac4b703`+patch] and the [S] subset at `57cea0d`+patch; current-tree GitHub run awaits the orchestrator's push (B-05). |
+| BND-02 | PASS (inspection) / GitHub CI run 49442289906 succeeded on current code `81caf01` [GH] | Akashi-only remote/compose/Dockerfiles/migrations; every CI job run locally [CI at `ac4b703`+patch], the [S]/[OC] subsets at `57cea0d`+patch/`81caf01`, and the current-tree GitHub run succeeded (B-05 resolved). |
 | BND-03 | NOT_APPLICABLE | No connector to fail (plan: document N/A for no-connector builds). |
 | BND-04 | NOT_APPLICABLE | No connector; no external traffic in disabled (only) mode — E2E-13 [OV]. |
 | BND-05 | BLOCKED (optional profile) | No authorised Memora instance/contract available; connector absent by design. |
@@ -311,9 +332,9 @@ No upstream changes: Memora repository untouched ([memora-integration.md](../mem
 
 ### 12.6 Work packages WP00–WP14 and documentation (§10, §15)
 
-WP00 PASS; WP01 PASS (fresh-clone setup exit 0 [CI] at `ac4b703`+patch; not re-run [S]); WP02–WP06 PASS (journeys [S], integration [OV] earlier); WP07 PASS standalone / BLOCKED optional; WP08 PASS [S]; WP09 PASS; WP10 PASS (emulation [S]) with real-device BLOCKED; WP11 PASS; WP12 BLOCKED (MFA/alert gaps — scans fresh [CI] at `ac4b703`+patch, not re-run [S]); WP13 PASS locally (restore drill [CI] earlier) / hosted NOT VERIFIED; WP14 BLOCKED (no live deployment; GitHub CI succeeded at `225260e`/`0654fec` [GH], NOT VERIFIED for `57cea0d`+patch). Detail: [TRACEABILITY.md](TRACEABILITY.md). Machine-readable mirror: [EXECUTION_STATE.json](EXECUTION_STATE.json).
+WP00 PASS; WP01 PASS (fresh-clone setup exit 0 [CI] at `ac4b703`+patch; not re-run on `81caf01`); WP02–WP06 PASS (journeys [OC] on `81caf01`, integration [OC] on `81caf01` and [OV] earlier); WP07 PASS standalone / BLOCKED optional; WP08 PASS [OC]; WP09 PASS; WP10 PASS (emulation [OC]) with real-device BLOCKED; WP11 PASS; WP12 BLOCKED (MFA/alert gaps — scans fresh [CI] at `ac4b703`+patch, not re-run on `81caf01`); WP13 PASS locally (restore drill [CI] earlier) / hosted NOT VERIFIED; WP14 BLOCKED (no live deployment; GitHub CI run 49442289906 succeeded on current code `81caf01` [GH]). Detail: [TRACEABILITY.md](TRACEABILITY.md). Machine-readable mirror: [EXECUTION_STATE.json](EXECUTION_STATE.json).
 
-Documentation inventory (§15): `npm run docs-check` exit 0 [CI] (temp clone and main, at `ac4b703`+patch) and exit 0 **[S] this session** at `57cea0d`+patch (§6.5). OpenAPI lint **PASS: 0 errors** (Spectral 6.17.1 pinned, 146 style warnings retained; [ci-evidence/openapi-spectral.json](ci-evidence/openapi-spectral.json)) [CI, not re-run this session]. Screenshots regenerated [S] (§2). This report is the §15.1 owner entry point.
+Documentation inventory (§15): `npm run docs-check` exit 0 [CI] (temp clone and main, at `ac4b703`+patch), exit 0 [S] at `57cea0d`+patch (§6.5), and exit 0 **[OC] on `81caf01`** (§6.6). OpenAPI lint **PASS: 0 errors** (Spectral 6.17.1 pinned, 146 style warnings retained; [ci-evidence/openapi-spectral.json](ci-evidence/openapi-spectral.json)) [CI, not re-run on `81caf01`]. Screenshots regenerated [S] (§2). This report is the §15.1 owner entry point.
 
 ---
 

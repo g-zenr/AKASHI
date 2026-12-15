@@ -1,11 +1,11 @@
 {
   "manifest_version": 2,
   "generated_at": "2026-12-15",
-  "release_commit": "57cea0dd9133a67e8e8888def55c1b5d831fdbb2",
-  "release_commit_subject": "Clean up board cards, theme the calendar and fix weak controls",
-  "verification_patch": "uncommitted working-tree layout fixes + docs on release_commit (CalendarScreen dayMaxEvents/+N-more + phone Types, Projects board above Edit details, tests, screenshots regenerated, docs); orchestrator commits. Earlier CI-fix patch on ac4b703 remains the [CI] record.",
+  "release_commit": "81caf012444844bc84975241dcb85bc81a8fadf2",
+  "release_commit_subject": "Keep board columns readable in narrow panes",
+  "verification_patch": "none for code: layout patch committed as a141ca5 on 57cea0d (CalendarScreen dayMaxEvents/+N-more + phone Types, Projects board above Edit details, tests, screenshots regenerated, docs), followed by 81caf01 fixing the a141ca5 project board squeeze bug. This docs-only update sits uncommitted on release_commit. Earlier CI-fix patch on ac4b703 remains the [CI] record.",
   "branch": "main",
-  "note": "Updated 2026-12-15 [S] for the layout-fix session at release_commit+patch (EVIDENCE.md [S] table); [CI] fresh-clone record at ac4b703+patch retained in docs/execution/ci-evidence/. SHA-256 computed with node crypto over the working-tree files after the docs edits. This manifest does not hash itself. No cryptographic attestation/signing is claimed. Provenance: S=this session 2026-12-15 at 57cea0d+patch, GH=orchestrator-supplied GitHub CI facts (49416966411 on 225260e, 49397489128 on 0654fec), OV=orchestrator 443fec4, AR=agent-reported retained file, MR=closing-docs lane, CI=2026-12-15 CI-fix pass at ac4b703+patch.",
+  "note": "Updated 2026-12-15 for orchestrator-verified committed code [OC] at release_commit (EVIDENCE.md [OC] table; [S] layout-session table retained); [CI] fresh-clone record at ac4b703+patch retained in docs/execution/ci-evidence/. SHA-256 computed with node crypto over the working-tree files after the docs edits. This manifest does not hash itself. No cryptographic attestation/signing is claimed. Provenance: OC=orchestrator on committed 81caf01 pushed to main (GitHub CI 49442289906 success on 81caf01, 49435752741 success on a141ca5), S=layout session 2026-12-15 at 57cea0d+patch (now a141ca5), GH=orchestrator-supplied GitHub CI facts (incl. 49416966411 on 225260e, 49397489128 on 0654fec), OV=orchestrator 443fec4, AR=agent-reported retained file, MR=closing-docs lane, CI=2026-12-15 CI-fix pass at ac4b703+patch. Possible flake: one agent-run login.test.tsx frontend failure, absent in three reruns.",
   "artifacts": [
     {
       "name": "akashi-api:ci",
@@ -27,27 +27,34 @@
     "docs_check": {
       "command": "npm run docs-check",
       "exit_code": 0,
-      "result": "PASS ([CI] temp clone and main at ac4b703+patch; [S] re-run this session at 57cea0d+patch exit 0, counts in EVIDENCE.md)",
-      "provenance": "CI+S",
+      "result": "PASS ([CI] temp clone and main at ac4b703+patch; [S] at 57cea0d+patch exit 0; [OC] on 81caf01 exit 0, counts in EVIDENCE.md)",
+      "provenance": "CI+S+OC",
       "evidence": "docs/execution/EVIDENCE.md"
     },
     "layout_fixes_this_session": {
       "command": "npm run lint; npm run typecheck; npm --prefix frontend run test; npm run build; npm --prefix frontend run build; npm run test-bundle; docker compose up -d --build api; npm --prefix tests/e2e run screenshots; npm --prefix tests/e2e run test:chromium; npm --prefix tests/e2e run test:iphone",
       "exit_code": 0,
-      "result": "PASS [S] at 57cea0d+uncommitted patch: lint/typecheck/builds exit 0, frontend 126 passed, test-bundle PASS (172.0/180.0 KiB), api healthy/readyz ready, screenshots 4 passed, Chromium 47 passed+1 skipped, iPhone 47 passed+1 skipped. Initial lint attempt exit 1 (set-state-in-effect) fixed and re-run green (see EVIDENCE.md).",
+      "result": "PASS [S] at 57cea0d+patch (since committed as a141ca5): lint/typecheck/builds exit 0, frontend 126 passed, test-bundle PASS (172.0/180.0 KiB), api healthy/readyz ready, screenshots 4 passed, Chromium 47 passed+1 skipped, iPhone 47 passed+1 skipped. Initial lint attempt exit 1 (set-state-in-effect) fixed and re-run green (see EVIDENCE.md). Superseded for current code by orchestrator_verified_81caf01 below.",
       "provenance": "S",
+      "evidence": "docs/execution/EVIDENCE.md"
+    },
+    "orchestrator_verified_81caf01": {
+      "command": "npm run lint; npm run typecheck; npm run test-unit; npm run test-integration; frontend tests; npm run build; npm run test-bundle; npm run docs-check; Playwright Chromium; Playwright iPhone suite (on committed 81caf01)",
+      "exit_code": 0,
+      "result": "PASS [OC] on 81caf012444844bc84975241dcb85bc81a8fadf2 pushed to main: all listed commands exit 0, frontend 127 passed, Chromium 48 passed+1 skipped, iPhone 47 passed+2 skipped. Possible flake: one agent-run frontend failure in login.test.tsx absent in three reruns. Project board squeeze bug was in a141ca5, fixed in 81caf01. Restore/smoke/full-perf/scans/Firefox/WebKit/fresh-clone were not in this run list.",
+      "provenance": "OC",
       "evidence": "docs/execution/EVIDENCE.md"
     },
     "lint_typecheck_unit_integration_frontend_build_smoke_restore": {
       "command": "npm run lint / typecheck / go test -race / frontend tests (81) / test-integration / smoke / restore-test (fresh clone)",
-      "result": "PASS exit 0 each [CI at ac4b703+patch; Go unit/integration/smoke/restore NOT re-run this session — frontend/lint/typecheck/build subset re-run [S] with 126 frontend tests]",
-      "provenance": "CI (+S subset)",
+      "result": "PASS exit 0 each [CI at ac4b703+patch; on current code 81caf01 lint/typecheck/Go unit/Go integration/frontend 127/build [OC] exit 0 — smoke/restore NOT in the [OC] run list]",
+      "provenance": "CI (+OC current code)",
       "evidence": "docs/execution/ci-evidence/README.md"
     },
     "e2e_chromium_firefox_webkit": {
       "command": "Playwright Docker image v1.66.0-jammy, --project per browser",
-      "result": "PASS 40/40 each, 0 flaky [CI at ac4b703+patch; Firefox/WebKit NOT re-run this session]. This session [S]: Chromium 47 passed+1 skipped, iPhone 47 passed+1 skipped at 57cea0d+patch.",
-      "provenance": "CI+S",
+      "result": "PASS 40/40 each, 0 flaky [CI at ac4b703+patch; Firefox/WebKit NOT re-run on 81caf01]. [S]: Chromium 47 passed+1 skipped, iPhone 47 passed+1 skipped at 57cea0d+patch. [OC] on 81caf01: Chromium 48 passed+1 skipped, iPhone 47 passed+2 skipped.",
+      "provenance": "CI+S+OC",
       "evidence": "docs/execution/ci-evidence/e2e-summary.json"
     },
     "failure_injection_ent05": {
@@ -58,14 +65,14 @@
     },
     "openapi_lint": {
       "command": "Spectral 6.17.1 pinned container, --fail-severity error",
-      "result": "PASS exit 0: 0 errors, 146 style warnings [CI at ac4b703+patch, not re-run this session]",
+      "result": "PASS exit 0: 0 errors, 146 style warnings [CI at ac4b703+patch, not re-run on 81caf01]",
       "provenance": "CI",
       "evidence": "docs/execution/ci-evidence/openapi-spectral.json"
     },
     "performance_daily": {
       "command": "npm run test-performance-smoke / npm run test-performance / npm run test-soak / npm run test-bundle",
-      "result": "PASS PERF-01..12 on daily reference fixture [AR earlier, not re-run this session except PERF-09]; PERF-09 re-measured [S]: initial JS gzip 172.0 KiB, critical 180.0 KiB, PASS (perf-raw/bundle.json updated)",
-      "provenance": "AR (+S PERF-09)",
+      "result": "PASS PERF-01..12 on daily reference fixture [AR earlier, not re-run on 81caf01 except test-bundle exit 0 [OC] with no sizes handed]; PERF-09 re-measured [S]: initial JS gzip 172.0 KiB, critical 180.0 KiB, PASS (perf-raw/bundle.json updated)",
+      "provenance": "AR (+S PERF-09, +OC test-bundle exit 0)",
       "evidence": "docs/execution/PERFORMANCE_RESULTS.md"
     },
     "performance_characterisation": {
@@ -74,7 +81,7 @@
       "evidence": "docs/performance.md"
     },
     "scans_sbom": {
-      "result": "govulncheck 0 findings; Trivy HIGH/CRITICAL 0; npm audit 0 all severities x3; gitleaks history 0 findings (exact fingerprints only); Syft SBOMs regenerated 12/112/847 components [CI at ac4b703+patch — NOT re-run this session; akashi-api:ci digest above is that historical scan image]",
+      "result": "govulncheck 0 findings; Trivy HIGH/CRITICAL 0; npm audit 0 all severities x3; gitleaks history 0 findings (exact fingerprints only); Syft SBOMs regenerated 12/112/847 components [CI at ac4b703+patch — NOT re-run on 81caf01; akashi-api:ci digest above is that historical scan image]",
       "provenance": "CI",
       "evidence": "docs/execution/ci-evidence/README.md"
     },
@@ -85,13 +92,13 @@
       "evidence": "docs/execution/ci-evidence/README.md"
     },
     "github_ci_run": {
-      "result": "SUCCEEDED at 225260e (run 49416966411) and 0654fec (run 49397489128) [GH orchestrator-supplied, not fetched this session]; NOT VERIFIED for 57cea0d+current patch — awaits orchestrator commit/push",
-      "provenance": "GH",
+      "result": "CONCLUDED SUCCESS on current code 81caf01 (run 49442289906, pushed to main) and SUCCEEDED on a141ca5 (run 49435752741), 225260e (run 49416966411) and 0654fec (run 49397489128) [GH orchestrator-supplied, not fetched by this docs lane]; B-05 resolved. The a141ca5 project board squeeze bug is fixed in 81caf01.",
+      "provenance": "GH+OC",
       "evidence": "docs/execution/BLOCKERS.md B-05"
     },
     "holiday_dates_source_check": {
-      "result": "Orchestrator checked 2026/2027 dates against Proclamations No. 1006, 1427, 1189, 1264 on lawphil.net — matched (2027 has no Eid dates) [orchestrator-supplied]; in-repo holiday unit tests passed [S] inside frontend 126",
-      "provenance": "GH+S",
+      "result": "Orchestrator checked 2026/2027 dates against Proclamations No. 1006, 1427, 1189, 1264 on lawphil.net — matched (2027 has no Eid dates) [orchestrator-supplied]; in-repo holiday unit tests passed [S] inside frontend 126 and [OC] inside frontend 127 on 81caf01",
+      "provenance": "GH+S+OC",
       "evidence": "frontend/src/lib/holidays.ts; docs/execution/BUTTON_AUDIT.md Holidays"
     },
     "rollback_local": {
@@ -108,11 +115,11 @@
       "evidence": "docs/mobile-pwa.md"
     },
     "memora_bnd": {
-      "result": "BND-01 PASS, BND-02 PASS inspection (GitHub CI succeeded at 225260e/0654fec [GH], NOT VERIFIED for current patch pending push), BND-03/04 NOT_APPLICABLE, BND-05/06 BLOCKED deferred optional",
+      "result": "BND-01 PASS, BND-02 PASS inspection (GitHub CI run 49442289906 succeeded on current code 81caf01 [GH]), BND-03/04 NOT_APPLICABLE, BND-05/06 BLOCKED deferred optional",
       "evidence": "docs/memora-integration.md"
     },
     "main_stack_host": {
-      "result": "Worked around [S] this session: docker compose up -d --build api exit 0, api healthy, readyz ready, using AKASHI_DB_PORT override (default 55432 may still be Windows-reserved, B-16)",
+      "result": "Worked around [S]: docker compose up -d --build api exit 0, api healthy, readyz ready, using AKASHI_DB_PORT override (default 55432 may still be Windows-reserved, B-16)",
       "provenance": "S (earlier CI evidence for the reservation)",
       "evidence": "docs/execution/ci-evidence/README.md"
     },
@@ -124,27 +131,27 @@
   "evidence_files": [
     {
       "path": "docs/execution/FINAL_ACCEPTANCE_REPORT.md",
-      "sha256": "a00d42d3acc7ba73c451bc0a481e06e27dc369b7f33e493ecffa18e8415d5789"
+      "sha256": "48eae7d6fb1794b09403596446b06668a4ffdb3dee125d30097bb726d8fa0b1a"
     },
     {
       "path": "docs/execution/EVIDENCE.md",
-      "sha256": "b0a04f65a9de491eb4d47b89be8a0db8d93232c421d50daff3c493516cdd6c97"
+      "sha256": "98b81bb455cd4fbd36e216fee79e528f0d8ab6a566c395ed2911c081197e2b57"
     },
     {
       "path": "docs/execution/BLOCKERS.md",
-      "sha256": "f23aa34249d5ae778a77f143b064b489b64a62753947a342f26e06d733053c0c"
+      "sha256": "dd1eb00b1934a3be48960e97bc537ccdcdc6f1166cb495e28a2324c099a0062a"
     },
     {
       "path": "docs/execution/RESUME.md",
-      "sha256": "5bc6ccffd3bf261f0d351af5cf3a1ede485a9d1e07dd1e181cae7fcfdf3e5e3a"
+      "sha256": "097841e212d4ad2802ee7ae4a7e9f352a3ed05a15785ace0df7a2a39ec7cdbec"
     },
     {
       "path": "docs/execution/TRACEABILITY.md",
-      "sha256": "9a0c5a5ad52ee2ee278a64c341b31e73676597e8ee641b6e0fe20353f01f93d3"
+      "sha256": "6f0496a9441298d2b646f3c0cba3c14c8697489f509ef3db237c42cb5e66a595"
     },
     {
       "path": "docs/execution/EXECUTION_STATE.json",
-      "sha256": "6729f9e3ee77d49fc4aca5c2c177ec847bdd9ee3caef96271444b0317035543f"
+      "sha256": "fca86c9c82a72460ef1619202d7250175765d5733688c18e719cdae8fd598c4c"
     },
     {
       "path": "docs/execution/PERFORMANCE_RESULTS.md",
@@ -180,7 +187,7 @@
     },
     {
       "path": "docs/execution/perf-raw/bundle.json",
-      "sha256": "1e37f0fdcf7d043571258701847ba0cf9c465b85af17f9fb51286d38988b3421"
+      "sha256": "1256f338510bd79742230e2607ae8a0d6f6105f922788166a80925db1c0ab6cb"
     },
     {
       "path": "docs/execution/perf-raw/perf11-replay.json",
@@ -232,11 +239,11 @@
     },
     {
       "path": "docs/screenshots/today-desktop.png",
-      "sha256": "615b4d8914819625ad41365a29706a2ef99031ea111781eb7def2561251bf3d9"
+      "sha256": "c5a90b5032cbdc54236ab72b0d891d320b1db5931497667834ef3c1491c681f7"
     },
     {
       "path": "docs/screenshots/today-mobile.png",
-      "sha256": "b73bc5a4d8dc9a3f13129f4d26abe9f0a76b4bd6f36e2e6a936916a88cec9fe6"
+      "sha256": "2e87ef1990bf8b5be03cd953361bdff9e4b748841cf19e7500e3ea42e5b71f18"
     },
     {
       "path": "docs/deployment.md",

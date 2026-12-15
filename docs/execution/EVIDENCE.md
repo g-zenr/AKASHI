@@ -6,9 +6,10 @@ Provenance classes (used in [FINAL_ACCEPTANCE_REPORT.md](FINAL_ACCEPTANCE_REPORT
 - **[AR]** Agent-reported in a retained in-repo file. Cited by path; not re-run by the orchestrator (for the items so marked) or by this lane.
 - **[MR]** Run by this lane in this documentation pass. Exact commands below; no `.env` values were printed.
 - **[CI]** Run 2026-12-15 (later pass) fixing GitHub Actions run 49334367194: fresh clone outside OneDrive at `ac4b703cdb5d0dbf7d49b09d7001c9c1c7ced0d2` + uncommitted fix patch, every CI job's commands run locally the way CI does (Linux containers). Full commands/exits/env adaptations in [ci-evidence/README.md](ci-evidence/README.md); artifacts in [ci-evidence/](ci-evidence/README.md). GitHub CI itself not re-run (no push in this lane).
-- **[S]** Run this session (2026-12-15) in this checkout at `57cea0dd9133a67e8e8888def55c1b5d831fdbb2` + uncommitted layout/docs patch (orchestrator commits). Exact commands/exits in the [S] section below. No `.env` values printed.
-- **[GH]** Orchestrator-supplied GitHub CI facts for this session: run **49416966411 succeeded on `225260e`**, run **49397489128 succeeded on `0654fec`**. Not fetched or re-run by this lane; **no** GitHub run is verified for `57cea0d`+patch.
-- **Holiday source check (orchestrator-supplied):** the 2026/2027 holiday dates in `frontend/src/lib/holidays.ts` were checked by the orchestrator against Proclamations No. 1006, 1427, 1189 and 1264 on lawphil.net and matched (2027 has no Eid dates). This lane did not re-check the external proclamations this session; the in-repo holiday unit tests ran inside the [S] frontend suite.
+- **[S]** Run by the earlier layout-fix session (2026-12-15) in this checkout at `57cea0dd9133a67e8e8888def55c1b5d831fdbb2` + layout/docs patch, since committed as `a141ca5`. Exact commands/exits in the [S] section below.
+- **[OC]** Orchestrator-verified on the code committed as `81caf012444844bc84975241dcb85bc81a8fadf2` (2026-12-15): commit pushed to `main`; exact commands/exits/counts in the [OC] section below. The project board squeeze bug was in `a141ca5` and is fixed in `81caf01`. One agent-run frontend failure in `login.test.tsx` did not recur in three reruns — possible flake. This docs lane did not re-run the [OC] suites.
+- **[GH]** Orchestrator-supplied GitHub CI facts: run **49442289906 concluded success on `81caf01`** (pushed to `main`), run **49435752741 succeeded on `a141ca5`**, run **49416966411 succeeded on `225260e`**, run **49397489128 succeeded on `0654fec`**. Not fetched or re-run by this docs lane.
+- **Holiday source check (orchestrator-supplied):** the 2026/2027 holiday dates in `frontend/src/lib/holidays.ts` were checked by the orchestrator against Proclamations No. 1006, 1427, 1189 and 1264 on lawphil.net and matched (2027 has no Eid dates). This docs lane did not re-check the external proclamations; the in-repo holiday unit tests ran inside the [S] frontend suite (126 passed) and the [OC] frontend run on `81caf01` (127 passed).
 
 ## [OV] Orchestrator-verified at `443fec4` (2026-12-15)
 
@@ -52,7 +53,7 @@ Gitleaks: exact fingerprints only in `.gitleaksignore` (1 synthetic password +
 govulncheck raws). Scratch-repo proof that other findings still report is in
 [ci-evidence/README.md](ci-evidence/README.md). No `.gitleaks.toml` (would replace default rules).
 
-## [S] This session — layout fixes + docs (2026-12-15, `57cea0d` + uncommitted patch)
+## [S] Layout-fix session (2026-12-15, `57cea0d` + patch, since committed as `a141ca5`)
 
 Exit codes are the shell `$?` echoed after each command in this session (no pipe masking except where noted). Backend code was not edited this session.
 
@@ -69,9 +70,30 @@ Exit codes are the shell `$?` echoed after each command in this session (no pipe
 | `npm --prefix tests/e2e run screenshots` | exit **0** — **4 passed** (desktop + mobile × main capture + 320px). Regenerated `docs/screenshots/*.png` (109 files); inspected `calendar-month-*`, `calendar-mobile`, `project-detail-*` visually: desktop shows “+12 more”, mobile shows the **Types** button with the grid near the top, project detail shows workflow/progress/board first. |
 | `npm --prefix tests/e2e run test:chromium` | exit **0** — **47 passed, 1 skipped** (48 incl. chromium-setup; skipped = phone-only Types test on desktop). Includes new busy-day “+N more” Playwright test and axe dark/light/320px. |
 | `npm --prefix tests/e2e run test:iphone` | exit **0** — **47 passed, 1 skipped** (48 incl. iphone-setup; skipped = desktop-only cross-column drag test). Includes phone Types-collapse test. |
-| `git status` / `git log --oneline -5` / `git rev-parse HEAD` | HEAD `57cea0dd9133a67e8e8888def55c1b5d831fdbb2`; worktree contains only this session’s frontend/test/docs/screenshot changes (orchestrator commits; this lane did not commit/push). |
+| `git status` / `git log --oneline -5` / `git rev-parse HEAD` | At that time HEAD `57cea0dd9133a67e8e8888def55c1b5d831fdbb2` with only this session’s frontend/test/docs/screenshot changes uncommitted (that session did not commit/push). The patch was subsequently committed as `a141ca5`, followed by the squeeze fix in `81caf01` [OC]. |
 
-**Not run this session (earlier labels stand):** `npm run test-unit`, `npm run test-integration`, `npm run restore-test`, `npm run smoke`, full performance suite (`test-performance*`/`test-soak`), failure injection, security scans/SBOM regeneration, OpenAPI lint, Firefox/WebKit Playwright, fresh-clone setup. Their last results are [OV]/[CI]/[AR] at the commits named above — do not read them as current-tree results.
+**Not run that session (earlier labels stand):** `npm run test-unit`, `npm run test-integration`, `npm run restore-test`, `npm run smoke`, full performance suite (`test-performance*`/`test-soak`), failure injection, security scans/SBOM regeneration, OpenAPI lint, Firefox/WebKit Playwright, fresh-clone setup. Their last results are [OV]/[CI]/[AR] at the commits named above — do not read them as results for that tree. The [OC] pass below later re-ran unit/integration on `81caf01`.
+
+## [OC] Orchestrator-verified on committed `81caf01` (2026-12-15, pushed to `main`)
+
+Facts handed to this docs lane by the orchestrator; this lane did not re-run these suites and did not fetch GitHub. Commit `81caf012444844bc84975241dcb85bc81a8fadf2` (“Keep board columns readable in narrow panes”) is pushed to `main`. GitHub CI run **49442289906 concluded success** on `81caf01`; run **49435752741 succeeded** on parent `a141ca5` (which contained the project board squeeze bug now fixed in `81caf01`). Earlier successful runs: 49416966411 on `225260e`, 49397489128 on `0654fec` [GH].
+
+| Command / suite (on `81caf01`) | Result handed to this lane |
+|---|---|
+| `npm run lint` | exit **0** |
+| `npm run typecheck` | exit **0** |
+| `npm run test-unit` | exit **0** |
+| `npm run test-integration` | exit **0** |
+| Frontend tests | **127 passed**, exit **0** |
+| `npm run build` | exit **0** |
+| `npm run test-bundle` | exit **0** (no bundle sizes handed to this lane for this run) |
+| `npm run docs-check` | exit **0** |
+| Playwright Chromium | **48 passed, 1 skipped**, exit **0** |
+| Playwright iPhone suite | **47 passed, 2 skipped**, exit **0** |
+
+Possible flake recorded: one frontend unit run by an agent had a single failure in `login.test.tsx` that did not recur in three reruns; the [OC] frontend run above passed 127/127. Not treated as a reproduced defect; not hidden either — if it recurs, capture the failing output.
+
+**Not in the [OC] run list (earlier labels stand):** `restore-test`, `smoke`, full performance/soak, failure injection, security scans/SBOM regeneration, OpenAPI lint, Firefox/WebKit Playwright, fresh-clone setup. Their last results are [CI]/[OV]/[AR] at the commits named above. This docs-only update itself was checked with `npm run docs-check` after editing (see the final gate note in the [MR] section; a fresh run wins).
 
 ## [AR] Retained files relied on (not re-run)
 
@@ -122,17 +144,20 @@ npm run docs-check
      "[docs-check] PASS"
 ```
 
-**This session’s final gate [S]:** `npm run docs-check` was re-run after the
-docs edits in this session and exited 0 (required files present, internal
-links resolve; exact counts in the session output / manifest gate). If this
-paragraph and a fresh run ever disagree, the fresh run wins — re-run it.
+**[S] final gate:** `npm run docs-check` was re-run after that session’s
+docs edits and exited 0. **[OC]:** `npm run docs-check` exit 0 on `81caf01`
+(see [OC] table). This docs-only update on `81caf01` was followed by a fresh
+`npm run docs-check` run (recorded in the handover for this update; counts
+in that run’s output / manifest gate). If any paragraph here and a fresh run
+ever disagree, the fresh run wins — re-run it.
 
-The earlier [MR] lane did not re-run test suites (concurrent owners). **This
-session [S] did** run the suites listed in the [S] table above, and did
+The earlier [MR] lane did not re-run test suites (concurrent owners). **The
+[S] session did** run the suites listed in the [S] table above, and did
 **not** run `test-unit`/`test-integration`/restore/smoke/full-perf/scans —
-those remain at their earlier commits. Fresh-clone setup was not run this
-session either; it remains [CI]-verified at `ac4b703`+patch, NOT VERIFIED
-for the current tree.
+those remained at their earlier commits until [OC] re-ran
+`test-unit`/`test-integration` on `81caf01` (restore/smoke/full-perf/scans
+still not re-run on `81caf01`). Fresh-clone setup was not run by [S]/[OC];
+it remains [CI]-verified at `ac4b703`+patch.
 
 ## SHA-256 of retained evidence files
 
