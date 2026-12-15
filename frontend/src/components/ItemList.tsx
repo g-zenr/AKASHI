@@ -1,6 +1,7 @@
 import { Pin } from 'lucide-react';
 import type { Item } from '../api/types';
 import { dueLabel, formatDate, isDone } from '../lib/format';
+import { useLocale } from '../locale/LocaleContext';
 import { useOffline } from '../offline/OfflineContext';
 import { viewForType } from '../views/registry';
 import { badgeCls, listCls } from './ui';
@@ -44,6 +45,7 @@ export function ItemRow({
   syncState?: 'pending' | 'conflict';
   showBodyPreview?: boolean;
 }) {
+  const locale = useLocale();
   const due = dueLabel(item.dueDate, timezone);
   const pl = priorityLabel(item.priority);
   const showStatus = item.status && !isDefaultStatus(item);
@@ -79,7 +81,7 @@ export function ItemRow({
           {pl ? <span className={badgeCls}>{pl}</span> : null}
           {item.dueDate ? (
             <span className={due === 'Overdue' ? 'font-semibold text-red-600 dark:text-red-400' : undefined}>
-              {due ?? formatDate(item.dueDate, timezone)}
+              {due ?? formatDate(item.dueDate, timezone, locale)}
             </span>
           ) : null}
           {item.pinned && !onTogglePin ? (

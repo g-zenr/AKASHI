@@ -10,8 +10,8 @@ import {
 } from '@dnd-kit/core';
 import { SortableContext, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
-import { GripVertical, Plus } from 'lucide-react';
-import { useMemo, useState, type FormEvent, type KeyboardEvent } from 'react';
+import { Check, GripVertical, MoreHorizontal, Plus } from 'lucide-react';
+import { useMemo, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
 import type { Item } from '../api/types';
 import { isDone, todayInTz } from '../lib/format';
 import {
@@ -80,6 +80,59 @@ function SortableCard({ item, props }: { item: Item; props: TaskBoardProps }) {
   const label = COLUMN_LABEL[column];
   const projectName = item.projectId ? (props.projects.find((p) => p.id === item.projectId)?.name ?? null) : null;
   const done = isDone(item.status) || Boolean(item.completedAt);
+  const taskTitle = item.title || 'task';
+  const [menuOpen, setMenuOpen] = useState(false);
+  const menuButtonRef = useRef<HTMLButtonElement>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
+  const menuId = `card-menu-${item.id}`;
+
+  const closeMenu = (focusButton = false) => {
+    setMenuOpen(false);
+    if (focusButton) menuButtonRef.current?.focus();
+  };
+
+  const focusMenuItem = (index: number) => {
+    const items = Array.from(menuRef.current?.querySelectorAll<HTMLElement>('[role="menuitemradio"]') ?? []);
+    const target = index < 0 ? items[items.length - 1] : items[Math.min(index, items.length - 1)];
+    target?.focus();
+  };
+
+  const onMenuKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
+    if (e.key === 'Escape') {
+      e.preventDefault();
+      closeMenu(true);
+      return;
+    }
+    if (e.key === 'Tab') {
+      setMenuOpen(false);
+      return;
+    }
+    if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(e.key)) return;
+    const items = Array.from(menuRef.current?.querySelectorAll<HTMLElement>('[role="menuitemradio"]') ?? []);
+    if (items.length === 0) return;
+    e.preventDefault();
+    const idx = items.indexOf(document.activeElement as HTMLElement);
+    let next = 0;
+    if (e.key === 'ArrowDown') next = idx < 0 ? 0 : (idx + 1) % items.length;
+    else if (e.key === 'ArrowUp') next = idx < 0 ? items.length - 1 : (idx - 1 + items.length) % items.length;
+    else if (e.key === 'End') next = items.length - 1;
+    items[next]?.focus();
+  };
+
+  const chooseStatus = (target: TaskStatus) => {
+    setMenuOpen(false);
+    menuButtonRef.current?.focus();
+    if (target === column) return;
+    const move = computeMove(props.tasks, item.id, target, tasksInColumn(props.tasks.filter((t) => t.id !== item.id), target).length);
+    if (move) props.onRequestMove(item, move);
+  };
+
+  const chooseProject = (projectId: string | null) => {
+    setMenuOpen(false);
+    menuButtonRef.current?.focus();
+    if (projectId === (item.projectId ?? null)) return;
+    props.onSetProject(item, projectId);
+  };
 
   const onCardKey = (e: KeyboardEvent) => {
     if (!e.altKey) return;
@@ -136,50 +189,128 @@ function SortableCard({ item, props }: { item: Item; props: TaskBoardProps }) {
         <div className="min-w-0 flex-1">
           <button
             type="button"
-            className={`block w-full truncate text-left text-sm font-medium ${done ? 'text-zinc-500 line-through dark:text-zinc-400' : 'text-zinc-900 dark:text-zinc-50'}`}
+            className={`line-clamp-3 w-full text-left text-sm leading-snug font-medium ${done ? 'text-zinc-500 line-through dark:text-zinc-400' : 'text-zinc-900 dark:text-zinc-50'}`}
             aria-label={`${item.title || 'Untitled task'}. ${label}. Press Alt plus arrow keys to move.`}
             onClick={() => props.onOpen(item)}
             onKeyDown={onCardKey}
           >
             {item.title || '(untitled)'}
           </button>
-          <CardMeta item={item} props={props} projectName={projectName} />
         </div>
       </div>
-      <div className="mt-2 flex flex-wrap items-center gap-2">
-        <select
-          id={`move-${item.id}`}
-          aria-label={`Move ${item.title || 'task'} to status`}
-          className="min-h-9 w-auto rounded-md border border-zinc-300 bg-white px-1 py-1 text-xs text-zinc-900 md:min-h-8 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100"
-          value={column}
-          onChange={(e) => {
-            const target = e.target.value as TaskStatus;
-            if (target === column) return;
-            const move = computeMove(props.tasks, item.id, target, tasksInColumn(props.tasks.filter((t) => t.id !== item.id), target).length);
-            if (move) props.onRequestMove(item, move);
+      <div className="flex items-start gap-1">
+        <div className="min-w-0 flex-1">
+          <CardMeta item={item} props={props} projectName={projectName} />
+        </div>
+        <button
+          ref={menuButtonRef}
+          type="button"
+          aria-haspopup="menu"
+          aria-expanded={menuOpen}
+          aria-controls={menuId}
+          aria-label={`More actions for ${taskTitle}`}
+          className="inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-md border border-zinc-300 bg-white text-zinc-600 hover:bg-zinc-100 hover:text-zinc-900 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-300 dark:hover:bg-zinc-800 dark:hover:text-zinc-50"
+          onClick={() => setMenuOpen((open) => !open)}
+          onKeyDown={(e) => {
+            if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+              e.preventDefault();
+              if (!menuOpen) {
+                setMenuOpen(true);
+                window.setTimeout(() => focusMenuItem(e.key === 'ArrowUp' ? -1 : 0), 0);
+              } else {
+                focusMenuItem(e.key === 'ArrowUp' ? -1 : 0);
+              }
+            }
           }}
         >
-          {ALL_STATUSES.map((s) => (
-            <option key={s} value={s}>{COLUMN_LABEL[s]}</option>
-          ))}
-        </select>
-        {!props.fixedProjectId ? (
-          <>
-            <select
-              id={`proj-${item.id}`}
-              aria-label={`Project for ${item.title || 'task'}`}
-              className="min-h-9 w-auto max-w-[10rem] rounded-md border border-zinc-300 bg-white px-1 py-1 text-xs text-zinc-900 md:min-h-8 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100"
-              value={item.projectId ?? ''}
-              onChange={(e) => props.onSetProject(item, e.target.value || null)}
-            >
-              <option value="">No project</option>
-              {props.projects.map((p) => (
-                <option key={p.id} value={p.id}>{p.name}</option>
-              ))}
-            </select>
-          </>
-        ) : null}
+          <MoreHorizontal className="h-5 w-5" aria-hidden />
+        </button>
       </div>
+      {menuOpen ? (
+        <div
+          id={menuId}
+          ref={menuRef}
+          role="menu"
+          tabIndex={-1}
+          aria-label={`More actions for ${taskTitle}`}
+          className="mt-2 rounded-md border border-zinc-200 bg-zinc-50 p-2 dark:border-zinc-700 dark:bg-zinc-800/60"
+          onKeyDown={onMenuKeyDown}
+        >
+          <div role="group" aria-labelledby={`${menuId}-move-label`}>
+            <p id={`${menuId}-move-label`} className="px-1 pb-1 text-xs font-semibold text-zinc-600 dark:text-zinc-300">
+              Move to
+            </p>
+            <div className="flex flex-wrap gap-1">
+              {ALL_STATUSES.map((s) => {
+                const checked = s === column;
+                return (
+                  <button
+                    key={s}
+                    type="button"
+                    role="menuitemradio"
+                    aria-checked={checked}
+                    aria-label={`Move ${taskTitle} to ${COLUMN_LABEL[s]}`}
+                    className={`inline-flex min-h-11 items-center gap-1 rounded-md border px-2 py-1.5 text-xs font-medium md:min-h-9 ${
+                      checked
+                        ? 'border-amber-700 bg-amber-700 text-white dark:border-amber-600 dark:bg-amber-700'
+                        : 'border-zinc-300 bg-white text-zinc-800 hover:bg-zinc-100 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100 dark:hover:bg-zinc-800'
+                    }`}
+                    onClick={() => chooseStatus(s)}
+                  >
+                    {checked ? <Check className="h-3.5 w-3.5 shrink-0" aria-hidden /> : null}
+                    {COLUMN_LABEL[s]}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+          {!props.fixedProjectId ? (
+            <div role="group" aria-labelledby={`${menuId}-project-label`} className="mt-2 border-t border-zinc-200 pt-2 dark:border-zinc-700">
+              <p id={`${menuId}-project-label`} className="px-1 pb-1 text-xs font-semibold text-zinc-600 dark:text-zinc-300">
+                Project
+              </p>
+              <div className="flex flex-wrap gap-1">
+                <button
+                  type="button"
+                  role="menuitemradio"
+                  aria-checked={!item.projectId}
+                  aria-label={`Set project for ${taskTitle} to No project`}
+                  className={`inline-flex min-h-11 items-center gap-1 rounded-md border px-2 py-1.5 text-xs font-medium md:min-h-9 ${
+                    !item.projectId
+                      ? 'border-amber-700 bg-amber-700 text-white dark:border-amber-600 dark:bg-amber-700'
+                      : 'border-zinc-300 bg-white text-zinc-800 hover:bg-zinc-100 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100 dark:hover:bg-zinc-800'
+                  }`}
+                  onClick={() => chooseProject(null)}
+                >
+                  {!item.projectId ? <Check className="h-3.5 w-3.5 shrink-0" aria-hidden /> : null}
+                  No project
+                </button>
+                {props.projects.map((p) => {
+                  const checked = item.projectId === p.id;
+                  return (
+                    <button
+                      key={p.id}
+                      type="button"
+                      role="menuitemradio"
+                      aria-checked={checked}
+                      aria-label={`Set project for ${taskTitle} to ${p.name}`}
+                      className={`inline-flex min-h-11 items-center gap-1 rounded-md border px-2 py-1.5 text-xs font-medium md:min-h-9 ${
+                        checked
+                          ? 'border-amber-700 bg-amber-700 text-white dark:border-amber-600 dark:bg-amber-700'
+                          : 'border-zinc-300 bg-white text-zinc-800 hover:bg-zinc-100 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100 dark:hover:bg-zinc-800'
+                      }`}
+                      onClick={() => chooseProject(p.id)}
+                    >
+                      {checked ? <Check className="h-3.5 w-3.5 shrink-0" aria-hidden /> : null}
+                      <span className="max-w-[10rem] truncate">{p.name}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          ) : null}
+        </div>
+      ) : null}
     </li>
   );
 }

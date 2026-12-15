@@ -29,6 +29,7 @@ import { addDaysISO, rangeDayCount } from '../lib/dates';
 import { errorMessage, formatDate, formatDateTime, todayInTz } from '../lib/format';
 import { holidaysInRange, holidayNotesForRange } from '../lib/holidays';
 import { utcToZonedWall, zonedWallToUtc } from '../lib/dates';
+import { useLocale } from '../locale/LocaleContext';
 import { submitItemMutation } from '../offline/client';
 import { useWorkspace } from '../workspace/WorkspaceContext';
 import { routeForItem } from '../views/registry';
@@ -61,12 +62,30 @@ export const CALENDAR_TYPES: { type: string; label: string; icon: LucideIcon }[]
 const TYPE_LABEL = new Map(CALENDAR_TYPES.map((t) => [t.type, t.label]));
 const TYPE_ICON = new Map<string, LucideIcon>(CALENDAR_TYPES.map((t) => [t.type, t.icon]));
 
-function isSmallScreen(): boolean {
+/** Solid fills with white (or dark-on-pale for holidays) text keep >= 4.5:1. */
+export const CALENDAR_ENTRY_STYLES: Record<string, { backgroundColor: string; borderColor: string; color: string }> = {
+  event: { backgroundColor: '#b45309', borderColor: '#92400e', color: '#ffffff' },
+  task: { backgroundColor: '#0369a1', borderColor: '#075985', color: '#ffffff' },
+  journal: { backgroundColor: '#6d28d9', borderColor: '#5b21b6', color: '#ffffff' },
+  goal: { backgroundColor: '#047857', borderColor: '#065f46', color: '#ffffff' },
+  milestone: { backgroundColor: '#be123c', borderColor: '#9f1239', color: '#ffffff' },
+  decision: { backgroundColor: '#334155', borderColor: '#1e293b', color: '#ffffff' },
+  session: { backgroundColor: '#0e7490', borderColor: '#155e75', color: '#ffffff' },
+  expense: { backgroundColor: '#3f6212', borderColor: '#365314', color: '#ffffff' },
+  project: { backgroundColor: '#4338ca', borderColor: '#3730a3', color: '#ffffff' },
+  holiday: { backgroundColor: '#fef3c7', borderColor: '#d97706', color: '#78350f' },
+};
+
+const CALENDAR_VIEW_KEY = 'akashi-calendar-view';
+
+function storedView(): ViewName {
   try {
-    return window.matchMedia('(max-width: 767px)').matches;
+    const v = localStorage.getItem(CALENDAR_VIEW_KEY);
+    if (v === 'dayGridMonth' || v === 'timeGridWeek' || v === 'timeGridDay') return v;
   } catch {
-    return false;
+    /* storage unavailable */
   }
+  return 'dayGridMonth';
 }
 
 function parseRecurrence(item: Item | null | undefined): { freq: string; interval: number } {
@@ -134,6 +153,7 @@ interface RescheduleUndo {
 }
 
 export default function CalendarScreen() {
+  const locale = useLocale();
   const { workspaceId, workspace } = useWorkspace();
   const tz = workspace?.timezone ?? 'Asia/Manila';
   const today = todayInTz(tz);
@@ -142,13 +162,18 @@ export default function CalendarScreen() {
   const qc = useQueryClient();
   const calendarRef = useRef<FullCalendar>(null);
   const calendarWrapRef = useRef<HTMLDivElement>(null);
-  const [initialView] = useState<ViewName>(() => (isSmallScreen() ? 'timeGridDay' : 'timeGridWeek'));
-  const [view, setView] = useState<ViewName>(initialView);
+  const [view, setView] = useState<ViewName>(storedView);
 
   useEffect(() => {
     calendarWrapRef.current?.querySelectorAll('.fc-icon').forEach((el) => {
       el.setAttribute('aria-hidden', 'true');
       el.removeAttribute('role');
+    });
+    // FullCalendar labels each month cell with only its day number, so the
+    // events inside the cell fall outside its accessible name (axe
+    // label-content-name-mismatch). Let the name come from the content.
+    calendarWrapRef.current?.querySelectorAll('.fc-daygrid-day').forEach((el) => {
+      el.removeAttribute('aria-labelledby');
     });
   });
   const [range, setRange] = useState(() => {
@@ -244,16 +269,30 @@ export default function CalendarScreen() {
 
   const fcEvents = useMemo<EventInput[]>(
     () =>
-      entries.map((e) => ({
-        id: `${e.itemId}:${e.occurrence}`,
-        title: e.title,
-        start: e.allDay ? (e.startDate ?? e.occurrence) : (e.startAt ?? e.startDate ?? e.occurrence),
-        end: e.allDay ? (e.endDate ? addDaysISO(e.endDate, 1) : undefined) : (e.endAt ?? undefined),
-        allDay: e.allDay,
-        editable: e.type === 'task' || e.type === 'event',
-        extendedProps: { entry: e },
-        className: e.type === 'task' ? 'akashi-task-event' : e.type === 'holiday' ? 'akashi-holiday-event' : undefined,
-      })),
+      entries.map((e) => {
+        const style = CALENDAR_ENTRY_STYLES[e.type] ?? CALENDAR_ENTRY_STYLES.event;
+        return {
+          id: `${e.itemId}:${e.occurrence}`,
+          title: e.title,
+          // Naive wall-time strings in the workspace timezone: offset (Z)
+          // strings make FullCalendar label times in UTC (01:00Z -> "1a").
+          start: e.allDay ? (e.startDate ?? e.occurrence) : e.startAt ? utcToZonedWall(e.startAt, tz) : (e.startDate ?? e.occurrence),
+          end: e.allDay ? (e.endDate ? addDaysISO(e.endDate, 1) : undefined) : e.endAt ? utcToZonedWall(e.endAt, tz) : undefined,
+          allDay: e.allDay,
+          display: 'block',
+          editable: e.type === 'task' || e.type === 'event',
+          backgroundColor: style.backgroundColor,
+          borderColor: style.borderColor,
+          textColor: style.color,
+          extendedProps: { entry: e },
+          className: `akashi-cal-${e.type}${e.type === 'holiday' ? ' akashi-holiday-event' : ''}`,
+        };
+      }),
+    [entries, tz],
+  );
+
+  const holidayDates = useMemo(
+    () => new Set(entries.filter((e) => e.type === 'holiday').map((e) => (e.startDate ?? e.occurrence).slice(0, 10))),
     [entries],
   );
 
@@ -276,6 +315,11 @@ export default function CalendarScreen() {
 
   const changeView = (next: ViewName) => {
     setView(next);
+    try {
+      localStorage.setItem(CALENDAR_VIEW_KEY, next);
+    } catch {
+      /* storage unavailable */
+    }
   };
 
   const openCreate = (startValue: string, allDay: boolean) => {
@@ -726,7 +770,7 @@ export default function CalendarScreen() {
           {/* eslint-disable-next-line jsx-a11y/click-events-have-key-events -- day cells are also keyboard reachable via the agenda list below */}
           <div
             ref={calendarWrapRef}
-            className={`${cardCls} flex min-h-0 flex-col overflow-hidden p-2 sm:p-3 lg:h-[calc(100dvh-260px)]`}
+            className={`${cardCls} akashi-calendar flex min-h-0 flex-col overflow-hidden p-2 sm:p-3 lg:h-[calc(100dvh-260px)]`}
             onClick={(e) => {
               const target = e.target as HTMLElement;
               if (target.closest('a, button')) return;
@@ -754,7 +798,23 @@ export default function CalendarScreen() {
                 dateClick={onDateClick}
                 selectable={false}
                 nowIndicator
-                locale={undefined}
+                locale={locale}
+                slotMinTime="07:00:00"
+                scrollTime="07:00:00"
+                dayCellClassNames={(arg) => (holidayDates.has(utcToZonedWall(arg.date.toISOString(), tz).slice(0, 10)) ? 'akashi-holiday-day' : '')}
+                eventContent={(arg) => {
+                  const entry = arg.event.extendedProps.entry as CalendarEntry | undefined;
+                  if (!entry) return arg.event.title;
+                  const Icon = TYPE_ICON.get(entry.type) ?? CalendarIcon;
+                  return (
+                    <span className="flex min-w-0 items-center gap-1">
+                      <span className="sr-only">{`${TYPE_LABEL.get(entry.type) ?? entry.type}: `}</span>
+                      <Icon className="h-3.5 w-3.5 shrink-0" aria-hidden />
+                      {arg.timeText ? <span className="shrink-0 font-semibold">{arg.timeText}</span> : null}
+                      <span className="truncate">{arg.event.title}</span>
+                    </span>
+                  );
+                }}
               />
             </div>
           </div>
@@ -762,7 +822,7 @@ export default function CalendarScreen() {
           {dayDate ? (
             <section aria-label={`Day details for ${dayDate}`} className={`${cardCls} mt-4 p-4`}>
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <h2 className="text-base font-semibold text-zinc-950 dark:text-zinc-50">{formatDate(dayDate, 'UTC')}</h2>
+                <h2 className="text-base font-semibold text-zinc-950 dark:text-zinc-50">{formatDate(dayDate, 'UTC', locale)}</h2>
                 <button type="button" className={btnGhost} onClick={() => setDayDate(null)} aria-label="Close day details">
                   Close day
                 </button>
@@ -823,8 +883,8 @@ export default function CalendarScreen() {
                 </span>
                 <span className={badgeCls}>
                   {selected.allDay
-                    ? `${formatDate(selected.startDate ?? selected.occurrence, 'UTC')}${selected.endDate && selected.endDate !== selected.startDate ? ` – ${formatDate(selected.endDate, 'UTC')}` : ''}`
-                    : `${formatDateTime(selected.startAt, tz)}${selected.endAt ? ` – ${formatDateTime(selected.endAt, tz)}` : ''}`}
+                    ? `${formatDate(selected.startDate ?? selected.occurrence, 'UTC', locale)}${selected.endDate && selected.endDate !== selected.startDate ? ` – ${formatDate(selected.endDate, 'UTC', locale)}` : ''}`
+                    : `${formatDateTime(selected.startAt, tz, locale)}${selected.endAt ? ` – ${formatDateTime(selected.endAt, tz, locale)}` : ''}`}
                 </span>
                 {selected.recurring ? <span className={badgeCls}>Recurring · occurrence {selected.occurrence}</span> : null}
                 {selected.status && selected.type !== 'holiday' ? <span className={badgeCls}>{selected.status.replace(/_/g, ' ')}</span> : null}
@@ -906,8 +966,8 @@ export default function CalendarScreen() {
                         <span className="min-w-0 flex-1 truncate text-sm font-medium text-zinc-900 dark:text-zinc-50">{e.title}</span>
                         <span className="hidden shrink-0 text-xs text-zinc-500 sm:block dark:text-zinc-400">
                           {e.allDay
-                            ? formatDate(e.startDate ?? e.occurrence, 'UTC')
-                            : formatDateTime(e.startAt, tz)}
+                            ? formatDate(e.startDate ?? e.occurrence, 'UTC', locale)
+                            : formatDateTime(e.startAt, tz, locale)}
                         </span>
                         <span className={`${badgeCls} shrink-0`}>{TYPE_LABEL.get(e.type) ?? e.type}</span>
                         {e.projectName ? <span className={`${badgeCls} hidden shrink-0 sm:inline-flex`}>{e.projectName}</span> : null}

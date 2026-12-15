@@ -5,6 +5,7 @@ import { BrowserRouter } from 'react-router-dom';
 import App from './App';
 import { AuthProvider } from './auth/AuthContext';
 import './index.css';
+import { LocaleProvider } from './locale/LocaleContext';
 import { OfflineProvider } from './offline/OfflineContext';
 import { ThemeProvider } from './theme/ThemeContext';
 import { WorkspaceProvider } from './workspace/WorkspaceContext';
@@ -37,6 +38,7 @@ createRoot(document.getElementById('root')!).render(
     <QueryClientProvider client={queryClient}>
       <ThemeProvider>
         <AuthProvider>
+          <LocaleProvider>
           <WorkspaceProvider>
             <OfflineProvider>
               <BrowserRouter>
@@ -44,6 +46,7 @@ createRoot(document.getElementById('root')!).render(
               </BrowserRouter>
             </OfflineProvider>
           </WorkspaceProvider>
+          </LocaleProvider>
         </AuthProvider>
       </ThemeProvider>
     </QueryClientProvider>

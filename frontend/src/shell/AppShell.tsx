@@ -41,6 +41,7 @@ import { ConfirmDialog, Dialog } from '../components/Dialog';
 import { btnGhost, inputCls } from '../components/ui';
 import { useOffline } from '../offline/OfflineContext';
 import { api } from '../api/client';
+import { useLocale } from '../locale/LocaleContext';
 import { useTheme, type ThemePref } from '../theme/ThemeContext';
 import { useWorkspace } from '../workspace/WorkspaceContext';
 import { CaptureDialog } from './CaptureDialog';
@@ -104,6 +105,9 @@ function isTypingTarget(t: EventTarget | null): boolean {
 }
 
 export function AppShell({ children }: { children?: ReactNode }) {
+  // Subscribing here re-renders the shell (and formatted dates/numbers that
+  // read the shared locale) when the account locale changes in Settings.
+  useLocale();
   const { workspaces, workspaceId, setWorkspaceId, error: wsError } = useWorkspace();
   const { user, signOutUser } = useAuth();
   const { pref: themePref, setPref: setThemePref } = useTheme();

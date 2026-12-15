@@ -45,6 +45,13 @@ describe('expenses', () => {
     expect(summary).not.toHaveClass('overflow-x-auto');
   });
 
+  it('formats amounts with the account locale from Settings', async () => {
+    mock.setLocale('de-DE');
+    renderWithProviders(<Expenses />, { route: '/expenses' });
+    expect(await screen.findByText('48.749,50 PHP')).toBeInTheDocument();
+    expect(screen.getByText('−1.250,50 PHP')).toBeInTheDocument();
+  });
+
   it('rejects amounts with too many decimal places for the currency', async () => {
     const user = userEvent.setup();
     renderWithProviders(<Expenses />, { route: '/expenses' });

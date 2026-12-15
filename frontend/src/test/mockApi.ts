@@ -16,6 +16,7 @@ export interface MockController {
   calls: MockCall[];
   forceConflictOnNextPatch: boolean;
   items: (collection: string) => Item[];
+  setLocale: (value: string) => void;
   restore: () => void;
 }
 
@@ -370,6 +371,9 @@ export function installMockFetch(): MockController {
     calls,
     forceConflictOnNextPatch: false,
     items: (collection: string) => store[collection] ?? [],
+    setLocale: (value: string) => {
+      me.locale = value;
+    },
     restore: () => {
       globalThis.fetch = originalFetch;
     },

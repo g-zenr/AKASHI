@@ -8,7 +8,7 @@ import { ConfirmDialog } from '../components/Dialog';
 import { ItemList, isDefaultStatus } from '../components/ItemList';
 import { LinkManager } from '../components/LinkManager';
 import { EmptyState, ErrorState, ListDetail, LoadingState, NoWorkspaceState, PageHeader, Toast, Toolbar, ToolbarField } from '../components/States';
-import { badgeCls, btnDanger, btnPrimary, cardCls, inputCls, labelCls, sectionHeadingCls } from '../components/ui';
+import { badgeCls, btnDanger, btnGhost, btnPrimary, cardCls, inputCls, labelCls, sectionHeadingCls } from '../components/ui';
 import { isValidISODate } from '../lib/dates';
 import { errorMessage, formatDate, todayInTz } from '../lib/format';
 import { useSelectedId } from '../lib/useSelectedId';
@@ -44,10 +44,23 @@ function JournalForm({
     typeof initialItem?.data.template === 'string' ? initialItem.data.template : 'none',
   );
   const [error, setError] = useState<string | null>(null);
+  const [templateUndo, setTemplateUndo] = useState<{ body: string; template: string } | null>(null);
 
   const applyTemplate = (next: string) => {
+    const previousTemplate = template;
     setTemplate(next);
-    if (next !== 'none' && body.trim() === '') setBody(TEMPLATES[next]);
+    if (next === 'none' || next === '' || !TEMPLATES[next]) {
+      setTemplateUndo(null);
+      return;
+    }
+    const insertion = TEMPLATES[next];
+    setTemplateUndo({ body, template: previousTemplate });
+    if (body.trim() === '') {
+      setBody(insertion);
+      return;
+    }
+    const separator = body.endsWith('\n\n') ? '' : body.endsWith('\n') ? '\n' : '\n\n';
+    setBody(`${body}${separator}${insertion}`);
   };
 
   const submit = (e: FormEvent) => {
@@ -106,6 +119,22 @@ function JournalForm({
           <option value="gratitude">Gratitude</option>
           <option value="weekly">Weekly reflection</option>
         </select>
+        {templateUndo ? (
+          <p className="mt-2 flex flex-wrap items-center gap-2 text-sm text-zinc-600 dark:text-zinc-300" role="status">
+            <span>Template added below your text.</span>
+            <button
+              type="button"
+              className={`${btnGhost} px-2 py-1 text-xs`}
+              onClick={() => {
+                setBody(templateUndo.body);
+                setTemplate(templateUndo.template);
+                setTemplateUndo(null);
+              }}
+            >
+              Undo
+            </button>
+          </p>
+        ) : null}
       </div>
       <div>
         <label htmlFor={`${uid}-body`} className={labelCls}>Entry</label>
@@ -114,7 +143,10 @@ function JournalForm({
           className={inputCls}
           rows={5}
           value={body}
-          onChange={(e) => setBody(e.target.value)}
+          onChange={(e) => {
+            setBody(e.target.value);
+            setTemplateUndo(null);
+          }}
           placeholder="How did today go?"
         />
       </div>

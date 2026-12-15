@@ -2,7 +2,7 @@ import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { Route, Routes } from 'react-router-dom';
-import CalendarScreen from '../screens/CalendarScreen';
+import CalendarScreen, { CALENDAR_ENTRY_STYLES } from '../screens/CalendarScreen';
 import Projects from '../screens/Projects';
 import { addDaysISO } from '../lib/dates';
 import { todayInTz } from '../lib/format';
@@ -101,9 +101,13 @@ describe('calendar all dated types', () => {
   beforeEach(() => {
     localStorage.removeItem('akashi-calendar-hidden-types');
     localStorage.removeItem('akashi-calendar-project');
+    localStorage.removeItem('akashi-calendar-view');
     mock = installMockFetch();
   });
-  afterEach(() => mock.restore());
+  afterEach(() => {
+    mock.restore();
+    localStorage.removeItem('akashi-calendar-view');
+  });
 
   it('lists journal, session, expense and project entries in the agenda', async () => {
     renderWithProviders(<CalendarScreen />, { route: '/calendar' });
@@ -116,6 +120,35 @@ describe('calendar all dated types', () => {
     expect(screen.getAllByText('Learning session').length).toBeGreaterThan(0);
     expect(screen.getAllByText('Expense').length).toBeGreaterThan(0);
     expect(screen.getAllByText('Project').length).toBeGreaterThan(0);
+  });
+
+  it('defaults to Month view, remembers the chosen view, and marks holidays in Month', async () => {
+    const user = userEvent.setup();
+    const first = renderWithProviders(<CalendarScreen />, { route: '/calendar' });
+    expect(await screen.findByRole('button', { name: 'Month' })).toHaveAttribute('aria-pressed', 'true');
+    await waitFor(() => {
+      expect(document.querySelector('.fc-dayGridMonth-view')).not.toBeNull();
+    });
+    await waitFor(() => {
+      expect(document.querySelector('td.akashi-holiday-day')).not.toBeNull();
+    });
+    await user.click(screen.getByRole('button', { name: 'Week' }));
+    expect(screen.getByRole('button', { name: 'Week' })).toHaveAttribute('aria-pressed', 'true');
+    expect(localStorage.getItem('akashi-calendar-view')).toBe('timeGridWeek');
+    first.unmount();
+    renderWithProviders(<CalendarScreen />, { route: '/calendar' });
+    expect(await screen.findByRole('button', { name: 'Week' })).toHaveAttribute('aria-pressed', 'true');
+    await waitFor(() => {
+      expect(document.querySelector('.fc-timeGridWeek-view')).not.toBeNull();
+      const slot = document.querySelector('.fc-timegrid-slot-label');
+      expect(slot?.textContent ?? '').toMatch(/^\s*7/);
+    });
+  });
+
+  it('gives every entry type a distinct colour', () => {
+    const fills = Object.values(CALENDAR_ENTRY_STYLES).map((s) => s.backgroundColor);
+    expect(fills).toHaveLength(10);
+    expect(new Set(fills).size).toBe(10);
   });
 
   it('hides and shows types with the remembered filter, including holidays', async () => {

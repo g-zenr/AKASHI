@@ -60,20 +60,47 @@ function groupThousands(digits: string): string {
   return digits.replace(/\B(?=(\d{3})+(?!\d))/g, ',');
 }
 
-/** Format integer minor units as a decimal string without using floats. */
-export function minorToDecimalString(minor: number, currency: string): string {
+import { normalizeLocale, resolveLocale } from './locale';
+
+/**
+ * Canonical decimal string for editing/CSV. Pass a locale only for display:
+ * grouping, decimal separator and digits then follow that locale.
+ */
+export function minorToDecimalString(minor: number, currency: string, locale?: string): string {
   if (!Number.isInteger(minor)) return String(minor);
   const exp = currencyExponent(currency);
   const sign = minor < 0 ? '-' : '';
   const digits = String(Math.abs(minor));
-  if (exp === 0) return `${sign}${groupThousands(digits)}`;
-  const padded = digits.padStart(exp + 1, '0');
-  const whole = padded.slice(0, -exp);
-  const frac = padded.slice(-exp);
-  return `${sign}${groupThousands(whole)}.${frac}`;
+  let whole = digits;
+  let frac = '';
+  if (exp > 0) {
+    const padded = digits.padStart(exp + 1, '0');
+    whole = padded.slice(0, -exp);
+    frac = padded.slice(-exp);
+  }
+  const loc = locale != null ? normalizeLocale(locale) : undefined;
+  if (loc && whole.length <= 15) {
+    try {
+      const wholeFormatted = new Intl.NumberFormat(loc, {
+        minimumFractionDigits: 0,
+        maximumFractionDigits: 0,
+      }).format(Number(whole));
+      if (exp === 0) return `${sign}${wholeFormatted}`;
+      const sep =
+        new Intl.NumberFormat(loc, { minimumFractionDigits: 1, maximumFractionDigits: 1 })
+          .formatToParts(1.5)
+          .find((p) => p.type === 'decimal')?.value ?? '.';
+      const digitFmt = new Intl.NumberFormat(loc, { minimumFractionDigits: 0, maximumFractionDigits: 0 });
+      const fracFormatted = frac.split('').map((ch) => digitFmt.format(Number(ch))).join('');
+      return `${sign}${wholeFormatted}${sep}${fracFormatted}`;
+    } catch {
+      /* fall through to the canonical form */
+    }
+  }
+  return exp === 0 ? `${sign}${groupThousands(whole)}` : `${sign}${groupThousands(whole)}.${frac}`;
 }
 
-export function formatMinor(minor: number, currency: string): string {
+export function formatMinor(minor: number, currency: string, locale?: string): string {
   const code = (currency || 'PHP').toUpperCase();
-  return `${minorToDecimalString(minor, code)} ${code}`;
+  return `${minorToDecimalString(minor, code, resolveLocale(locale))} ${code}`;
 }

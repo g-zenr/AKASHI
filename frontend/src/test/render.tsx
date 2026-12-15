@@ -4,6 +4,7 @@ import type { Session } from '@supabase/auth-js';
 import type { ReactElement } from 'react';
 import { MemoryRouter } from 'react-router-dom';
 import { AuthContext } from '../auth/AuthContext';
+import { LocaleProvider } from '../locale/LocaleContext';
 import { ThemeProvider } from '../theme/ThemeContext';
 import { WorkspaceProvider } from '../workspace/WorkspaceContext';
 
@@ -55,9 +56,11 @@ export function renderWithProviders(
             signOutUser: async () => undefined,
           }}
         >
-          <WorkspaceProvider>
-            <MemoryRouter initialEntries={[options.route ?? '/']}>{ui}</MemoryRouter>
-          </WorkspaceProvider>
+          <LocaleProvider>
+            <WorkspaceProvider>
+              <MemoryRouter initialEntries={[options.route ?? '/']}>{ui}</MemoryRouter>
+            </WorkspaceProvider>
+          </LocaleProvider>
         </AuthContext.Provider>
       </ThemeProvider>
     </QueryClientProvider>,

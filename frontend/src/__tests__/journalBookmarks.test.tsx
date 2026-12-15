@@ -41,6 +41,19 @@ describe('journal', () => {
     await user.selectOptions(screen.getByLabelText('Template'), 'gratitude');
     expect((screen.getByLabelText('Entry') as HTMLTextAreaElement).value).toContain('Three good things');
   });
+
+  it('appends a template below existing text and Undo restores only the text', async () => {
+    const user = userEvent.setup();
+    renderWithProviders(<Journal />, { route: '/journal' });
+    await screen.findByText('Shipped the prototype and went for a walk.');
+    await user.click(screen.getByRole('button', { name: 'New entry' }));
+    const entry = screen.getByLabelText('Entry') as HTMLTextAreaElement;
+    await user.type(entry, 'Wrote in the morning.');
+    await user.selectOptions(screen.getByLabelText('Template'), 'daily');
+    expect(entry.value).toBe('Wrote in the morning.\n\nWhat happened today?\n\nWhat am I grateful for?\n\nWhat will tomorrow bring?');
+    await user.click(screen.getByRole('button', { name: 'Undo' }));
+    expect(entry.value).toBe('Wrote in the morning.');
+  });
 });
 
 describe('bookmarks', () => {

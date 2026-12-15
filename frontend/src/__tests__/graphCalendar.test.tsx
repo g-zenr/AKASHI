@@ -90,7 +90,12 @@ describe('graph', () => {
 describe('calendar', () => {
   let mock: MockController;
   beforeEach(() => {
+    localStorage.removeItem('akashi-calendar-view');
     mock = installMockFetch();
+  });
+  afterEach(() => {
+    localStorage.removeItem('akashi-calendar-view');
+    mock.restore();
   });
   afterEach(() => mock.restore());
 
@@ -98,7 +103,7 @@ describe('calendar', () => {
     renderWithProviders(<CalendarScreen />, { route: '/calendar' });
     expect(await screen.findByRole('button', { name: /Dentist appointment/ })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Public holiday/ })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /Team standup/ })).toBeInTheDocument();
+    expect(screen.getAllByRole('button', { name: /Team standup/ }).length).toBeGreaterThan(0);
     expect(screen.getByRole('button', { name: /Write weekly review/ })).toBeInTheDocument();
     expect(screen.getAllByText('Task').length).toBeGreaterThan(0);
   });
@@ -155,7 +160,7 @@ describe('calendar', () => {
   it('edits a single recurring occurrence without touching the series', async () => {
     const user = userEvent.setup();
     renderWithProviders(<CalendarScreen />, { route: '/calendar' });
-    await user.click(await screen.findByRole('button', { name: /Team standup/ }));
+    await user.click((await screen.findAllByRole('button', { name: /Team standup/ }))[0]);
 
     await user.click(screen.getByRole('button', { name: 'Edit this occurrence only' }));
     expect(await screen.findByRole('dialog', { name: 'Edit this occurrence only' })).toBeInTheDocument();

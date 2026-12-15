@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-14T23:04:37.048Z",
+  "generatedAt": "2026-12-15T00:23:24.709Z",
   "hardware": {
     "os": "win32 (Windows 11 host, Git Bash)",
     "cpu": "13th Gen Intel(R) Core(TM) i5-13450HX",
@@ -16,17 +16,17 @@
   "indexHtmlRefs": [
     "icon.svg",
     "theme-init.js",
-    "assets/index-B8FE_EiF.js",
-    "assets/index-BYEKpXZC.css",
+    "assets/index-B3howAfH.js",
+    "assets/index-DaDL3Zmb.css",
     "manifest.webmanifest"
   ],
   "initialJsFiles": [
     "theme-init.js",
-    "assets/index-B8FE_EiF.js",
-    "assets/Today-CiURAgoi.js"
+    "assets/index-B3howAfH.js",
+    "assets/Today-DeZU_-J4.js"
   ],
   "cssFiles": [
-    "assets/index-BYEKpXZC.css"
+    "assets/index-DaDL3Zmb.css"
   ],
   "files": {
     "theme-init.js": {
@@ -34,56 +34,56 @@
       "gzip9": 199,
       "brotli11": 155
     },
-    "assets/index-B8FE_EiF.js": {
-      "raw": 594622,
-      "gzip9": 173895,
-      "brotli11": 149434
+    "assets/index-B3howAfH.js": {
+      "raw": 595461,
+      "gzip9": 174152,
+      "brotli11": 149682
     },
-    "assets/Today-CiURAgoi.js": {
-      "raw": 4705,
-      "gzip9": 1852,
-      "brotli11": 1648
+    "assets/Today-DeZU_-J4.js": {
+      "raw": 4700,
+      "gzip9": 1828,
+      "brotli11": 1641
     },
-    "assets/index-BYEKpXZC.css": {
-      "raw": 35855,
-      "gzip9": 7613,
-      "brotli11": 6540
+    "assets/index-DaDL3Zmb.css": {
+      "raw": 39168,
+      "gzip9": 8140,
+      "brotli11": 7026
     }
   },
   "totals": {
     "initialJs": {
-      "raw": 599625,
-      "gzip9": 175946,
-      "brotli11": 151237
+      "raw": 600459,
+      "gzip9": 176179,
+      "brotli11": 151478
     },
     "css": {
-      "raw": 35855,
-      "gzip9": 7613,
-      "brotli11": 6540
+      "raw": 39168,
+      "gzip9": 8140,
+      "brotli11": 7026
     },
-    "criticalJsCssGzip9": 183559,
-    "criticalJsCssBrotli11": 157777
+    "criticalJsCssGzip9": 184319,
+    "criticalJsCssBrotli11": 158504
   },
   "budgets": {
     "PERF-09 initial JS gzip <= 250 KiB": {
-      "actualKiB": 171.8,
+      "actualKiB": 172,
       "pass": true
     },
     "PERF-09 critical JS+CSS gzip <= 350 KiB": {
-      "actualKiB": 179.3,
+      "actualKiB": 180,
       "pass": true
     },
     "PERF-09 editor/graph/calendar lazy": {
       "lazyChunks": {
         "editor": [
-          "NoteEditor-BuB5RTJ4.js"
+          "NoteEditor-DtMWZs7V.js"
         ],
         "graph": [
           "cytoscape.esm-DARv3Vna.js",
-          "GraphCanvas-RqKpJP95.js"
+          "GraphCanvas-DPcWj68L.js"
         ],
         "calendar": [
-          "CalendarScreen-vJISPQ7G.js"
+          "CalendarScreen-CAWbGreK.js"
         ]
       },
       "pass": true

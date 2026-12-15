@@ -119,14 +119,18 @@ describe('task board screen', () => {
   });
 
   it('shows card details: blocked, project, priority, overdue, subtask progress', async () => {
+    const user = userEvent.setup();
     renderWithProviders(<Tasks />, { route: '/tasks' });
     expect(await screen.findByText('Blocked')).toBeInTheDocument();
     // Book flights is blocked by the unfinished dependency.
     const bookFlights = await screen.findByLabelText(/Book flights\. In progress\./);
     expect(within(bookFlights.closest('li') as HTMLElement).getByText('Blocked')).toBeInTheDocument();
     const review = await screen.findByLabelText(/Write weekly review\. To do\./);
+    expect(review).toHaveClass('line-clamp-3');
     const reviewLi = review.closest('li') as HTMLElement;
-    expect(within(reviewLi).getByLabelText('Project for Write weekly review')).toHaveValue('proj-1');
+    await user.click(within(reviewLi).getByRole('button', { name: 'More actions for Write weekly review' }));
+    expect(within(reviewLi).getByText('Move to')).toBeInTheDocument();
+    expect(within(reviewLi).getByRole('menuitemradio', { name: 'Set project for Write weekly review to Home studio' })).toHaveAttribute('aria-checked', 'true');
     expect(within(reviewLi).getAllByText('Home studio').length).toBeGreaterThan(0);
     expect(within(reviewLi).getByText(/Medium priority/)).toBeInTheDocument();
     const pay = await screen.findByLabelText(/Pay electricity bill\. To do\./);
@@ -151,7 +155,8 @@ describe('task board screen', () => {
     const user = userEvent.setup();
     renderWithProviders(<Tasks />, { route: '/tasks' });
     await screen.findByLabelText(/Write weekly review\. To do\./);
-    await user.selectOptions(screen.getByLabelText('Move Write weekly review to status'), 'in_review');
+    await user.click(screen.getByRole('button', { name: 'More actions for Write weekly review' }));
+    await user.click(screen.getByRole('menuitemradio', { name: 'Move Write weekly review to In review' }));
     await waitFor(() => {
       expect(mock.items('tasks').find((t) => t.id === 'task-today')?.status).toBe('in_review');
     });
@@ -170,7 +175,8 @@ describe('task board screen', () => {
     const user = userEvent.setup();
     renderWithProviders(<Tasks />, { route: '/tasks' });
     await screen.findByLabelText(/Book flights\. In progress\./);
-    await user.selectOptions(screen.getByLabelText('Move Book flights to status'), 'done');
+    await user.click(screen.getByRole('button', { name: 'More actions for Book flights' }));
+    await user.click(screen.getByRole('menuitemradio', { name: 'Move Book flights to Done' }));
     expect(await screen.findByRole('dialog', { name: 'Complete a blocked task?' })).toBeInTheDocument();
     expect(mock.items('tasks').find((t) => t.id === 'task-upcoming')?.status).toBe('in_progress');
     await user.click(screen.getByRole('button', { name: 'Move to done anyway' }));
@@ -205,11 +211,13 @@ describe('task board screen', () => {
     const user = userEvent.setup();
     renderWithProviders(<Tasks />, { route: '/tasks' });
     await screen.findByLabelText(/Book flights\. In progress\./);
-    await user.selectOptions(screen.getByLabelText('Project for Book flights'), 'proj-1');
+    await user.click(screen.getByRole('button', { name: 'More actions for Book flights' }));
+    await user.click(screen.getByRole('menuitemradio', { name: 'Set project for Book flights to Home studio' }));
     await waitFor(() => {
       expect(mock.items('tasks').find((t) => t.id === 'task-upcoming')?.projectId).toBe('proj-1');
     });
-    await user.selectOptions(screen.getByLabelText('Project for Book flights'), '');
+    await user.click(screen.getByRole('button', { name: 'More actions for Book flights' }));
+    await user.click(screen.getByRole('menuitemradio', { name: 'Set project for Book flights to No project' }));
     await waitFor(() => {
       expect(mock.items('tasks').find((t) => t.id === 'task-upcoming')?.projectId).toBeNull();
     });
@@ -241,7 +249,8 @@ describe('task board screen', () => {
     await screen.findByLabelText(/Write weekly review\. To do\./);
     Object.defineProperty(window.navigator, 'onLine', { value: false, configurable: true });
     try {
-      await user.selectOptions(screen.getByLabelText('Move Write weekly review to status'), 'in_review');
+      await user.click(screen.getByRole('button', { name: 'More actions for Write weekly review' }));
+      await user.click(screen.getByRole('menuitemradio', { name: 'Move Write weekly review to In review' }));
       expect(await screen.findByText(/pending sync/)).toBeInTheDocument();
       await waitFor(async () => {
         const queue = await listQueue(db, 'ws-1');
@@ -254,5 +263,21 @@ describe('task board screen', () => {
     } finally {
       Object.defineProperty(window.navigator, 'onLine', { value: true, configurable: true });
     }
+  });
+
+  it('card menu: keyboard opens, arrows move, Escape closes and refocuses', async () => {
+    const user = userEvent.setup();
+    renderWithProviders(<Tasks />, { route: '/tasks' });
+    const menuButton = await screen.findByRole('button', { name: 'More actions for Write weekly review' });
+    menuButton.focus();
+    await user.keyboard('{ArrowDown}');
+    const first = await screen.findByRole('menuitemradio', { name: 'Move Write weekly review to Backlog' });
+    await waitFor(() => expect(first).toHaveFocus());
+    await user.keyboard('{ArrowDown}');
+    expect(screen.getByRole('menuitemradio', { name: 'Move Write weekly review to To do' })).toHaveFocus();
+    await user.keyboard('{Escape}');
+    expect(screen.queryByRole('menuitemradio', { name: 'Move Write weekly review to Backlog' })).not.toBeInTheDocument();
+    expect(menuButton).toHaveFocus();
+    expect(menuButton).toHaveAttribute('aria-expanded', 'false');
   });
 });

@@ -13,12 +13,14 @@ export function todayInTz(tz: string): string {
   }
 }
 
-export function formatDate(value: string | null, tz?: string): string {
+import { resolveLocale } from './locale';
+
+export function formatDate(value: string | null, tz?: string, locale?: string): string {
   if (!value) return '—';
   const d = new Date(value);
   if (Number.isNaN(d.getTime())) return value.slice(0, 10);
   try {
-    return new Intl.DateTimeFormat(undefined, {
+    return new Intl.DateTimeFormat(resolveLocale(locale), {
       timeZone: tz || undefined,
       year: 'numeric',
       month: 'short',
@@ -29,12 +31,12 @@ export function formatDate(value: string | null, tz?: string): string {
   }
 }
 
-export function formatDateTime(value: string | null, tz?: string): string {
+export function formatDateTime(value: string | null, tz?: string, locale?: string): string {
   if (!value) return '—';
   const d = new Date(value);
   if (Number.isNaN(d.getTime())) return value;
   try {
-    return new Intl.DateTimeFormat(undefined, {
+    return new Intl.DateTimeFormat(resolveLocale(locale), {
       timeZone: tz || undefined,
       year: 'numeric',
       month: 'short',

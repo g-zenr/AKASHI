@@ -1,8 +1,9 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { buildCsv, csvEscape } from '../lib/csv';
 import { addDaysISO, addMonthsISO, isValidISODate, monthRange, rangeDayCount, utcToZonedWall, zonedWallToUtc } from '../lib/dates';
-import { todayInTz } from '../lib/format';
+import { formatDate, formatDateTime, todayInTz } from '../lib/format';
 import { computeStreaks } from '../lib/habits';
+import { setCurrentLocale } from '../lib/locale';
 import { currencyExponent, formatMinor, minorToDecimalString, parseAmountToMinor } from '../lib/money';
 import { normalizeUrlForDuplicate, validateSafeUrl } from '../lib/urls';
 
@@ -56,6 +57,35 @@ describe('money parsing (integer minor units, never floats)', () => {
     expect(formatMinor(1000, 'JPY')).toBe('1,000 JPY');
     expect(minorToDecimalString(1234, 'KWD')).toBe('1.234');
     expect(minorToDecimalString(5, 'PHP')).toBe('0.05');
+  });
+
+  it('formats dates, times and amounts with Intl in the requested locale', () => {
+    const iso = '2026-12-14T15:04:00.000Z';
+    expect(formatMinor(125050, 'PHP', 'de-DE')).toBe('1.250,50 PHP');
+    expect(formatMinor(125050, 'PHP', 'en-US')).toBe('1,250.50 PHP');
+    expect(minorToDecimalString(125050, 'PHP', 'de-DE')).toBe('1.250,50');
+    // Canonical form (no locale) is unchanged for editing and CSV.
+    expect(minorToDecimalString(125050, 'PHP')).toBe('1,250.50');
+    const deDate = formatDate(iso, 'UTC', 'de-DE');
+    const enDate = formatDate(iso, 'UTC', 'en-US');
+    expect(deDate).not.toBe(enDate);
+    expect(deDate).toContain('2026');
+    expect(enDate).toContain('Dec');
+    expect(formatDateTime(iso, 'UTC', 'en-GB')).toContain('15:04');
+    expect(formatDateTime(iso, 'UTC', 'en-US')).toContain('3:04');
+  });
+
+  it('uses the account locale set for the app, and falls back for invalid tags', () => {
+    try {
+      setCurrentLocale('de-DE');
+      expect(formatMinor(125050, 'PHP')).toBe('1.250,50 PHP');
+      expect(formatDate('2026-12-14T15:04:00.000Z', 'UTC')).toBe(
+        formatDate('2026-12-14T15:04:00.000Z', 'UTC', 'de-DE'),
+      );
+      expect(formatMinor(125050, 'PHP', 'not a locale!!')).toBe('1,250.50 PHP');
+    } finally {
+      setCurrentLocale(undefined);
+    }
   });
 });
 

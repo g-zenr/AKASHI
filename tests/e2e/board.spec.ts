@@ -66,7 +66,8 @@ test('task board: completing a blocked task asks first', async ({ authed, page }
     await page.getByLabel('Column', { exact: true }).selectOption('in_progress');
   }
   await expect(page.getByText('Blocked', { exact: true }).first()).toBeVisible();
-  await page.getByLabel(`Move ${blockedTitle} to status`).selectOption('done');
+  await page.getByRole('button', { name: `More actions for ${blockedTitle}` }).click();
+  await page.getByRole('menuitemradio', { name: `Move ${blockedTitle} to Done` }).click();
   await expect(page.getByRole('dialog', { name: 'Complete a blocked task?' })).toBeVisible();
   expect((await taskByTitle(authed.wsId, blockedTitle))?.status).toBe('in_progress');
   await page.getByRole('button', { name: 'Move to done anyway' }).click();

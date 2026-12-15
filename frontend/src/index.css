@@ -26,6 +26,14 @@ table { overflow-wrap: normal; }
   outline-offset: 2px;
 }
 
+/* Board card titles wrap to at most three lines (never a clipped single line). */
+.line-clamp-3 {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  overflow: hidden;
+}
+
 .tiptap { min-height: 12rem; }
 .tiptap:focus { outline: none; }
 .tiptap p { margin: 0.4em 0; }
@@ -37,14 +45,81 @@ table { overflow-wrap: normal; }
 .dark .tiptap a { color: #fbbf24; }
 .tiptap blockquote { border-left: 3px solid #d97706; padding-left: 0.75em; margin: 0.4em 0; }
 
-.fc-col-header-cell-cushion,
-.fc-daygrid-day-number { color: #3f3f46; }
-
-.dark .fc-theme-standard td,
-.dark .fc-theme-standard th { background-color: #18181b; }
-
-.dark .fc-col-header-cell-cushion,
-.dark .fc-daygrid-day-number { color: #e4e4e7; }
+/* FullCalendar themed with the app tokens (zinc surfaces, amber accent)
+   in both themes; entry fills come from CalendarScreen's per-type styles. */
+.akashi-calendar {
+  --fc-border-color: #e4e4e7;
+  --fc-button-bg-color: #ffffff;
+  --fc-button-border-color: #d4d4d8;
+  --fc-button-text-color: #27272a;
+  --fc-button-hover-bg-color: #f4f4f5;
+  --fc-button-hover-border-color: #a1a1aa;
+  --fc-button-active-bg-color: #b45309;
+  --fc-button-active-border-color: #92400e;
+  --fc-today-bg-color: #fffbeb;
+  --fc-neutral-bg-color: #fafafa;
+  --fc-page-bg-color: #ffffff;
+  --fc-list-event-hover-bg-color: #f4f4f5;
+}
+.dark .akashi-calendar {
+  --fc-border-color: #27272a;
+  --fc-button-bg-color: #18181b;
+  --fc-button-border-color: #3f3f46;
+  --fc-button-text-color: #f4f4f5;
+  --fc-button-hover-bg-color: #27272a;
+  --fc-button-hover-border-color: #71717a;
+  --fc-button-active-bg-color: #b45309;
+  --fc-button-active-border-color: #d97706;
+  --fc-today-bg-color: rgba(180, 83, 9, 0.16);
+  --fc-neutral-bg-color: #18181b;
+  --fc-page-bg-color: #18181b;
+  --fc-list-event-hover-bg-color: #27272a;
+}
+.akashi-calendar .fc-toolbar { flex-wrap: wrap; gap: 0.5rem; }
+.akashi-calendar .fc-toolbar-title {
+  font-size: 1rem;
+  font-weight: 600;
+  color: #18181b;
+}
+.dark .akashi-calendar .fc-toolbar-title { color: #fafafa; }
+.akashi-calendar .fc-button {
+  min-height: 2.25rem;
+  padding: 0.375rem 0.75rem;
+  font-size: 0.875rem;
+  font-weight: 500;
+  border-radius: 0.375rem;
+  box-shadow: none;
+}
+.akashi-calendar .fc-button:focus-visible { outline: 2px solid #d97706; outline-offset: 2px; }
+.akashi-calendar .fc-col-header-cell-cushion,
+.akashi-calendar .fc-daygrid-day-number { color: #3f3f46; text-decoration: none; font-weight: 500; }
+.dark .akashi-calendar .fc-col-header-cell-cushion,
+.dark .akashi-calendar .fc-daygrid-day-number { color: #e4e4e7; }
+.dark .akashi-calendar .fc-theme-standard td,
+.dark .akashi-calendar .fc-theme-standard th { background-color: #18181b; }
+/* Other-month day numbers: FullCalendar dims them to 30% opacity, which
+   fails contrast in both themes; keep them full-strength zinc instead. */
+.akashi-calendar .fc-day-other .fc-daygrid-day-top { opacity: 1; }
+.akashi-calendar .fc-day-other .fc-daygrid-day-number { color: #71717a; }
+.dark .akashi-calendar .fc-day-other .fc-daygrid-day-number { color: #a1a1aa; }
+.akashi-calendar .fc-day-other.akashi-holiday-day .fc-daygrid-day-number { color: #78350f; }
+.dark .akashi-calendar .fc-day-other.akashi-holiday-day .fc-daygrid-day-number { color: #fcd34d; }
+.akashi-calendar .fc-day-today .fc-daygrid-day-number { font-weight: 700; color: #b45309; }
+.dark .akashi-calendar .fc-day-today .fc-daygrid-day-number { color: #fbbf24; }
+.akashi-calendar .fc-event {
+  border-width: 1px;
+  border-radius: 0.375rem;
+  font-size: 0.75rem;
+  line-height: 1.35;
+  padding: 0.0625rem 0.25rem;
+}
+.akashi-calendar a.fc-event { text-decoration: none; }
+.akashi-calendar .fc-more-link { color: #b45309; font-weight: 600; }
+.dark .akashi-calendar .fc-more-link { color: #fbbf24; }
+.akashi-calendar .akashi-holiday-event { border-style: dashed; border-width: 1.5px; font-weight: 600; }
+.akashi-calendar .fc-theme-standard td.akashi-holiday-day { background-color: #fef3c7; }
+.akashi-calendar .akashi-holiday-day .fc-daygrid-day-number { font-weight: 700; }
+.dark .akashi-calendar .fc-theme-standard td.akashi-holiday-day { background-color: rgba(217, 119, 6, 0.28); }
 
 .sidebar-nav { scrollbar-width: thin; scrollbar-color: #a1a1aa transparent; }
 .sidebar-nav::-webkit-scrollbar { width: 6px; }

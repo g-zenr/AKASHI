@@ -16,8 +16,7 @@ with no data of its own (the destination, if any, is listed).
 **Sensible next step** — `Yes` = the control visibly answers and leads
 somewhere sensible (selection, toast, dialog, the opened item); `Partial` =
 works but leads nowhere further or only in some conditions (see Notes);
-`No` = does nothing useful (all such cases were fixed; none remain except the
-documented locale preference below).
+`No` = does nothing useful (all such cases were fixed; none remain).
 
 ## Fixes applied during this audit
 
@@ -35,6 +34,12 @@ documented locale preference below).
 | 10 | Notes — project assignment | Notes could never get a `projectId` from the UI, so Projects → "Notes in this project" was always empty | Project select on the create form and in the note detail (Save project) |
 | 11 | Command palette — **Theme** action | Applied locally only, not saved to the account like Settings/sidebar | Also PATCHes `/me` theme |
 | 12 | Task board cards — sr-only Move/Project labels | Title text duplicated in labels broke exact-text locators and risked confusion | `aria-label` on the selects instead of visible/sr-only text nodes |
+| 13 | Task board cards — clutter and cut-off titles | Two always-visible selects per card; titles truncated to one line ("Screenshot overd…") | Titles wrap to 3 lines (`line-clamp-3`); selects replaced by one 44px **More actions** menu button per card holding Move to and Project (`menu`/`menuitemradio`, Arrow/Home/End/Escape, focus returned) |
+| 14 | Calendar — default view | Opened in Week (Day on small screens) and forgot the choice | Opens in **Month** by default; Day/Week/Month choice is remembered on the device |
+| 15 | Calendar — FullCalendar styling, 07:00 start, holidays | Library-default buttons/grid/entries (one blue for every type); week/day opened at 00:00; holidays not marked on the month grid | Buttons, grid and entries use the app zinc/amber tokens in both themes; each entry type has a distinct fill with ≥4.5:1 text plus its icon and type label; week/day start at 07:00 (`slotMinTime`/`scrollTime`); holiday day cells are tinted in Month view and holiday entries are dashed chips |
+| 16 | Settings — Locale | Stored on the account but changed nothing | Account locale drives `Intl` date, time and number/money formatting app-wide (explicit-locale and account-locale tests) |
+| 17 | Notes — editor **Add link** | Used `window.prompt` | App `Dialog` with a URL field; only http(s) URLs are applied (unsafe schemes rejected inline) |
+| 18 | Journal — Template select with existing text | Picking a template changed nothing visible when the entry had text | Template is appended below the existing text (never overwrites) with an **Undo** that restores the prior text |
 
 ## Shell (every screen)
 
@@ -117,8 +122,9 @@ documented locale preference below).
 | Tasks board | Drag handle (mouse/touch) | Drags card between/within columns (dnd-kit, lazy chunk) | Yes (PATCH status+position) | Yes |
 | Tasks board | Card title | Opens the detail drawer over the board | No | Yes |
 | Tasks board | Card complete checkbox | Completes/reopens | Yes | Yes |
-| Tasks board | Move-to select on every card | Moves to any status (done = completes; out of done = reopens) | Yes / Queued | Yes |
-| Tasks board | Project select on every card | Sets/changes/clears the project | Yes / Queued | Yes |
+| Tasks board | More actions button on every card (44px touch target) | Opens the card menu (keyboard: arrows/Home/End, Escape closes and refocuses; screen reader: `menu`/`menuitemradio` with current status/project checked) | n/a | Yes |
+| Tasks board | Card menu — Move to (any status) | Moves to any status (done = completes; out of done = reopens) | Yes / Queued | Yes |
+| Tasks board | Card menu — Project (incl. No project) | Sets/changes/clears the project (hidden on a project page, where the project is fixed) | Yes / Queued | Yes |
 | Tasks board | Alt+Arrow keys on a focused card | Left/Right changes column, Up/Down reorders in-column | Yes / Queued | Yes |
 | Tasks board | Column add input + Add (Enter) | Creates a task at the top of that column in that status | Yes / Queued | Yes |
 | Tasks board | Show cancelled checkbox | Reveals the Cancelled column | No | Yes |
@@ -133,7 +139,7 @@ documented locale preference below).
 Notes: moving into `done` by drag/menu/form goes through the same command
 service, so completion time and recurrence spawning match the Complete
 button. New tasks start in `todo`. On phones the board shows one column, so
-cross-column moves use the Move-to select (drag between columns is a
+cross-column moves use the card's More actions menu (drag between columns is a
 desktop interaction).
 
 ## Notes
@@ -145,7 +151,7 @@ desktop interaction).
 | Notes | Row pin button | Pin/unpin | Yes | Yes |
 | Notes detail | Title input, Body editor (autosaves) | Edits with draft recovery and version-conflict handling | Yes / Queued (draft on device until saved) | Yes |
 | Note editor toolbar | Bold, Italic, Heading, Bullet list, Ordered list | Formatting toggles in the draft | Yes after autosave | Yes |
-| Note editor toolbar | Add link | Browser URL prompt, then link mark in the draft | Yes after autosave | Partial — uses `window.prompt`, not a styled dialog |
+| Note editor toolbar | Add link | Opens the app Dialog; a validated http(s) URL then becomes the link mark in the draft (unsafe schemes rejected inline) | Yes after autosave | Yes |
 | Notes detail | Recovered draft: Keep recovered draft / Discard draft | Keep editing the recovered draft / revert to saved note | Device / discards device draft | Yes |
 | Notes detail | Pin note button, Delete note (confirm, Undo via toast) | Pin/unpin; soft-delete | Yes | Yes |
 | Notes detail | Tags input + Save tags | Replaces tags | Yes | Yes |
@@ -163,7 +169,7 @@ desktop interaction).
 | Projects detail | Complete-with-unfinished confirmation | States how many tasks are unfinished before completing | Confirm: Yes | Yes |
 | Projects detail | ItemForm + Save changes (incl. Status, dates) | Edits the project | Yes | Yes |
 | Projects detail | Archive project (confirm) / Delete project (confirm) | Sets archivedAt (Undo unarchives) / soft-delete (Undo restores) | Yes | Yes |
-| Projects detail | Project task board: drag handle, card title, checkbox, Move-to, column add | Same board as Tasks, scoped to this project; card title opens the task in Tasks; column add fills the project | Yes / Queued | Yes |
+| Projects detail | Project task board: drag handle, card title, checkbox, More actions menu (Move to), column add | Same board as Tasks, scoped to this project (no Project section in the menu); card title opens the task in Tasks; column add fills the project | Yes / Queued | Yes |
 | Projects detail | Blocked → Done confirmation on its board | Same guard as the main board | Confirm: Yes | Yes |
 | Projects detail | Linked notes / documents rows | Open the note/document | n/a | Yes |
 | Projects detail | LinkManager | Link/open/remove | Yes | Yes |
@@ -173,7 +179,9 @@ desktop interaction).
 | Screen | Control | What it does | Persisted | Next step |
 |---|---|---|---|---|
 | Calendar | New event button | Opens the create-event dialog (timed/all-day/recurrence) | n/a | Yes |
-| Calendar | Day / Week / Month buttons | Switches FullCalendar view | No | Yes |
+| Calendar | Day / Week / Month buttons | Switches FullCalendar view; **Month is the default** and the choice is remembered | Device | Yes |
+| Calendar (week/day) | First visible hour | Week and day views open at 07:00 (not 00:00) | n/a | Yes |
+| Calendar (month) | Holiday day cells | Holiday dates are tinted in the month grid (and holiday entries are dashed chips), unless holidays are switched off or a project filter is active | n/a | Yes |
 | Calendar | Type checkboxes (Event…Holiday, icon + label) | Show/hide each dated type | Device | Yes |
 | Calendar | Project filter (All / No project / named) | Filters entries by resolved project; hides holidays while a project filter is active | Device | Yes |
 | Calendar | Holiday source note links | Open the proclamation (external, new tab) | n/a | Yes |
@@ -196,12 +204,17 @@ Proclamation No. 1427 with Eid dates excluded because they had not been
 proclaimed as at Dec 2026 (stated in the UI note). Each entry carries its
 proclamation number and source URL in the data and the note under the toolbar.
 
+Styling: FullCalendar buttons, grid and entries use the app's zinc/amber
+tokens in both themes (not the library defaults). Each entry type has a
+distinct fill keeping ≥4.5:1 text contrast, and keeps its icon and type
+label in the grid, day panel and agenda — colour is never the only signal.
+
 ## Journal / Bookmarks / Documents / Decisions
 
 | Screen | Control | What it does | Persisted | Next step |
 |---|---|---|---|---|
 | Journal | New entry / Close; form (date, status, title, template, entry) + Save entry | Creates the entry (one per day enforced server-side) | Yes | Yes |
-| Journal | Template select | Fills an **empty** body with the template; never overwrites existing text | No (until Save) | Partial — picking a template with text already present changes nothing visible |
+| Journal | Template select | Fills an **empty** body with the template; with text already present, appends the template **below** the text (never overwrites) and offers **Undo** to restore the prior text | No (until Save) | Yes |
 | Journal | Search input | Filters entries locally | No | Yes |
 | Journal detail | Save changes, Delete entry (confirm + Undo), LinkManager | Edit / delete / link | Yes | Yes |
 | Bookmarks | New bookmark / Close; form + URL + Save bookmark | Creates (duplicate URLs warn first) | Yes | Yes |
@@ -264,7 +277,7 @@ proclamation number and source URL in the data and the note under the toolbar.
 |---|---|---|---|---|
 | Login | Email, Password, Sign in | Signs in via GoTrue; errors shown inline | Session token on device | Yes |
 | Settings | Theme radios (Dark/Light/System) | Applies now + saves to account | Yes | Yes |
-| Settings | Locale input + Save locale | Stores the preference on the account | Yes | **No** — stored only; the app has no i18n, so nothing visible changes (kept as a declared preference, flagged here rather than hidden) |
+| Settings | Locale input + Save locale | Stores the preference on the account; date, time and number/money formatting across the app use it via `Intl` (invalid tags fall back) | Yes | Yes |
 | Settings | Workspace timezone select + Save timezone | Changes date interpretation workspace-wide | Yes | Yes |
 | Settings | Switch / Make default (per workspace) | Activates / sets the default workspace | Device / Yes | Yes |
 | Settings | New workspace form (name, kind, timezone, currency) + Create workspace | Creates and activates it | Yes | Yes |
@@ -298,6 +311,18 @@ proclamation number and source URL in the data and the note under the toolbar.
   blocked confirmation, calendar types + holiday toggle) and axe on every
   route in dark, in light, and at 320px. Light-theme screenshots of every
   screen are in `docs/screenshots/*-light-*.png`.
-- Not covered by automation (manual reasoning only): the note editor's
-  `window.prompt` link entry (works, unstyled), and graph canvas pointer
+- Follow-up fixes (#13–#18): card **More actions** menu (keyboard open/arrows/
+  Escape/refocus, offline move and project set/clear through the menu, titles
+  wrap to 3 lines), calendar Month default + remembered view + holiday day
+  cells in Month + 07:00 week/day start + distinct per-type fills, account
+  locale in `Intl` date/time/number formatting (unit + Expenses screen
+  tests), note-link Dialog validation (unsafe rejected, valid applied to the
+  selection, `window.prompt` never called), and journal template
+  append-below-text with Undo — all passing in Vitest; Playwright Chromium
+  and iPhone suites pass after a docker rebuild.
+- Screenshots regenerated from the running stack with synthetic data
+  including a task in every board column; month-calendar, project-detail and
+  task-drawer captures are in `docs/screenshots/` in dark and light, desktop
+  and mobile.
+- Not covered by automation (manual reasoning only): graph canvas pointer
   selection (keyboard equivalent is the list beside it).

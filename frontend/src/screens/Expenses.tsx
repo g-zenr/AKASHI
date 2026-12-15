@@ -12,6 +12,7 @@ import { isValidISODate, monthRange } from '../lib/dates';
 import { errorMessage, todayInTz } from '../lib/format';
 import { formatMinor, minorToDecimalString, parseAmountToMinor } from '../lib/money';
 import { useSelectedId } from '../lib/useSelectedId';
+import { useLocale } from '../locale/LocaleContext';
 import { useWorkspace } from '../workspace/WorkspaceContext';
 
 const CURRENCIES = ['PHP', 'USD', 'EUR', 'JPY', 'SGD', 'GBP', 'AUD', 'KRW', 'KWD'];
@@ -165,6 +166,7 @@ function ExpenseForm({
 }
 
 export default function Expenses() {
+  const locale = useLocale();
   const { workspaceId, workspace } = useWorkspace();
   const tz = workspace?.timezone ?? 'Asia/Manila';
   const today = todayInTz(tz);
@@ -233,7 +235,7 @@ export default function Expenses() {
       if (workspaceId) invalidate(workspaceId, 'expenses');
       setShowForm(false);
       setSelectedId(created.id);
-      setMessage(`Saved ${created.data.kind === 'income' ? 'income' : 'expense'} “${created.title}” — ${formatMinor(created.amountMinor ?? 0, created.currency ?? defaultCurrency)}.`);
+      setMessage(`Saved ${created.data.kind === 'income' ? 'income' : 'expense'} “${created.title}” — ${formatMinor(created.amountMinor ?? 0, created.currency ?? defaultCurrency, locale)}.`);
     },
     onError: (e) => setMessage(errorMessage(e)),
   });
@@ -369,9 +371,9 @@ export default function Expenses() {
               {summaries.map((s) => (
                 <tr key={s.currency} className="border-b border-zinc-100 last:border-0 dark:border-zinc-800">
                   <th scope="row" className="px-3 py-2 font-medium">{s.currency}</th>
-                  <td className="px-3 py-2 text-right tabular-nums">{formatMinor(s.incomeMinor, s.currency)}</td>
-                  <td className="px-3 py-2 text-right tabular-nums">{formatMinor(s.expenseMinor, s.currency)}</td>
-                  <td className="px-3 py-2 text-right font-medium tabular-nums">{formatMinor(s.incomeMinor - s.expenseMinor, s.currency)}</td>
+                  <td className="px-3 py-2 text-right tabular-nums">{formatMinor(s.incomeMinor, s.currency, locale)}</td>
+                  <td className="px-3 py-2 text-right tabular-nums">{formatMinor(s.expenseMinor, s.currency, locale)}</td>
+                  <td className="px-3 py-2 text-right font-medium tabular-nums">{formatMinor(s.incomeMinor - s.expenseMinor, s.currency, locale)}</td>
                 </tr>
               ))}
             </tbody>
@@ -430,7 +432,7 @@ export default function Expenses() {
                     <span>{e.startDate ?? ''}</span>
                   </span>
                   <p className={`shrink-0 text-right text-sm font-semibold tabular-nums ${income ? 'text-emerald-700 dark:text-emerald-400' : 'text-zinc-800 dark:text-zinc-100'}`}>
-                    {income ? '+' : '−'}{formatMinor(Math.abs(amount), e.currency ?? defaultCurrency)}
+                    {income ? '+' : '−'}{formatMinor(Math.abs(amount), e.currency ?? defaultCurrency, locale)}
                   </p>
                 </li>
               );
@@ -443,7 +445,7 @@ export default function Expenses() {
                 <h2 className="text-base font-semibold text-zinc-950 dark:text-zinc-50">{selected.title || '(untitled entry)'}</h2>
                 <p className="mt-1 text-sm text-zinc-600 dark:text-zinc-300">
                   {selected.data.kind === 'income' ? 'Income' : 'Expense'} · {typeof selected.data.category === 'string' ? selected.data.category : 'Uncategorised'} ·{' '}
-                  {formatMinor(selected.amountMinor ?? 0, selected.currency ?? defaultCurrency)}
+                  {formatMinor(selected.amountMinor ?? 0, selected.currency ?? defaultCurrency, locale)}
                 </p>
               </div>
               <ExpenseForm

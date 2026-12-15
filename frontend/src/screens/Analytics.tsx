@@ -5,11 +5,13 @@ import { btnPrimary, cardCls, inputCls, sectionHeadingCls } from '../components/
 import { addDaysISO, isValidISODate, rangeDayCount } from '../lib/dates';
 import { errorMessage, todayInTz } from '../lib/format';
 import { formatMinor } from '../lib/money';
+import { useLocale } from '../locale/LocaleContext';
 import { useWorkspace } from '../workspace/WorkspaceContext';
 
 const AnalyticsChart = lazy(() => import('./AnalyticsChart'));
 
 export default function Analytics() {
+  const locale = useLocale();
   const { workspaceId, workspace } = useWorkspace();
   const tz = workspace?.timezone ?? 'Asia/Manila';
   const today = todayInTz(tz);
@@ -46,18 +48,19 @@ export default function Analytics() {
   if (!workspaceId && !analyticsQuery.isLoading) return <NoWorkspaceState />;
 
   const rate = data?.tasks.completionRate;
+  const num = (n: number) => new Intl.NumberFormat(locale).format(n);
   const stats: { label: string; value: string; hint?: string }[] = data
     ? [
-        { label: 'Tasks created', value: String(data.tasks.created) },
-        { label: 'Tasks completed', value: String(data.tasks.completed) },
+        { label: 'Tasks created', value: num(data.tasks.created) },
+        { label: 'Tasks completed', value: num(data.tasks.completed) },
         {
           label: 'Completion rate',
-          value: rate == null ? '—' : `${Math.round(rate * 100)}%`,
+          value: rate == null ? '—' : new Intl.NumberFormat(locale, { style: 'percent', maximumFractionDigits: 0 }).format(rate),
           hint: rate == null ? 'No tasks were created in this range.' : 'Completed ÷ created in range.',
         },
-        { label: 'Journal days', value: String(data.journalDays) },
-        { label: 'Habit check-ins', value: `${data.habits.done} done`, hint: `${data.habits.skipped} skipped` },
-        { label: 'Learning minutes', value: String(data.learningMinutes) },
+        { label: 'Journal days', value: num(data.journalDays) },
+        { label: 'Habit check-ins', value: `${num(data.habits.done)} done`, hint: `${num(data.habits.skipped)} skipped` },
+        { label: 'Learning minutes', value: num(data.learningMinutes) },
       ]
     : [];
 
@@ -155,9 +158,9 @@ export default function Analytics() {
                   data.expenses.map((e) => (
                     <tr key={e.currency} className="border-b border-zinc-100 last:border-0 dark:border-zinc-800">
                       <th scope="row" className="px-3 py-2 font-medium">{e.currency}</th>
-                      <td className="px-3 py-2 text-right tabular-nums">{formatMinor(e.incomeMinor, e.currency)}</td>
-                      <td className="px-3 py-2 text-right tabular-nums">{formatMinor(e.expenseMinor, e.currency)}</td>
-                      <td className="px-3 py-2 font-medium">{formatMinor(e.incomeMinor - e.expenseMinor, e.currency)}</td>
+                      <td className="px-3 py-2 text-right tabular-nums">{formatMinor(e.incomeMinor, e.currency, locale)}</td>
+                      <td className="px-3 py-2 text-right tabular-nums">{formatMinor(e.expenseMinor, e.currency, locale)}</td>
+                      <td className="px-3 py-2 font-medium">{formatMinor(e.incomeMinor - e.expenseMinor, e.currency, locale)}</td>
                     </tr>
                   ))
                 )}
