@@ -1326,13 +1326,8 @@ func (s *applySvc) validateItem(it *Item) map[string]string {
 		if _, present := it.Data["kind"]; !present {
 			fields["data.kind"] = "required for expenses"
 		}
-		if it.AmountMinor != nil && *it.AmountMinor < 0 && it.Data != nil {
-			if raw, ok := it.Data["kind"]; ok {
-				var k string
-				if json.Unmarshal(raw, &k) == nil && k == "income" {
-					fields["amountMinor"] = "must be >= 0 for income"
-				}
-			}
+		if it.AmountMinor != nil && *it.AmountMinor < 0 {
+			fields["amountMinor"] = "must be >= 0"
 		}
 	}
 	seen := map[string]bool{}

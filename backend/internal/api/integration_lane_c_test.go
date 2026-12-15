@@ -793,6 +793,7 @@ func TestTypeValidationMatrixIntegration(t *testing.T) {
 	expect("expense missing kind", post("expenses", `{"title":"x","amountMinor":100,"currency":"PHP"}`), 422)
 	expect("expense missing currency", post("expenses", `{"title":"x","amountMinor":100,"data":{"kind":"expense"}}`), 422)
 	expect("income negative", post("expenses", `{"title":"x","amountMinor":-100,"currency":"PHP","data":{"kind":"income"}}`), 422)
+	expect("expense negative", post("expenses", `{"title":"x","amountMinor":-500,"currency":"PHP","data":{"kind":"expense","category":"Food"}}`), 422)
 	expect("expense valid JPY", post("expenses", `{"title":"x","amountMinor":500,"currency":"JPY","data":{"kind":"expense","category":"Food"}}`), 201)
 
 	// Learning/sessions.

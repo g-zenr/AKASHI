@@ -142,7 +142,9 @@ components:
         endAt: { oneOf: [{ type: string, format: date-time }, { type: 'null' }] }
         startDate: { oneOf: [{ type: string, format: date }, { type: 'null' }] }
         dueDate: { oneOf: [{ type: string, format: date }, { type: 'null' }] }
-        amountMinor: { oneOf: [{ type: integer, format: int64 }, { type: 'null' }] }
+        amountMinor:
+          oneOf: [{ type: integer, format: int64 }, { type: 'null' }]
+          description: For expense items, must be >= 0; data.kind (income|expense) carries the sign.
         currency: { oneOf: [{ type: string, pattern: '^[A-Z]{3}$' }, { type: 'null' }] }
         position: { oneOf: [{ type: number }, { type: 'null' }] }
         pinned: { type: boolean }
@@ -197,7 +199,9 @@ components:
         endAt: { oneOf: [{ type: string, format: date-time }, { type: 'null' }] }
         startDate: { oneOf: [{ type: string, format: date }, { type: 'null' }] }
         dueDate: { oneOf: [{ type: string, format: date }, { type: 'null' }] }
-        amountMinor: { oneOf: [{ type: integer, format: int64 }, { type: 'null' }] }
+        amountMinor:
+          oneOf: [{ type: integer, format: int64 }, { type: 'null' }]
+          description: For expense items, must be >= 0; data.kind (income|expense) carries the sign.
         currency: { oneOf: [{ type: string, pattern: '^[A-Z]{3}$' }, { type: 'null' }] }
         position: { oneOf: [{ type: number }, { type: 'null' }] }
         pinned: { type: boolean }
