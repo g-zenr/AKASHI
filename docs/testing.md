@@ -25,6 +25,8 @@ Strategy: Go unit tests (no DB), Go integration tests against **real PostgreSQL 
 
 **Playwright E2E** (`tests/e2e/`): `journeys.spec.ts` — sign-in in a fresh browser + one create-and-reload journey per screen F01–F20; `e2e.spec.ts` — scenarios E2E-01, 02, 03, 04, 05, 07, 08, 09 (export/import part), 10, 13 plus the expected-fail BD-01 regression; `axe.spec.ts` — axe on login + every authenticated route, 320px overflow checks; `screenshots.spec.ts` — seeded captures. Projects: chromium (system Chrome on Windows), firefox, webkit, iphone (Chromium emulation, not a device).
 
+- Positive and negative owner test cases with the matching automated spec: [test cases](test-cases.md).
+
 ## Known limitations (stated, not hidden)
 
 - Firefox/WebKit projects **cannot launch on the QA Windows host** (Application Control blocks the unsigned Playwright browser binaries); they need a standard Linux/macOS host or an unblocked Windows host (`tests/e2e/README.md`).
